@@ -71,4 +71,4 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   } catch (e) {
     return handleError(e);
   }
-
+}
