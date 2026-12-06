@@ -11,18 +11,20 @@ export function Nav() {
       <Link href="/" className="brand">
         MYSTERY <span>GACHA</span>
       </Link>
-      <div className="row">
+      <nav className="row navlinks">
+        <Link href="/events" className="navlink">Events</Link>
+        {user && <Link href="/notifications" className="navlink">Notifikasi</Link>}
         {loading ? null : user ? (
           <>
-            <Link href="/dashboard" className="btn">Dashboard</Link>
+            <Link href="/dashboard" className="navlink">Dashboard</Link>
             <button className="btn" onClick={logout}>Keluar</button>
           </>
         ) : (
           <button className="btn btn-primary" onClick={login}>
-            Masuk dengan Google
+            Masuk
           </button>
         )}
-      </div>
+      </nav>
     </header>
   );
 }
