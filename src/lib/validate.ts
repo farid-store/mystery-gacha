@@ -49,7 +49,34 @@ export function internalLink(v: unknown, field: string): string | null {
   return s;
 }
 
+// Link eksternal: wajib https
+export function httpsUrl(v: unknown, field: string): string | null {
+  if (v === undefined || v === null || v === "") return null;
+  if (typeof v !== "string") bad(`${field} tidak valid.`);
+  const s = (v as string).trim();
+  if (s.length > 500) bad(`${field} terlalu panjang.`);
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return bad(`${field} bukan URL yang valid.`);
+  }
+  if (u.protocol !== "https:") bad(`${field} harus diawali https://`);
+  return u.toString();
+}
+
+export function int(v: unknown, min: number, max: number, field: string): number {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  if (typeof n !== "number" || !Number.isInteger(n) || n < min || n > max) {
+    bad(`${field} harus bilangan bulat ${min} sampai ${max}.`);
+  }
+  return n as number;
+}
+
 export const EVENT_STATUSES = ["draft", "scheduled", "active", "ended", "archived"] as const;
+export const CHALLENGE_STATUSES = ["draft", "active", "paused", "ended", "archived"] as const;
+export const VERIFICATIONS = ["honor", "code", "manual"] as const;
+export const REWARD_TYPES = ["url", "code", "text"] as const;
 export const NOTIF_CATEGORIES = [
   "events_giveaways",
   "new_challenges",
