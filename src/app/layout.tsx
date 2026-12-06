@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
+import { ToastProvider } from "@/components/Toast";
 import { Nav } from "@/components/Nav";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0b",
+  themeColor: "#09090b",
   width: "device-width",
   initialScale: 1,
 };
@@ -19,8 +20,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="id">
       <body>
         <AuthProvider>
-          <Nav />
-          <main className="container">{children}</main>
+          <ToastProvider>
+            <Nav />
+            <main className="container">{children}</main>
+          </ToastProvider>
         </AuthProvider>
       </body>
     </html>
