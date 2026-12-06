@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 
 const live = [
+  { title: "Challenge Builder", text: "Buat dan kelola misi.", href: "/dashboard/challenges" },
+  { title: "Review Queue", text: "Setujui atau tolak bukti pengguna.", href: "/dashboard/submissions" },
+  { title: "Rewards & Inventory", text: "Hadiah rahasia dan stoknya.", href: "/dashboard/rewards" },
   { title: "Events & Giveaways", text: "Buat, jadwalkan, dan ubah status event.", href: "/dashboard/events" },
   { title: "Notification Composer", text: "Kirim pengumuman ke inbox pengguna.", href: "/dashboard/notifications" },
 ];
 
 const soon = [
-  "Overview Analytics", "Gacha Packages", "Reward Pools", "Rewards & Inventory",
-  "Challenge Builder", "Review Queue", "Users & Roles", "Claims", "Audit Logs", "Settings",
+  "Overview Analytics", "Gacha Packages", "Reward Pools",
+  "Users & Roles", "Claims", "Audit Logs", "Settings",
 ];
 
 export default function DashboardPage() {
