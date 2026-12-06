@@ -11,7 +11,7 @@ const ITEMS = [
   { href: "/challenges", label: "Misi", icon: "🎯" },
   { href: "/gacha", label: "Gacha", icon: "🎁", main: true },
   { href: "/collection", label: "Koleksi", icon: "🃏" },
-  { href: "/events", label: "Event", icon: "🎉" },
+  { href: "/rewards", label: "Bonus", icon: "💎" },
 ];
 
 export function Nav() {
@@ -62,6 +62,7 @@ export function Nav() {
               {i.label}
             </Link>
           ))}
+          <Link href="/events" className={`navlink desk ${on("/events") ? "on" : ""}`}>Event</Link>
           {isAdmin && (
             <Link href="/dashboard" className={`navlink ${on("/dashboard") ? "on" : ""}`}>
               ⚙️ Admin
