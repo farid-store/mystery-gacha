@@ -1,7 +1,7 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { isComplete, failIf, type TaskState, type TxResult } from "@/lib/server/challenges";
+import { readReward, applyReward, creditAmount, creditsOf, type RewardRead } from "@/lib/server/rewards";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       const progRef = db.collection("challengeProgress").doc(`${user.uid}_${id}`);
       // ID klaim deterministik => retry tidak bisa membuat hadiah ganda
       const claimRef = db.collection("challengeClaims").doc(`${user.uid}_${id}`);
-      const [ch, pr, cl] = await Promise.all([tx.get(chRef), tx.get(progRef), tx.get(claimRef)]);
+      const uRef = db.collection("users").doc(user.uid);
+      const [ch, pr, cl, u] = await Promise.all([
+        tx.get(chRef), tx.get(progRef), tx.get(claimRef), tx.get(uRef),
+      ]);
 
       if (cl.exists) return { ok: true, already: true };
       if (!ch.exists) return { error: "Challenge tidak ditemukan.", code: 404 };
@@ -32,6 +35,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         return { error: "Syarat challenge belum terpenuhi.", code: 403 };
       }
 
+      let rd: RewardRead | null = null;
+      if (c.rewardId) {
+        rd = await readReward(tx, c.rewardId as string); // semua read sebelum write
+        if (rd.error) return { error: rd.error, code: rd.code };
+      }
+
       const now = new Date().toISOString();
       const claim: Record<string, unknown> = {
         userId: user.uid,
@@ -43,18 +52,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         claimedAt: now,
       };
 
-      if (c.rewardId) {
-        const rRef = db.collection("rewardSecrets").doc(c.rewardId as string);
-        const r = await tx.get(rRef); // semua read sebelum write
-        if (!r.exists) return { error: "Hadiah tidak tersedia. Hubungi admin.", code: 500 };
-        const rd = r.data()!;
-        if ((rd.claimed ?? 0) >= (rd.stock ?? 0)) {
-          return { error: "Stok hadiah sudah habis.", code: 409 };
-        }
-        tx.update(rRef, { claimed: FieldValue.increment(1) });
+      if (rd) {
+        applyReward(tx, rd, user.uid, now);
         claim.rewardType = rd.type;
         claim.payload = rd.payload;
         claim.instructions = rd.instructions ?? "";
+        if (rd.type === "credits") {
+          const n = creditAmount(rd);
+          claim.rewardTitle = c.rewardLabel || `+${n} kredit`;
+          tx.set(
+            uRef,
+            { credits: creditsOf(u.data()) + n, updatedAt: now, ...(u.exists ? {} : { createdAt: now }) },
+            { merge: true }
+          );
+        }
       }
 
       tx.set(claimRef, claim);
