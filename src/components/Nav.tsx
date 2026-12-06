@@ -12,6 +12,7 @@ export function Nav() {
         MYSTERY <span>GACHA</span>
       </Link>
       <nav className="row navlinks">
+        <Link href="/challenges" className="navlink">Challenges</Link>
         <Link href="/events" className="navlink">Events</Link>
         {user && <Link href="/notifications" className="navlink">Notifikasi</Link>}
         {loading ? null : user ? (
