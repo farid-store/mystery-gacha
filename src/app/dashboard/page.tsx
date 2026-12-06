@@ -1,23 +1,40 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
+import { apiFetch } from "@/lib/api";
 
-const live = [
-  { title: "Gacha Packages & Pools", text: "Paket, isi pool, peluang, stok, dan kredit.", href: "/dashboard/gacha" },
-  { title: "Challenge Builder", text: "Buat dan kelola misi.", href: "/dashboard/challenges" },
-  { title: "Review Queue", text: "Setujui atau tolak bukti pengguna.", href: "/dashboard/submissions" },
-  { title: "Rewards & Inventory", text: "Hadiah rahasia dan stoknya.", href: "/dashboard/rewards" },
-  { title: "Events & Giveaways", text: "Buat, jadwalkan, dan ubah status event.", href: "/dashboard/events" },
-  { title: "Notification Composer", text: "Kirim pengumuman ke inbox pengguna.", href: "/dashboard/notifications" },
+type Stats = {
+  users: number;
+  pulls: number;
+  pending: number;
+  activeChallenges: number;
+  activePackages: number;
+  activeEvents: number;
+  claims: number;
+};
+
+const TILES = [
+  { href: "/dashboard/gacha", icon: "🎁", title: "Paket Gacha", text: "Buat paket, isi kartu, atur peluang" },
+  { href: "/dashboard/challenges", icon: "🎯", title: "Misi", text: "Buat misi dan tugas" },
+  { href: "/dashboard/submissions", icon: "✅", title: "Review Bukti", text: "Setujui atau tolak bukti user" },
+  { href: "/dashboard/rewards", icon: "🔐", title: "Hadiah Rahasia", text: "Kode, link, dan stoknya" },
+  { href: "/dashboard/events", icon: "🎉", title: "Event", text: "Event dan giveaway" },
+  { href: "/dashboard/notifications", icon: "📣", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
 ];
-
-const soon = ["Overview Analytics", "Users & Roles", "Claims", "Audit Logs", "Settings"];
 
 export default function DashboardPage() {
   const a = useAdmin();
+  const [stats, setStats] = useState<Stats | null>(null);
+  const user = a.status === "admin" ? a.user : null;
 
-  if (a.status === "loading") return <p className="muted">Memeriksa akses...</p>;
+  useEffect(() => {
+    if (!user) return;
+    apiFetch<Stats>(user, "/api/admin/stats").then(setStats).catch(() => {});
+  }, [user]);
+
+  if (a.status === "loading") return <div className="skeleton" style={{ height: 300 }} />;
   if (a.status === "anon") return <p className="muted">Silakan masuk terlebih dahulu.</p>;
   if (a.status === "error") return <p className="muted">Error: {a.message}</p>;
   if (a.status === "denied")
@@ -28,24 +45,46 @@ export default function DashboardPage() {
       </div>
     );
 
+  const items: [string, number | undefined][] = [
+    ["Pengguna", stats?.users],
+    ["Paket dibuka", stats?.pulls],
+    ["Misi aktif", stats?.activeChallenges],
+    ["Paket aktif", stats?.activePackages],
+    ["Event aktif", stats?.activeEvents],
+    ["Hadiah diklaim", stats?.claims],
+  ];
+
   return (
     <div className="stack">
-      <h1>Admin Dashboard</h1>
-      <p className="muted">Masuk sebagai {a.email}</p>
+      <div>
+        <h1>Dashboard Admin</h1>
+        <p className="small">Masuk sebagai {a.email}</p>
+      </div>
 
-      <div className="grid">
-        {live.map((m) => (
-          <Link href={m.href} className="card card-link" key={m.title}>
-            <span className="badge badge-active">Aktif</span>
-            <h3>{m.title}</h3>
-            <p>{m.text}</p>
-          </Link>
-        ))}
-        {soon.map((m) => (
-          <div className="card" key={m}>
-            <span className="badge">Segera</span>
-            <h3>{m}</h3>
+      {stats && stats.pending > 0 && (
+        <Link href="/dashboard/submissions" className="alert row space">
+          <b>🔔 {stats.pending} bukti menunggu review</b>
+          <span className="btn btn-sm btn-primary">Review sekarang</span>
+        </Link>
+      )}
+
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+        {items.map(([label, n]) => (
+          <div className="stat" key={label}>
+            <b>{n ?? "…"}</b>
+            <span>{label}</span>
           </div>
+        ))}
+      </div>
+
+      <h2 className="section-title">Kelola</h2>
+      <div className="grid">
+        {TILES.map((t) => (
+          <Link key={t.href} href={t.href} className="tile">
+            <span className="ic">{t.icon}</span>
+            <h3>{t.title}</h3>
+            <p>{t.text}</p>
+          </Link>
         ))}
       </div>
     </div>
