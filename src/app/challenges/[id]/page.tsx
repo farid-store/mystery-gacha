@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { useToast } from "@/components/Toast";
+import { RewardView } from "@/components/RewardView";
 import { apiFetch, formatDate } from "@/lib/api";
 
 type Task = {
@@ -44,7 +46,7 @@ type Detail = {
 };
 
 const VERIF_NOTE: Record<string, string> = {
-  honor: "Tidak diverifikasi otomatis. Anda menyatakan sudah melakukannya.",
+  honor: "Tidak diverifikasi otomatis. Kamu menyatakan sudah melakukannya.",
   code: "Masukkan kode yang diminta.",
   manual: "Kirim bukti (teks). Akan direview admin.",
 };
@@ -53,10 +55,10 @@ export default function ChallengeDetailPage() {
   const params = useParams();
   const id = String(params.id);
   const { user, loading, login } = useAuth();
+  const toast = useToast();
 
   const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
@@ -78,29 +80,30 @@ export default function ChallengeDetailPage() {
     if (!loading) load();
   }, [loading, load]);
 
-  async function act(key: string, path: string, body?: unknown) {
+  async function act(key: string, path: string, body?: unknown, okMsg?: string) {
     if (!user) return;
     setBusy(key);
-    setMsg(null);
     try {
       await apiFetch(user, path, {
         method: "POST",
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      await load();
+      if (okMsg) toast(okMsg, "ok");
     } catch (e) {
-      setMsg((e as Error).message);
-      await load();
+      toast((e as Error).message, "err");
     } finally {
+      await load();
       setBusy(null);
     }
   }
 
   if (error) return <p className="muted">Gagal memuat: {error}</p>;
-  if (!data) return <p className="muted">Memuat...</p>;
+  if (!data) return <div className="skeleton" style={{ height: 300 }} />;
 
   const { challenge: c, progress, claim } = data;
   const doneCount = progress ? Object.values(progress.tasks).filter((t) => t.status === "done").length : 0;
+  const need = c.completionRule === "min" ? (c.minTasks ?? c.tasks.length) : c.tasks.length;
+  const pct = need > 0 ? Math.min(100, Math.round((doneCount / need) * 100)) : 0;
   const rule =
     c.completionRule === "min" ? `Selesaikan minimal ${c.minTasks} dari ${c.tasks.length} tugas` : "Selesaikan semua tugas";
 
@@ -108,162 +111,131 @@ export default function ChallengeDetailPage() {
     <div className="stack">
       <div className="row space">
         <h1>{c.title}</h1>
-        <Link href="/challenges" className="btn">← Semua challenge</Link>
+        <Link href="/challenges" className="btn btn-sm">← Semua misi</Link>
       </div>
 
-      <div className="card">
-        {c.description && <p style={{ marginBottom: 10 }}>{c.description}</p>}
-        <p className="small">{rule}</p>
-        {c.rewardLabel && <p className="small">Hadiah: {c.rewardLabel}</p>}
-        <p className="small">
+      <div className="card stack" style={{ gap: 10 }}>
+        {c.description && <p style={{ color: "var(--text)" }}>{c.description}</p>}
+        <div className="row">
+          {c.rewardLabel && <span className="badge badge-active" style={{ marginBottom: 0 }}>🎁 {c.rewardLabel}</span>}
+          <span className="small" style={{ margin: 0 }}>{rule}</span>
+        </div>
+        <p className="small" style={{ margin: 0 }}>
           Periode: {formatDate(c.startAt)} → {formatDate(c.endAt)} · Peserta: {c.participantCount}
           {c.participantLimit > 0 ? `/${c.participantLimit}` : ""}
         </p>
-        <p className="small">Status: {c.status}</p>
+        {progress && (
+          <>
+            <div className="progress"><i style={{ width: `${pct}%` }} /></div>
+            <span className="small" style={{ margin: 0 }}>{doneCount}/{need} tugas selesai</span>
+          </>
+        )}
       </div>
-
-      {msg && <div className="card"><p style={{ color: "#ff6b76" }}>{msg}</p></div>}
 
       {!user && !loading && (
         <div className="card stack">
-          <p>Masuk untuk mengikuti challenge ini.</p>
+          <p>Masuk untuk mengikuti misi ini.</p>
           <div><button className="btn btn-primary" onClick={login}>Masuk dengan Google</button></div>
         </div>
       )}
 
       {user && !progress && (
-        <div className="card stack">
+        <div className="card stack" style={{ textAlign: "center" }}>
           <p>
             {c.status === "active"
-              ? "Baca syarat di atas, lalu ikuti challenge untuk mulai mengerjakan tugas."
-              : "Challenge ini sedang tidak menerima peserta baru."}
+              ? "Baca syaratnya, lalu ikuti misi untuk mulai mengerjakan tugas."
+              : "Misi ini sedang tidak menerima peserta baru."}
           </p>
           <div>
             <button
-              className="btn btn-primary"
+              className="btn btn-primary btn-lg btn-glow"
               disabled={c.status !== "active" || busy === "join"}
-              onClick={() => act("join", `/api/challenges/${id}/join`)}
+              onClick={() => act("join", `/api/challenges/${id}/join`, undefined, "Kamu bergabung! 🎯")}
             >
-              {busy === "join" ? "Memproses..." : "Ikuti challenge"}
+              {busy === "join" ? "Memproses..." : "Ikuti misi"}
             </button>
           </div>
         </div>
       )}
 
       {progress && (
-        <>
-          <p className="muted">Progres: {doneCount}/{c.tasks.length} tugas selesai</p>
-          <div className="stack">
-            {c.tasks.map((t, i) => {
-              const st = progress.tasks[t.id];
-              const status = st?.status;
-              const locked = progress.overallStatus === "claimed" || c.status !== "active";
-              return (
-                <div className="card stack" key={t.id}>
-                  <div className="row space">
-                    <h3>{i + 1}. {t.title}</h3>
-                    {status === "done" && <span className="badge badge-active">Selesai</span>}
-                    {status === "submitted" && <span className="badge badge-scheduled">Menunggu review</span>}
-                    {status === "rejected" && <span className="badge">Ditolak</span>}
-                  </div>
-                  {t.instruction && <p>{t.instruction}</p>}
-                  {t.url && (
-                    <div>
-                      <a className="btn" href={t.url} target="_blank" rel="noopener noreferrer">
-                        {t.buttonLabel || "Buka tautan"}
-                      </a>
-                    </div>
-                  )}
-                  <p className="small">{VERIF_NOTE[t.verification]}</p>
-                  {status === "rejected" && st?.reason && (
-                    <p className="small" style={{ color: "#ff6b76" }}>Alasan: {st.reason}</p>
-                  )}
-
-                  {status !== "done" && status !== "submitted" && !locked && (
-                    <div className="stack">
-                      {t.verification === "code" && (
-                        <input
-                          placeholder="Kode"
-                          value={answers[t.id] ?? ""}
-                          onChange={(e) => setAnswers({ ...answers, [t.id]: e.target.value })}
-                        />
-                      )}
-                      {t.verification === "manual" && (
-                        <textarea
-                          rows={3}
-                          maxLength={500}
-                          placeholder="Bukti: username, link, atau keterangan"
-                          value={answers[t.id] ?? ""}
-                          onChange={(e) => setAnswers({ ...answers, [t.id]: e.target.value })}
-                        />
-                      )}
-                      <div>
-                        <button
-                          className="btn btn-primary"
-                          disabled={busy === t.id}
-                          onClick={() =>
-                            act(t.id, `/api/challenges/${id}/tasks/${t.id}`, { answer: answers[t.id] ?? "" })
-                          }
-                        >
-                          {busy === t.id
-                            ? "Memproses..."
-                            : t.verification === "honor"
-                            ? "Saya sudah melakukannya"
-                            : t.verification === "code"
-                            ? "Kirim kode"
-                            : "Kirim bukti"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
+        <div className="stack">
+          {c.tasks.map((t, i) => {
+            const st = progress.tasks[t.id];
+            const status = st?.status;
+            const locked = progress.overallStatus === "claimed" || c.status !== "active";
+            return (
+              <div className="card stack" key={t.id} style={{ borderColor: status === "done" ? "var(--green)" : undefined }}>
+                <div className="row space">
+                  <h3 style={{ margin: 0 }}>{status === "done" ? "✅" : `${i + 1}.`} {t.title}</h3>
+                  {status === "submitted" && <span className="badge badge-scheduled" style={{ marginBottom: 0 }}>Menunggu review</span>}
+                  {status === "rejected" && <span className="badge" style={{ marginBottom: 0 }}>Ditolak</span>}
                 </div>
-              );
-            })}
-          </div>
+                {t.instruction && <p>{t.instruction}</p>}
+                {t.url && (
+                  <div>
+                    <a className="btn btn-sm" href={t.url} target="_blank" rel="noopener noreferrer">
+                      🔗 {t.buttonLabel || "Buka tautan"}
+                    </a>
+                  </div>
+                )}
+                {status !== "done" && <p className="small" style={{ margin: 0 }}>{VERIF_NOTE[t.verification]}</p>}
+                {status === "rejected" && st?.reason && (
+                  <p className="small" style={{ margin: 0, color: "#ff6b76" }}>Alasan: {st.reason}</p>
+                )}
+
+                {status !== "done" && status !== "submitted" && !locked && (
+                  <div className="stack" style={{ gap: 10 }}>
+                    {t.verification === "code" && (
+                      <input placeholder="Kode" value={answers[t.id] ?? ""} onChange={(e) => setAnswers({ ...answers, [t.id]: e.target.value })} />
+                    )}
+                    {t.verification === "manual" && (
+                      <textarea
+                        rows={3}
+                        maxLength={500}
+                        placeholder="Bukti: username, link, atau keterangan"
+                        value={answers[t.id] ?? ""}
+                        onChange={(e) => setAnswers({ ...answers, [t.id]: e.target.value })}
+                      />
+                    )}
+                    <div>
+                      <button
+                        className="btn btn-primary"
+                        disabled={busy === t.id}
+                        onClick={() => act(t.id, `/api/challenges/${id}/tasks/${t.id}`, { answer: answers[t.id] ?? "" }, t.verification === "manual" ? "Bukti terkirim! ⏳" : "Tugas selesai! ✅")}
+                      >
+                        {busy === t.id ? "Memproses..." : t.verification === "honor" ? "Saya sudah melakukannya" : t.verification === "code" ? "Kirim kode" : "Kirim bukti"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
 
           {progress.overallStatus === "completed" && !claim && (
-            <div className="card stack">
-              <h3>Semua syarat terpenuhi</h3>
+            <div className="card stack" style={{ textAlign: "center", borderColor: "var(--red-hot)" }}>
+              <h3>🎉 Semua syarat terpenuhi!</h3>
               <div>
                 <button
-                  className="btn btn-primary"
+                  className="btn btn-primary btn-lg btn-glow"
                   disabled={busy === "claim"}
-                  onClick={() => act("claim", `/api/challenges/${id}/claim`)}
+                  onClick={() => act("claim", `/api/challenges/${id}/claim`, undefined, "Hadiah diklaim! 🎁")}
                 >
                   {busy === "claim" ? "Memproses..." : "Klaim hadiah"}
                 </button>
               </div>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {claim && (
         <div className="card stack">
-          <span className="badge badge-active">Sudah diklaim</span>
+          <span className="badge badge-active" style={{ marginBottom: 0, justifySelf: "start" }}>Sudah diklaim ✓</span>
           <h3>{claim.rewardTitle}</h3>
-          <p className="small">Diklaim: {formatDate(claim.claimedAt)}</p>
-          {claim.payload ? (
-            <>
-              {claim.rewardType === "url" && claim.payload.startsWith("https://") ? (
-                <div>
-                  <a className="btn btn-primary" href={claim.payload} target="_blank" rel="noopener noreferrer">
-                    Buka hadiah
-                  </a>
-                </div>
-              ) : (
-                <div className="card" style={{ background: "var(--panel-2)", wordBreak: "break-all" }}>
-                  <p style={{ color: "var(--text)" }}>{claim.payload}</p>
-                </div>
-              )}
-              {claim.instructions && <p>{claim.instructions}</p>}
-              <p className="small">
-                Simpan hadiah ini dengan baik. Masa berlaku dan ketersediaan tautan pihak ketiga dikendalikan penyedianya.
-              </p>
-            </>
-          ) : (
-            <p>Klaim Anda tercatat.</p>
-          )}
+          <p className="small" style={{ margin: 0 }}>Diklaim: {formatDate(claim.claimedAt)}</p>
+          <RewardView type={claim.rewardType} payload={claim.payload} instructions={claim.instructions} />
         </div>
       )}
     </div>
