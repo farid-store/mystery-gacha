@@ -17,9 +17,11 @@ type Stats = {
 
 const TILES = [
   { href: "/dashboard/gacha", icon: "🎁", title: "Paket Gacha", text: "Buat paket, isi kartu, atur peluang" },
+  { href: "/dashboard/redemptions", icon: "🔁", title: "Penukaran Kartu", text: "Kartu → hadiah, bonus set" },
+  { href: "/dashboard/rewards", icon: "🔐", title: "Hadiah Rahasia", text: "Kode, link, gambar/barcode, kredit" },
+  { href: "/dashboard/promos", icon: "🎟️", title: "Kode Promo", text: "Kode kredit gratis" },
   { href: "/dashboard/challenges", icon: "🎯", title: "Misi", text: "Buat misi dan tugas" },
   { href: "/dashboard/submissions", icon: "✅", title: "Review Bukti", text: "Setujui atau tolak bukti user" },
-  { href: "/dashboard/rewards", icon: "🔐", title: "Hadiah Rahasia", text: "Kode, link, dan stoknya" },
   { href: "/dashboard/events", icon: "🎉", title: "Event", text: "Event dan giveaway" },
   { href: "/dashboard/notifications", icon: "📣", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
 ];
