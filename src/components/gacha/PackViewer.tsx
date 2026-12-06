@@ -9,12 +9,12 @@ import { RARITY_COLOR, RARITY_LABEL, type Rarity } from "@/lib/gacha-constants";
 export type ViewerReward = { title: string; rarity: Rarity } | null;
 
 type Props = {
-  armed: boolean; // true bila hasil server sudah ada dan segel boleh ditarik
+  armed: boolean; // hasil server sudah ada: ketuk paket atau geser segel untuk membuka
   reward: ViewerReward;
-  autoTearKey: number; // naikkan nilainya untuk merobek otomatis (tombol)
+  autoTearKey: number; // naikkan nilainya untuk merobek otomatis (Enter/Spasi)
   reducedMotion: boolean;
-  onTorn: () => void; // segel selesai dirobek, animasi reveal mulai
-  onRevealed: () => void; // animasi reveal selesai
+  onTorn: () => void;
+  onRevealed: () => void;
 };
 
 const SPARKS: Record<Rarity, number> = { common: 40, rare: 90, epic: 150, legendary: 260 };
@@ -161,8 +161,6 @@ function pillow(w: number, h: number, depth: number, back: boolean) {
   return geo;
 }
 
-/* ---------- lingkungan pantulan untuk logam ---------- */
-
 function Env() {
   const { gl, scene } = useThree();
   useEffect(() => {
@@ -176,6 +174,36 @@ function Env() {
     };
   }, [gl, scene]);
   return null;
+}
+
+// Debu halus yang melayang di latar belakang
+function Dust() {
+  const ref = useRef<THREE.Points>(null);
+  const pos = useMemo(() => {
+    const a = new Float32Array(60 * 3);
+    for (let i = 0; i < 60; i++) {
+      a[i * 3] = (Math.random() - 0.5) * 7;
+      a[i * 3 + 1] = (Math.random() - 0.5) * 5;
+      a[i * 3 + 2] = -1 - Math.random() * 2;
+    }
+    return a;
+  }, []);
+  useFrame((_, delta) => {
+    const d = Math.min(delta, 0.05);
+    for (let i = 0; i < 60; i++) {
+      pos[i * 3 + 1] += d * 0.15;
+      if (pos[i * 3 + 1] > 2.6) pos[i * 3 + 1] = -2.6;
+    }
+    if (ref.current) ref.current.geometry.attributes.position.needsUpdate = true;
+  });
+  return (
+    <points ref={ref} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[pos, 3]} />
+      </bufferGeometry>
+      <pointsMaterial color="#ff6b76" size={0.035} transparent opacity={0.5} depthWrite={false} />
+    </points>
+  );
 }
 
 const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
@@ -193,8 +221,10 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
 
   const onTornRef = useRef(onTorn);
   const onRevealedRef = useRef(onRevealed);
+  const armedRef = useRef(armed);
   onTornRef.current = onTorn;
   onRevealedRef.current = onRevealed;
+  armedRef.current = armed;
 
   const st = useRef({
     p: 0,
@@ -203,7 +233,7 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
     t: 0,
     rx: 0.12,
     ry: -0.35,
-    drag: null as null | { mode: "rotate" | "tear"; x: number; y: number },
+    drag: null as null | { mode: "rotate" | "tear"; x: number; y: number; moved: number },
     done: false,
     sparksInit: false,
   });
@@ -235,12 +265,11 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
     return () => cardTex.dispose();
   }, [cardTex]);
 
-  // Tombol "Robek paket"
+  // Enter / Spasi
   useEffect(() => {
     if (autoTearKey > 0 && armed) st.current.auto = true;
   }, [autoTearKey, armed]);
 
-  // Drag global (mouse & touch)
   useEffect(() => {
     const move = (ev: PointerEvent) => {
       const s = st.current;
@@ -250,6 +279,7 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
       const dy = ev.clientY - d.y;
       d.x = ev.clientX;
       d.y = ev.clientY;
+      d.moved += Math.abs(dx) + Math.abs(dy);
       if (d.mode === "rotate") {
         s.ry += dx * 0.01;
         s.rx = THREE.MathUtils.clamp(s.rx + dy * 0.01, -0.7, 0.7);
@@ -259,33 +289,44 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
     };
     const up = () => {
       const s = st.current;
-      if (!s.drag) return;
-      if (s.drag.mode === "tear" && s.p > 0.75) s.auto = true;
+      const d = s.drag;
+      if (!d) return;
+      const tap = d.moved < 8;
+      if (s.phase === "closed" && armedRef.current && (tap || (d.mode === "tear" && s.p > 0.75))) {
+        s.auto = true; // ketuk paket = robek
+      }
       s.drag = null;
+    };
+    const down = () => {
+      // ketuk saat animasi reveal = lewati ke hasil
+      if (st.current.phase === "reveal") st.current.t = Math.max(st.current.t, 1.5);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
+    window.addEventListener("pointerdown", down);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
+      window.removeEventListener("pointerdown", down);
     };
   }, []);
 
   const startRotate = (e: ThreeEvent<PointerEvent>) => {
     if (st.current.phase !== "closed") return;
     e.stopPropagation();
-    st.current.drag = { mode: "rotate", x: e.nativeEvent.clientX, y: e.nativeEvent.clientY };
+    st.current.drag = { mode: "rotate", x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, moved: 0 };
   };
 
   const startSeal = (e: ThreeEvent<PointerEvent>) => {
     if (st.current.phase !== "closed") return;
     e.stopPropagation();
     st.current.drag = {
-      mode: armed ? "tear" : "rotate",
+      mode: armedRef.current ? "tear" : "rotate",
       x: e.nativeEvent.clientX,
       y: e.nativeEvent.clientY,
+      moved: 0,
     };
   };
 
@@ -294,14 +335,15 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
     const d = Math.min(delta, 0.05);
     const g = root.current;
     if (!g) return;
+    const time = state.clock.elapsedTime;
 
     if (s.phase === "closed") {
-      if (!s.drag && s.p < 0.02) s.ry += d * 0.25; // putar pelan saat idle
+      if (!s.drag && s.p < 0.02 && !armedRef.current) s.ry += d * 0.25;
 
       if (s.auto) {
         s.p = Math.min(1, s.p + d * (reducedMotion ? 10 : 1.3));
       } else if (!s.drag && s.p > 0) {
-        s.p = Math.max(0, s.p - d * 1.5); // segel kembali bila tidak jadi ditarik
+        s.p = Math.max(0, s.p - d * 1.5);
       }
 
       if (s.p >= 1) {
@@ -312,12 +354,10 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
     }
 
     if (sealMat.current) {
-      sealMat.current.emissiveIntensity = armed && s.phase === "closed"
-        ? 0.35 + 0.35 * Math.sin(state.clock.elapsedTime * 4)
-        : 0;
+      sealMat.current.emissiveIntensity =
+        armedRef.current && s.phase === "closed" ? 0.35 + 0.35 * Math.sin(time * 4) : 0;
     }
 
-    // Segel: terkelupas dari kiri ke kanan
     const p = s.p;
     if (sealGroup.current) {
       sealGroup.current.rotation.z = p * 1.3;
@@ -329,8 +369,16 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
       gap.current.scale.x = Math.max(p, 0.001);
     }
 
+    let wiggle = 0;
+    if (s.phase === "closed" && armedRef.current && !s.drag && p < 0.05 && !reducedMotion) {
+      // paket bergoyang untuk mengajak diketuk
+      wiggle = Math.sin(time * 22) * 0.04 * Math.pow(Math.max(0, Math.sin(time * 2.4)), 3);
+      // menghadap depan saat siap dibuka
+      s.ry += (0 - s.ry) * Math.min(1, d * 3);
+      s.rx += (0.05 - s.rx) * Math.min(1, d * 3);
+    }
+
     if (s.phase === "reveal") {
-      // hadapkan paket ke depan
       const target = Math.round(s.ry / (Math.PI * 2)) * Math.PI * 2;
       s.ry += (target - s.ry) * Math.min(1, d * 6);
       s.rx += (0 - s.rx) * Math.min(1, d * 6);
@@ -388,13 +436,12 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
       glow.current.intensity = reward ? p * 3 : 0;
     }
 
-    g.rotation.set(s.rx, s.ry, 0);
+    g.rotation.set(s.rx, s.ry, wiggle);
   });
 
   return (
     <>
       <group ref={root}>
-        {/* badan kantong */}
         <mesh geometry={frontGeo} onPointerDown={startRotate}>
           <meshStandardMaterial map={label} metalness={0.85} roughness={0.3} side={THREE.DoubleSide} />
         </mesh>
@@ -402,19 +449,16 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
           <meshStandardMaterial map={label} metalness={0.85} roughness={0.3} side={THREE.DoubleSide} />
         </mesh>
 
-        {/* crimp bawah */}
         <mesh position={[0, -1.13, 0]} onPointerDown={startRotate}>
           <boxGeometry args={[1.56, 0.16, 0.07]} />
           <meshStandardMaterial color="#c9c9d0" metalness={1} roughness={0.35} bumpMap={bump} bumpScale={2} />
         </mesh>
 
-        {/* celah terbuka (gelap) */}
         <mesh ref={gap} position={[0, 1.07, 0.02]}>
           <boxGeometry args={[1.44, 0.05, 0.16]} />
           <meshBasicMaterial color="#050506" />
         </mesh>
 
-        {/* segel atas: pivot di sisi kiri, terkelupas saat ditarik */}
         <group ref={sealGroup} position={[-0.78, 1.13, 0]}>
           <mesh position={[0.78, 0, 0]}>
             <boxGeometry args={[1.56, 0.16, 0.07]} />
@@ -429,7 +473,6 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
               emissiveIntensity={0}
             />
           </mesh>
-          {/* area sentuh yang lebih besar (tak terlihat) */}
           <mesh position={[0.78, 0, 0]} onPointerDown={startSeal}>
             <boxGeometry args={[1.7, 0.45, 0.3]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -439,7 +482,6 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
         <pointLight ref={glow} position={[0, 1.1, 0.4]} intensity={0} color={color} distance={6} />
       </group>
 
-      {/* kartu hadiah */}
       <group ref={cardGroup} visible={false}>
         <mesh>
           <planeGeometry args={[1, 1.5]} />
@@ -447,7 +489,6 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
         </mesh>
       </group>
 
-      {/* percikan */}
       <points ref={sparks} visible={false} frustumCulled={false}>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[sparkData.pos, 3]} />
@@ -461,25 +502,16 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
           blending={THREE.AdditiveBlending}
         />
       </points>
+
+      <Dust />
     </>
   );
 }
 
 export default function PackViewer(props: Props) {
   return (
-    <div
-      style={{
-        width: "100%",
-        height: "min(68vh, 520px)",
-        touchAction: "none",
-        cursor: "grab",
-        borderRadius: 16,
-        border: "1px solid var(--line)",
-        background: "radial-gradient(600px 300px at 50% 30%, rgba(179,18,31,0.18), transparent 70%), #0d0d0f",
-        overflow: "hidden",
-      }}
-    >
-      <Canvas camera={{ position: [0, 0, 5.2], fov: 40 }} dpr={[1, 2]} gl={{ antialias: true }}>
+    <div style={{ width: "100%", height: "100%", touchAction: "none", cursor: "grab" }}>
+      <Canvas camera={{ position: [0, 0, 5.2], fov: 40 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
         <Env />
         <ambientLight intensity={0.35} />
         <directionalLight position={[3, 4, 5]} intensity={1.4} />
