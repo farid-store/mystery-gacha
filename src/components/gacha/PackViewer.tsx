@@ -1,0 +1,490 @@
+"use client";
+
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { RARITY_COLOR, RARITY_LABEL, type Rarity } from "@/lib/gacha-constants";
+
+export type ViewerReward = { title: string; rarity: Rarity } | null;
+
+type Props = {
+  armed: boolean; // true bila hasil server sudah ada dan segel boleh ditarik
+  reward: ViewerReward;
+  autoTearKey: number; // naikkan nilainya untuk merobek otomatis (tombol)
+  reducedMotion: boolean;
+  onTorn: () => void; // segel selesai dirobek, animasi reveal mulai
+  onRevealed: () => void; // animasi reveal selesai
+};
+
+const SPARKS: Record<Rarity, number> = { common: 40, rare: 90, epic: 150, legendary: 260 };
+
+/* ---------- tekstur prosedural ---------- */
+
+function makeLabelTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 768;
+  const g = c.getContext("2d")!;
+  const grad = g.createLinearGradient(0, 0, 512, 768);
+  grad.addColorStop(0, "#1a1a1e");
+  grad.addColorStop(0.5, "#2a0d11");
+  grad.addColorStop(1, "#0d0d0f");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 768);
+
+  g.globalAlpha = 0.07;
+  g.fillStyle = "#ffffff";
+  for (let i = -2; i < 10; i++) {
+    g.save();
+    g.translate(i * 90, 0);
+    g.rotate(0.35);
+    g.fillRect(0, -100, 22, 1100);
+    g.restore();
+  }
+  g.globalAlpha = 1;
+
+  g.fillStyle = "rgba(255,255,255,0.12)";
+  g.textAlign = "center";
+  g.font = "bold 190px system-ui, sans-serif";
+  g.fillText("?", 256, 250);
+
+  g.fillStyle = "#b3121f";
+  g.fillRect(0, 300, 512, 130);
+  g.fillStyle = "#ffffff";
+  g.font = "bold 58px system-ui, sans-serif";
+  g.fillText("MYSTERY", 256, 358);
+  g.fillText("GACHA", 256, 414);
+
+  g.fillStyle = "rgba(255,255,255,0.45)";
+  g.font = "bold 26px system-ui, sans-serif";
+  g.fillText("MYSTERY PACK", 256, 700);
+
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function makeCrimpBump() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 8;
+  const g = c.getContext("2d")!;
+  for (let x = 0; x < 256; x += 4) {
+    g.fillStyle = (x / 4) % 2 === 0 ? "#ffffff" : "#000000";
+    g.fillRect(x, 0, 4, 8);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function drawStar(g: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.45;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const x = cx + Math.cos(a) * rad;
+    const y = cy + Math.sin(a) * rad;
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.closePath();
+  g.fill();
+}
+
+function makeCardTexture(title: string, rarity: Rarity) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 768;
+  const g = c.getContext("2d")!;
+  const color = RARITY_COLOR[rarity];
+
+  const bg = g.createLinearGradient(0, 0, 0, 768);
+  bg.addColorStop(0, "#1b1b20");
+  bg.addColorStop(1, "#0b0b0d");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 768);
+
+  g.strokeStyle = color;
+  g.lineWidth = 14;
+  g.strokeRect(14, 14, 484, 740);
+
+  g.fillStyle = color;
+  g.globalAlpha = 0.18;
+  g.beginPath();
+  g.arc(256, 300, 170, 0, Math.PI * 2);
+  g.fill();
+  g.globalAlpha = 1;
+
+  g.textAlign = "center";
+  g.font = "bold 40px system-ui, sans-serif";
+  g.fillText(RARITY_LABEL[rarity].toUpperCase(), 256, 92);
+  drawStar(g, 256, 300, 120);
+
+  g.fillStyle = "#ffffff";
+  g.font = "bold 46px system-ui, sans-serif";
+  const words = title.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const w of words) {
+    const t = line ? line + " " + w : w;
+    if (g.measureText(t).width > 410 && line) {
+      lines.push(line);
+      line = w;
+    } else {
+      line = t;
+    }
+  }
+  if (line) lines.push(line);
+  lines.slice(0, 3).forEach((l, i) => g.fillText(l, 256, 540 + i * 58));
+
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/* ---------- geometri kantong foil (bantal) ---------- */
+
+function pillow(w: number, h: number, depth: number, back: boolean) {
+  const geo = new THREE.PlaneGeometry(w, h, 24, 36);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) / (w / 2);
+    const v = pos.getY(i) / (h / 2);
+    const bulge =
+      depth * Math.pow(Math.max(1 - u * u, 0), 0.5) * Math.pow(Math.max(1 - v * v, 0), 0.3);
+    pos.setZ(i, back ? -bulge : bulge);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/* ---------- lingkungan pantulan untuk logam ---------- */
+
+function Env() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    return () => {
+      scene.environment = null;
+      env.dispose();
+      pmrem.dispose();
+    };
+  }, [gl, scene]);
+  return null;
+}
+
+const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
+
+/* ---------- scene utama ---------- */
+
+function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }: Props) {
+  const root = useRef<THREE.Group>(null);
+  const sealGroup = useRef<THREE.Group>(null);
+  const sealMat = useRef<THREE.MeshStandardMaterial>(null);
+  const gap = useRef<THREE.Mesh>(null);
+  const glow = useRef<THREE.PointLight>(null);
+  const cardGroup = useRef<THREE.Group>(null);
+  const sparks = useRef<THREE.Points>(null);
+
+  const onTornRef = useRef(onTorn);
+  const onRevealedRef = useRef(onRevealed);
+  onTornRef.current = onTorn;
+  onRevealedRef.current = onRevealed;
+
+  const st = useRef({
+    p: 0,
+    auto: false,
+    phase: "closed" as "closed" | "reveal",
+    t: 0,
+    rx: 0.12,
+    ry: -0.35,
+    drag: null as null | { mode: "rotate" | "tear"; x: number; y: number },
+    done: false,
+    sparksInit: false,
+  });
+
+  const rarity: Rarity = reward?.rarity ?? "common";
+  const color = RARITY_COLOR[rarity];
+
+  const label = useMemo(() => makeLabelTexture(), []);
+  const bump = useMemo(() => makeCrimpBump(), []);
+  const frontGeo = useMemo(() => pillow(1.5, 2.1, 0.2, false), []);
+  const backGeo = useMemo(() => pillow(1.5, 2.1, 0.2, true), []);
+  const cardTex = useMemo(
+    () => makeCardTexture(reward?.title ?? "?", reward?.rarity ?? "common"),
+    [reward?.title, reward?.rarity]
+  );
+  const sparkData = useMemo(() => {
+    const count = SPARKS[rarity];
+    return { count, pos: new Float32Array(count * 3), vel: new Float32Array(count * 3) };
+  }, [rarity]);
+
+  useEffect(() => {
+    return () => {
+      label.dispose();
+      bump.dispose();
+    };
+  }, [label, bump]);
+
+  useEffect(() => {
+    return () => cardTex.dispose();
+  }, [cardTex]);
+
+  // Tombol "Robek paket"
+  useEffect(() => {
+    if (autoTearKey > 0 && armed) st.current.auto = true;
+  }, [autoTearKey, armed]);
+
+  // Drag global (mouse & touch)
+  useEffect(() => {
+    const move = (ev: PointerEvent) => {
+      const s = st.current;
+      const d = s.drag;
+      if (!d) return;
+      const dx = ev.clientX - d.x;
+      const dy = ev.clientY - d.y;
+      d.x = ev.clientX;
+      d.y = ev.clientY;
+      if (d.mode === "rotate") {
+        s.ry += dx * 0.01;
+        s.rx = THREE.MathUtils.clamp(s.rx + dy * 0.01, -0.7, 0.7);
+      } else {
+        s.p = THREE.MathUtils.clamp(s.p + dx / 200, 0, 1);
+      }
+    };
+    const up = () => {
+      const s = st.current;
+      if (!s.drag) return;
+      if (s.drag.mode === "tear" && s.p > 0.75) s.auto = true;
+      s.drag = null;
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, []);
+
+  const startRotate = (e: ThreeEvent<PointerEvent>) => {
+    if (st.current.phase !== "closed") return;
+    e.stopPropagation();
+    st.current.drag = { mode: "rotate", x: e.nativeEvent.clientX, y: e.nativeEvent.clientY };
+  };
+
+  const startSeal = (e: ThreeEvent<PointerEvent>) => {
+    if (st.current.phase !== "closed") return;
+    e.stopPropagation();
+    st.current.drag = {
+      mode: armed ? "tear" : "rotate",
+      x: e.nativeEvent.clientX,
+      y: e.nativeEvent.clientY,
+    };
+  };
+
+  useFrame((state, delta) => {
+    const s = st.current;
+    const d = Math.min(delta, 0.05);
+    const g = root.current;
+    if (!g) return;
+
+    if (s.phase === "closed") {
+      if (!s.drag && s.p < 0.02) s.ry += d * 0.25; // putar pelan saat idle
+
+      if (s.auto) {
+        s.p = Math.min(1, s.p + d * (reducedMotion ? 10 : 1.3));
+      } else if (!s.drag && s.p > 0) {
+        s.p = Math.max(0, s.p - d * 1.5); // segel kembali bila tidak jadi ditarik
+      }
+
+      if (s.p >= 1) {
+        s.phase = "reveal";
+        s.t = 0;
+        onTornRef.current();
+      }
+    }
+
+    if (sealMat.current) {
+      sealMat.current.emissiveIntensity = armed && s.phase === "closed"
+        ? 0.35 + 0.35 * Math.sin(state.clock.elapsedTime * 4)
+        : 0;
+    }
+
+    // Segel: terkelupas dari kiri ke kanan
+    const p = s.p;
+    if (sealGroup.current) {
+      sealGroup.current.rotation.z = p * 1.3;
+      sealGroup.current.rotation.y = p * 0.6;
+      sealGroup.current.position.y = 1.13 + p * 0.15;
+    }
+    if (gap.current) {
+      gap.current.visible = p > 0.02;
+      gap.current.scale.x = Math.max(p, 0.001);
+    }
+
+    if (s.phase === "reveal") {
+      // hadapkan paket ke depan
+      const target = Math.round(s.ry / (Math.PI * 2)) * Math.PI * 2;
+      s.ry += (target - s.ry) * Math.min(1, d * 6);
+      s.rx += (0 - s.rx) * Math.min(1, d * 6);
+
+      s.t += d * (reducedMotion ? 20 : 1);
+      const t = s.t;
+      const e = easeOutCubic(Math.min(t / 1.2, 1));
+
+      const card = cardGroup.current;
+      if (card) {
+        card.visible = true;
+        card.position.set(0, 0.6 - 0.5 * e, -0.1 + 1.5 * e);
+        card.scale.setScalar(0.6 + 0.9 * e);
+        card.rotation.y = (1 - e) * Math.PI * 2;
+      }
+
+      const td = Math.max(0, t - 0.4);
+      g.position.y = -(td * td) * 6;
+
+      if (glow.current) glow.current.intensity = 0.8 + 4 * Math.max(0, 1 - t / 1.5);
+
+      const sp = sparks.current;
+      if (sp && !reducedMotion) {
+        const { count, pos, vel } = sparkData;
+        if (!s.sparksInit) {
+          s.sparksInit = true;
+          for (let i = 0; i < count; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const b = Math.acos(2 * Math.random() - 1);
+            const speed = 1 + Math.random() * 2.5;
+            pos[i * 3] = 0;
+            pos[i * 3 + 1] = 0.8;
+            pos[i * 3 + 2] = 0.4;
+            vel[i * 3] = Math.sin(b) * Math.cos(a) * speed;
+            vel[i * 3 + 1] = Math.cos(b) * speed;
+            vel[i * 3 + 2] = Math.sin(b) * Math.sin(a) * speed;
+          }
+        }
+        sp.visible = true;
+        for (let i = 0; i < count; i++) {
+          vel[i * 3 + 1] -= 1.0 * d;
+          pos[i * 3] += vel[i * 3] * d;
+          pos[i * 3 + 1] += vel[i * 3 + 1] * d;
+          pos[i * 3 + 2] += vel[i * 3 + 2] * d;
+        }
+        sp.geometry.attributes.position.needsUpdate = true;
+        (sp.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - t / 2.4);
+      }
+
+      if (t >= 1.8 && !s.done) {
+        s.done = true;
+        onRevealedRef.current();
+      }
+    } else if (glow.current) {
+      glow.current.intensity = reward ? p * 3 : 0;
+    }
+
+    g.rotation.set(s.rx, s.ry, 0);
+  });
+
+  return (
+    <>
+      <group ref={root}>
+        {/* badan kantong */}
+        <mesh geometry={frontGeo} onPointerDown={startRotate}>
+          <meshStandardMaterial map={label} metalness={0.85} roughness={0.3} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={backGeo} onPointerDown={startRotate}>
+          <meshStandardMaterial map={label} metalness={0.85} roughness={0.3} side={THREE.DoubleSide} />
+        </mesh>
+
+        {/* crimp bawah */}
+        <mesh position={[0, -1.13, 0]} onPointerDown={startRotate}>
+          <boxGeometry args={[1.56, 0.16, 0.07]} />
+          <meshStandardMaterial color="#c9c9d0" metalness={1} roughness={0.35} bumpMap={bump} bumpScale={2} />
+        </mesh>
+
+        {/* celah terbuka (gelap) */}
+        <mesh ref={gap} position={[0, 1.07, 0.02]}>
+          <boxGeometry args={[1.44, 0.05, 0.16]} />
+          <meshBasicMaterial color="#050506" />
+        </mesh>
+
+        {/* segel atas: pivot di sisi kiri, terkelupas saat ditarik */}
+        <group ref={sealGroup} position={[-0.78, 1.13, 0]}>
+          <mesh position={[0.78, 0, 0]}>
+            <boxGeometry args={[1.56, 0.16, 0.07]} />
+            <meshStandardMaterial
+              ref={sealMat}
+              color="#c9c9d0"
+              metalness={1}
+              roughness={0.35}
+              bumpMap={bump}
+              bumpScale={2}
+              emissive="#e11d2e"
+              emissiveIntensity={0}
+            />
+          </mesh>
+          {/* area sentuh yang lebih besar (tak terlihat) */}
+          <mesh position={[0.78, 0, 0]} onPointerDown={startSeal}>
+            <boxGeometry args={[1.7, 0.45, 0.3]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+        </group>
+
+        <pointLight ref={glow} position={[0, 1.1, 0.4]} intensity={0} color={color} distance={6} />
+      </group>
+
+      {/* kartu hadiah */}
+      <group ref={cardGroup} visible={false}>
+        <mesh>
+          <planeGeometry args={[1, 1.5]} />
+          <meshStandardMaterial map={cardTex} emissive={color} emissiveIntensity={0.1} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
+
+      {/* percikan */}
+      <points ref={sparks} visible={false} frustumCulled={false}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[sparkData.pos, 3]} />
+        </bufferGeometry>
+        <pointsMaterial
+          color={color}
+          size={0.07}
+          transparent
+          opacity={1}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </points>
+    </>
+  );
+}
+
+export default function PackViewer(props: Props) {
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "min(68vh, 520px)",
+        touchAction: "none",
+        cursor: "grab",
+        borderRadius: 16,
+        border: "1px solid var(--line)",
+        background: "radial-gradient(600px 300px at 50% 30%, rgba(179,18,31,0.18), transparent 70%), #0d0d0f",
+        overflow: "hidden",
+      }}
+    >
+      <Canvas camera={{ position: [0, 0, 5.2], fov: 40 }} dpr={[1, 2]} gl={{ antialias: true }}>
+        <Env />
+        <ambientLight intensity={0.35} />
+        <directionalLight position={[3, 4, 5]} intensity={1.4} />
+        <Scene {...props} />
+      </Canvas>
+    </div>
+  );
+}
