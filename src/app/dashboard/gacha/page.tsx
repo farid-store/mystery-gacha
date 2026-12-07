@@ -5,11 +5,24 @@ import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { useToast } from "@/components/Toast";
 import { RarityCard } from "@/components/gacha/RarityCard";
-import { apiFetch } from "@/lib/api";
-import { RARITIES, RARITY_COLOR, RARITY_LABEL, type Rarity } from "@/lib/gacha-constants";
+import { apiFetch, formatDate } from "@/lib/api";
+import {
+  DEFAULT_FOIL, FOIL_PRESETS, RARITIES, RARITY_COLOR, RARITY_LABEL, type Rarity,
+} from "@/lib/gacha-constants";
 
 type Entry = { id: string; title: string; rarity: Rarity; weight: number; stock: number | null };
-type Pkg = { id: string; name: string; cost: number; status: string; pool: Entry[] };
+type Pkg = {
+  id: string;
+  name: string;
+  cost: number;
+  status: string;
+  foil?: string;
+  startAt?: string | null;
+  endAt?: string | null;
+  pityRarity?: Rarity | null;
+  pityEvery?: number | null;
+  pool: Entry[];
+};
 type EF = { title: string; rarity: Rarity; weight: number; stock: string };
 
 const STARTER: EF[] = [
@@ -49,6 +62,33 @@ function OddsBar({ pool }: { pool: { rarity: Rarity; weight: number }[] }) {
   );
 }
 
+function MiniPack({ foil }: { foil: string }) {
+  return (
+    <div
+      style={{
+        width: 84, height: 118, borderRadius: 12, position: "relative", flex: "0 0 84px",
+        background: `linear-gradient(150deg,#2a2a30,${foil}66 55%,#0d0d0f)`,
+        border: "1px solid #3a3a42", boxShadow: `0 12px 28px ${foil}55`,
+      }}
+    >
+      <div
+        style={{
+          position: "absolute", left: 0, right: 0, top: 0, height: 9, borderRadius: "12px 12px 0 0",
+          background: "repeating-linear-gradient(90deg,#c9c9d0 0 2px,#8e8e96 2px 4px)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute", left: 0, right: 0, top: "42%", textAlign: "center", background: foil,
+          color: "#fff", fontWeight: 900, fontSize: 9, letterSpacing: ".1em", padding: "6px 0",
+        }}
+      >
+        MYSTERY
+      </div>
+    </div>
+  );
+}
+
 export default function AdminGachaPage() {
   const a = useAdmin();
   const toast = useToast();
@@ -59,6 +99,12 @@ export default function AdminGachaPage() {
   const [description, setDescription] = useState("");
   const [cost, setCost] = useState("10");
   const [pool, setPool] = useState<EF[]>([]);
+  const [foil, setFoil] = useState(DEFAULT_FOIL);
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
+  const [pityOn, setPityOn] = useState(false);
+  const [pityEvery, setPityEvery] = useState("10");
+  const [pityRarity, setPityRarity] = useState<"rare" | "epic" | "legendary">("epic");
 
   const [credEmail, setCredEmail] = useState("");
   const [credAmount, setCredAmount] = useState("100");
@@ -92,12 +138,16 @@ export default function AdminGachaPage() {
       await apiFetch(user, "/api/admin/gacha", {
         method: "POST",
         body: JSON.stringify({
-          name, description, cost, status,
+          name, description, cost, status, foil,
+          startAt: startAt ? new Date(startAt).toISOString() : "",
+          endAt: endAt ? new Date(endAt).toISOString() : "",
+          ...(pityOn ? { pityEvery, pityRarity } : {}),
           pool: pool.map((e) => ({ title: e.title, rarity: e.rarity, weight: e.weight, stock: e.stock })),
         }),
       });
       toast(status === "active" ? "Paket terbit! 🎉" : "Draft disimpan.", "ok");
       setName(""); setDescription(""); setCost("10"); setPool([]);
+      setFoil(DEFAULT_FOIL); setStartAt(""); setEndAt(""); setPityOn(false);
       load();
     } catch (e) {
       toast((e as Error).message, "err");
@@ -182,7 +232,7 @@ export default function AdminGachaPage() {
             <label className="field">Deskripsi (opsional)
               <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
             </label>
-            <div className="field">Harga (kredit)
+            <div className="field">Harga 1× buka (kredit)
               <div className="chips">
                 {[5, 10, 25, 50].map((n) => (
                   <button type="button" key={n} className={`chip ${cost === String(n) ? "on" : ""}`} onClick={() => setCost(String(n))}>
@@ -190,6 +240,29 @@ export default function AdminGachaPage() {
                   </button>
                 ))}
                 <input type="number" min={1} value={cost} onChange={(e) => setCost(e.target.value)} style={{ width: 100 }} />
+              </div>
+              <span className="small">Buka 10× = 10 × harga ini.</span>
+            </div>
+            <div className="field">Warna foil paket 3D
+              <div className="chips">
+                {FOIL_PRESETS.map((f) => (
+                  <button
+                    type="button"
+                    key={f.color}
+                    className={`chip ${foil.toLowerCase() === f.color ? "on" : ""}`}
+                    onClick={() => setFoil(f.color)}
+                  >
+                    <span style={{ width: 12, height: 12, borderRadius: "50%", background: f.color, display: "inline-block" }} />
+                    {f.label}
+                  </button>
+                ))}
+                <input
+                  type="color"
+                  value={foil}
+                  onChange={(e) => setFoil(e.target.value)}
+                  style={{ width: 44, height: 36, padding: 2 }}
+                  aria-label="Warna kustom"
+                />
               </div>
             </div>
           </div>
@@ -252,7 +325,59 @@ export default function AdminGachaPage() {
           </div>
 
           <div className="card stack">
-            <div className="step"><b>3</b> Terbitkan</div>
+            <div className="step"><b>3</b> Fitur tambahan (opsional)</div>
+            <details>
+              <summary>Garansi / pity</summary>
+              <div className="stack" style={{ gap: 10 }}>
+                <div className="chips">
+                  <button type="button" className={`chip ${pityOn ? "on" : ""}`} onClick={() => setPityOn(!pityOn)}>
+                    {pityOn ? "✓ Garansi aktif" : "Aktifkan garansi"}
+                  </button>
+                </div>
+                {pityOn && (
+                  <>
+                    <label className="field">Dijamin keluar setiap … kali buka
+                      <input type="number" min={2} max={200} value={pityEvery} onChange={(e) => setPityEvery(e.target.value)} />
+                    </label>
+                    <div className="field">Rarity minimal yang dijamin
+                      <div className="chips">
+                        {(["rare", "epic", "legendary"] as const).map((r) => (
+                          <button
+                            type="button"
+                            key={r}
+                            className={`chip ${pityRarity === r ? "on" : ""}`}
+                            style={pityRarity === r ? { borderColor: RARITY_COLOR[r], background: RARITY_COLOR[r] + "22" } : undefined}
+                            onClick={() => setPityRarity(r)}
+                          >
+                            {RARITY_LABEL[r]}+
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="small">
+                      Pemain melihat bar garansi di halaman Gacha. Hitungan per akun, berlaku juga di dalam buka 10×.
+                      Pool harus punya kartu dengan rarity itu.
+                    </p>
+                  </>
+                )}
+              </div>
+            </details>
+            <details>
+              <summary>Jadwal tayang (paket terbatas)</summary>
+              <div className="grid">
+                <label className="field">Mulai
+                  <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+                </label>
+                <label className="field">Berakhir
+                  <input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
+                </label>
+              </div>
+              <p className="small">Kosongkan untuk paket tanpa batas waktu. Pemain melihat hitung mundur.</p>
+            </details>
+          </div>
+
+          <div className="card stack">
+            <div className="step"><b>4</b> Terbitkan</div>
             <div className="row">
               <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => save("active")}>🚀 Terbitkan</button>
               <button className="btn" disabled={busy} onClick={() => save("draft")}>Simpan draft</button>
@@ -268,9 +393,17 @@ export default function AdminGachaPage() {
         <div className="sticky stack">
           <div className="card stack">
             <h2 className="section-title">Pratinjau</h2>
-            <div className="row space">
-              <b style={{ fontSize: 18 }}>{name || "Nama paket"}</b>
-              <span className="pill">💎 {cost || 0}</span>
+            <div className="row" style={{ flexWrap: "nowrap", alignItems: "center", gap: 14 }}>
+              <MiniPack foil={foil} />
+              <div className="stack" style={{ gap: 6 }}>
+                <b style={{ fontSize: 18 }}>{name || "Nama paket"}</b>
+                <span className="pill" style={{ justifySelf: "start" }}>💎 {cost || 0}</span>
+                {pityOn && (
+                  <span className="small" style={{ margin: 0 }}>
+                    Garansi {RARITY_LABEL[pityRarity]}+ tiap {pityEvery || "?"}×
+                  </span>
+                )}
+              </div>
             </div>
             <OddsBar pool={pool} />
             <div className="cards-grid sm">
@@ -302,7 +435,10 @@ export default function AdminGachaPage() {
         {items.map((p) => (
           <div className="card stack" key={p.id}>
             <div className="row space">
-              <h3 style={{ margin: 0 }}>{p.name} · 💎 {p.cost}</h3>
+              <div className="row" style={{ gap: 12, flexWrap: "nowrap" }}>
+                <span style={{ width: 16, height: 16, borderRadius: "50%", background: p.foil ?? DEFAULT_FOIL, flex: "0 0 16px" }} />
+                <h3 style={{ margin: 0 }}>{p.name} · 💎 {p.cost}</h3>
+              </div>
               <div className="chips">
                 {(["draft", "active", "archived"] as const).map((s) => (
                   <button key={s} className={`chip ${p.status === s ? "on" : ""}`} onClick={() => p.status !== s && changeStatus(p.id, s)}>
@@ -311,6 +447,15 @@ export default function AdminGachaPage() {
                 ))}
               </div>
             </div>
+            {(p.startAt || p.endAt || p.pityEvery) && (
+              <p className="small" style={{ margin: 0 }}>
+                {p.startAt ? `Mulai ${formatDate(p.startAt)}` : ""}
+                {p.startAt && p.endAt ? " · " : ""}
+                {p.endAt ? `Berakhir ${formatDate(p.endAt)}` : ""}
+                {(p.startAt || p.endAt) && p.pityEvery ? " · " : ""}
+                {p.pityEvery && p.pityRarity ? `Garansi ${RARITY_LABEL[p.pityRarity]}+ tiap ${p.pityEvery}×` : ""}
+              </p>
+            )}
             <OddsBar pool={p.pool} />
             <div className="cards-grid sm">
               {p.pool.map((e) => (
