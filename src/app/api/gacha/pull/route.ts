@@ -1,8 +1,13 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
-import { pickEntry, sessionOut, type PoolEntry, type SessionOut } from "@/lib/server/gacha";
-import { readJson, str, bad } from "@/lib/validate";
-import { INITIAL_CREDITS, PULL_COOLDOWN_MS } from "@/lib/gacha-constants";
+import {
+  pickEntry, pickAtLeast, bestOf, sessionOut,
+  type PoolEntry, type Reward, type SessionOut,
+} from "@/lib/server/gacha";
+import { readJson, str, int, bad } from "@/lib/validate";
+import {
+  INITIAL_CREDITS, PULL_COOLDOWN_MS, MULTI_PULL, RARITY_RANK, type Rarity,
+} from "@/lib/gacha-constants";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +21,13 @@ export async function POST(req: Request) {
     if (packageId.includes("/")) bad("packageId tidak valid.");
     const requestId = str(b.requestId, 64, "requestId");
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(requestId)) bad("requestId tidak valid.");
+
+    const countRaw = b.count;
+    const count =
+      countRaw === undefined || countRaw === null || countRaw === ""
+        ? 1
+        : int(countRaw, 1, MULTI_PULL, "Jumlah");
+    if (count !== 1 && count !== MULTI_PULL) bad(`Jumlah harus 1 atau ${MULTI_PULL}.`);
 
     const db = adminDb();
     const sessionId = `${user.uid}_${requestId}`;
@@ -48,39 +60,69 @@ export async function POST(req: Request) {
       const pk = p.data()!;
       if (pk.status !== "active") return { error: "Paket sedang tidak tersedia.", code: 400 };
 
+      const now = new Date(nowMs).toISOString();
+      if (pk.startAt && now < (pk.startAt as string)) return { error: "Paket ini belum dibuka.", code: 400 };
+      if (pk.endAt && now > (pk.endAt as string)) return { error: "Paket ini sudah berakhir.", code: 400 };
+
       const credits = typeof ud.credits === "number" ? ud.credits : INITIAL_CREDITS;
-      if (credits < pk.cost) return { error: "Kredit tidak cukup.", code: 402 };
+      const totalCost = (pk.cost as number) * count;
+      if (credits < totalCost) return { error: "Kredit tidak cukup.", code: 402 };
 
       const pool = (pk.pool ?? []) as PoolEntry[];
-      const win = pickEntry(pool);
-      if (!win) return { error: "Stok hadiah paket ini habis.", code: 409 };
+      const pityRarity = (pk.pityRarity ?? null) as Rarity | null;
+      const pityEvery = (pk.pityEvery ?? null) as number | null;
+      const pityMap = (ud.pity ?? {}) as Record<string, number>;
+      let counter = typeof pityMap[packageId] === "number" ? pityMap[packageId] : 0;
 
-      const newPool = pool.map((e) =>
-        e.id === win.id && e.stock !== null ? { ...e, stock: e.stock - 1 } : e
-      );
-      const now = new Date(nowMs).toISOString();
+      let cur = pool;
+      const wins: PoolEntry[] = [];
+      for (let i = 0; i < count; i++) {
+        let win: PoolEntry | null = null;
+        // Garansi: pada undian ke-N pasti keluar rarity minimal tertentu
+        if (pityRarity && pityEvery && counter + 1 >= pityEvery) {
+          win = pickAtLeast(cur, RARITY_RANK[pityRarity]);
+        }
+        if (!win) win = pickEntry(cur);
+        if (!win) {
+          return {
+            error: count > 1 ? "Stok hadiah tidak cukup untuk 10x. Coba 1x." : "Stok hadiah paket ini habis.",
+            code: 409,
+          };
+        }
+        wins.push(win);
+        const w = win;
+        cur = cur.map((e) => (e.id === w.id && e.stock !== null ? { ...e, stock: e.stock - 1 } : e));
+        if (pityRarity) {
+          counter = RARITY_RANK[w.rarity] >= RARITY_RANK[pityRarity] ? 0 : counter + 1;
+        }
+      }
 
+      const rewards: Reward[] = wins.map((w) => ({ id: w.id, title: w.title, rarity: w.rarity }));
       const session = {
         userId: user.uid,
         packageId,
         packageName: pk.name as string,
-        cost: pk.cost as number,
-        reward: { id: win.id, title: win.title, rarity: win.rarity },
+        cost: totalCost,
+        count,
+        reward: bestOf(rewards),
+        rewards,
         poolVersion: (pk.poolVersion as number) ?? 1,
         // Snapshot konfigurasi pool yang dipakai (untuk audit)
         poolSnapshot: pool.map((e) => ({ id: e.id, weight: e.weight, stock: e.stock })),
+        pitySnapshot: pityRarity ? { rarity: pityRarity, every: pityEvery, counterBefore: pityMap[packageId] ?? 0 } : null,
         status: "pending",
         createdAt: now,
       };
 
-      tx.update(pRef, { pool: newPool });
+      tx.update(pRef, { pool: cur });
       tx.set(
         uRef,
         {
-          credits: credits - pk.cost,
+          credits: credits - totalCost,
           lastPullAt: nowMs,
           pendingSessionId: sessionId,
           updatedAt: now,
+          ...(pityRarity ? { pity: { [packageId]: counter } } : {}),
         },
         { merge: true }
       );
