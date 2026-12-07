@@ -30,7 +30,11 @@ export async function GET(req: Request) {
       if (s.exists && s.data()?.status === "pending") pending = sessionOut(s.id, s.data()!);
     }
 
-    return Response.json({ credits: udata.credits as number, pending });
+    return Response.json({
+      credits: udata.credits as number,
+      pending,
+      pity: (udata.pity ?? {}) as Record<string, number>,
+    });
   } catch (e) {
     return handleError(e);
   }
