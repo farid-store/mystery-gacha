@@ -79,8 +79,12 @@ export async function ownedCounts(uid: string) {
   for (const d of snap.docs) {
     const x = d.data();
     if (x.status !== "opened") continue;
-    const k = `${x.packageId}:${x.reward?.id}`;
-    m.set(k, (m.get(k) ?? 0) + 1);
+    // Sesi 10x menyimpan banyak kartu di "rewards"; sesi lama hanya punya "reward".
+    const rs = (x.rewards ?? (x.reward ? [x.reward] : [])) as { id: string }[];
+    for (const r of rs) {
+      const k = `${x.packageId}:${r.id}`;
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
   }
   return m;
 }
