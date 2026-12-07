@@ -16,12 +16,14 @@ type Stats = {
 };
 
 const TILES = [
+  { href: "/dashboard/members", icon: "👥", title: "Member", text: "Cari member, ubah level, masa berlaku" },
+  { href: "/dashboard/ib", icon: "🤝", title: "IB & Partner", text: "Verifikasi akun broker, link partner" },
   { href: "/dashboard/gacha", icon: "🎁", title: "Paket Gacha", text: "Buat paket, isi kartu, atur peluang" },
   { href: "/dashboard/redemptions", icon: "🔁", title: "Penukaran Kartu", text: "Kartu → hadiah, bonus set" },
   { href: "/dashboard/rewards", icon: "🔐", title: "Hadiah Rahasia", text: "Kode, link, gambar/barcode, kredit" },
   { href: "/dashboard/promos", icon: "🎟️", title: "Kode Promo", text: "Kode kredit gratis" },
   { href: "/dashboard/challenges", icon: "🎯", title: "Misi", text: "Buat misi dan tugas" },
-  { href: "/dashboard/submissions", icon: "✅", title: "Review Bukti", text: "Setujui atau tolak bukti user" },
+  { href: "/dashboard/submissions", icon: "✅", title: "Review Bukti", text: "Setujui atau tolak bukti misi" },
   { href: "/dashboard/events", icon: "🎉", title: "Event", text: "Event dan giveaway" },
   { href: "/dashboard/notifications", icon: "📣", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
 ];
@@ -29,11 +31,15 @@ const TILES = [
 export default function DashboardPage() {
   const a = useAdmin();
   const [stats, setStats] = useState<Stats | null>(null);
+  const [ibPending, setIbPending] = useState(0);
   const user = a.status === "admin" ? a.user : null;
 
   useEffect(() => {
     if (!user) return;
     apiFetch<Stats>(user, "/api/admin/stats").then(setStats).catch(() => {});
+    apiFetch<{ pending: unknown[] }>(user, "/api/admin/ib")
+      .then((d) => setIbPending(d.pending.length))
+      .catch(() => {});
   }, [user]);
 
   if (a.status === "loading") return <div className="skeleton" style={{ height: 300 }} />;
@@ -63,9 +69,15 @@ export default function DashboardPage() {
         <p className="small">Masuk sebagai {a.email}</p>
       </div>
 
+      {ibPending > 0 && (
+        <Link href="/dashboard/ib" className="alert row space">
+          <b>🤝 {ibPending} akun broker menunggu verifikasi</b>
+          <span className="btn btn-sm btn-primary">Periksa sekarang</span>
+        </Link>
+      )}
       {stats && stats.pending > 0 && (
         <Link href="/dashboard/submissions" className="alert row space">
-          <b>🔔 {stats.pending} bukti menunggu review</b>
+          <b>🔔 {stats.pending} bukti misi menunggu review</b>
           <span className="btn btn-sm btn-primary">Review sekarang</span>
         </Link>
       )}
