@@ -11,6 +11,7 @@ export type ViewerReward = { title: string; rarity: Rarity } | null;
 type Props = {
   armed: boolean; // hasil server sudah ada: ketuk paket atau geser segel untuk membuka
   reward: ViewerReward;
+  foil: string; // warna foil paket
   autoTearKey: number; // naikkan nilainya untuk merobek otomatis (Enter/Spasi)
   reducedMotion: boolean;
   onTorn: () => void;
@@ -21,16 +22,21 @@ const SPARKS: Record<Rarity, number> = { common: 40, rare: 90, epic: 150, legend
 
 /* ---------- tekstur prosedural ---------- */
 
-function makeLabelTexture() {
+function makeLabelTexture(foil: string) {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 768;
   const g = c.getContext("2d")!;
   const grad = g.createLinearGradient(0, 0, 512, 768);
   grad.addColorStop(0, "#1a1a1e");
-  grad.addColorStop(0.5, "#2a0d11");
+  grad.addColorStop(0.5, "#16161a");
   grad.addColorStop(1, "#0d0d0f");
   g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 768);
+
+  // tint warna foil
+  g.globalAlpha = 0.3;
+  g.fillStyle = foil;
   g.fillRect(0, 0, 512, 768);
 
   g.globalAlpha = 0.07;
@@ -49,7 +55,7 @@ function makeLabelTexture() {
   g.font = "bold 190px system-ui, sans-serif";
   g.fillText("?", 256, 250);
 
-  g.fillStyle = "#b3121f";
+  g.fillStyle = foil;
   g.fillRect(0, 300, 512, 130);
   g.fillStyle = "#ffffff";
   g.font = "bold 58px system-ui, sans-serif";
@@ -210,7 +216,7 @@ const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
 
 /* ---------- scene utama ---------- */
 
-function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }: Props) {
+function Scene({ armed, reward, foil, autoTearKey, reducedMotion, onTorn, onRevealed }: Props) {
   const root = useRef<THREE.Group>(null);
   const sealGroup = useRef<THREE.Group>(null);
   const sealMat = useRef<THREE.MeshStandardMaterial>(null);
@@ -241,7 +247,7 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
   const rarity: Rarity = reward?.rarity ?? "common";
   const color = RARITY_COLOR[rarity];
 
-  const label = useMemo(() => makeLabelTexture(), []);
+  const label = useMemo(() => makeLabelTexture(foil), [foil]);
   const bump = useMemo(() => makeCrimpBump(), []);
   const frontGeo = useMemo(() => pillow(1.5, 2.1, 0.2, false), []);
   const backGeo = useMemo(() => pillow(1.5, 2.1, 0.2, true), []);
@@ -255,11 +261,12 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
   }, [rarity]);
 
   useEffect(() => {
-    return () => {
-      label.dispose();
-      bump.dispose();
-    };
-  }, [label, bump]);
+    return () => label.dispose();
+  }, [label]);
+
+  useEffect(() => {
+    return () => bump.dispose();
+  }, [bump]);
 
   useEffect(() => {
     return () => cardTex.dispose();
@@ -371,9 +378,7 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
 
     let wiggle = 0;
     if (s.phase === "closed" && armedRef.current && !s.drag && p < 0.05 && !reducedMotion) {
-      // paket bergoyang untuk mengajak diketuk
       wiggle = Math.sin(time * 22) * 0.04 * Math.pow(Math.max(0, Math.sin(time * 2.4)), 3);
-      // menghadap depan saat siap dibuka
       s.ry += (0 - s.ry) * Math.min(1, d * 3);
       s.rx += (0.05 - s.rx) * Math.min(1, d * 3);
     }
@@ -469,7 +474,7 @@ function Scene({ armed, reward, autoTearKey, reducedMotion, onTorn, onRevealed }
               roughness={0.35}
               bumpMap={bump}
               bumpScale={2}
-              emissive="#e11d2e"
+              emissive={foil}
               emissiveIntensity={0}
             />
           </mesh>
