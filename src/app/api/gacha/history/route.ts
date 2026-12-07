@@ -3,6 +3,8 @@ import { requireUser, handleError } from "@/lib/auth/server";
 
 export const dynamic = "force-dynamic";
 
+type Rw = { id: string; title: string; rarity: string };
+
 export async function GET(req: Request) {
   try {
     const user = await requireUser(req);
@@ -12,19 +14,22 @@ export async function GET(req: Request) {
       .limit(300)
       .get();
 
+    // Satu sesi 10x dipecah menjadi 10 baris kartu.
     const items = snap.docs
-      .map((d) => {
+      .flatMap((d) => {
         const x = d.data();
-        return {
-          id: d.id,
-          packageName: x.packageName,
-          cost: x.cost,
-          reward: x.reward,
-          status: x.status,
-          createdAt: x.createdAt,
-        };
+        if (x.status !== "opened") return [];
+        const rs = (x.rewards ?? (x.reward ? [x.reward] : [])) as Rw[];
+        const n = Math.max(rs.length, 1);
+        return rs.map((r, i) => ({
+          id: `${d.id}:${i}`,
+          packageName: x.packageName as string,
+          cost: Math.round(((x.cost as number) ?? 0) / n),
+          reward: r,
+          status: "opened",
+          createdAt: x.createdAt as string,
+        }));
       })
-      .filter((i) => i.status === "opened")
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
     return Response.json({ items });
