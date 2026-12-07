@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./brand.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { ToastProvider } from "@/components/Toast";
 import { Nav } from "@/components/Nav";
+import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Mystery Gacha",
-  description: "Buka paket misteri, ikuti misi, dan klaim hadiah.",
+  title: `${BRAND.name} · ${BRAND.suffix}`,
+  description: BRAND.tagline,
 };
 
 export const viewport: Viewport = {
