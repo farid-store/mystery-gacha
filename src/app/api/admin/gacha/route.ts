@@ -3,8 +3,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { requireAdmin, handleError } from "@/lib/auth/server";
 import { failIf, type TxResult } from "@/lib/server/challenges";
 import type { PoolEntry } from "@/lib/server/gacha";
-import { readJson, str, oneOf, int, bad } from "@/lib/validate";
-import { RARITIES, PACKAGE_STATUSES } from "@/lib/gacha-constants";
+import { readJson, str, oneOf, int, isoDate, bad } from "@/lib/validate";
+import { RARITIES, PACKAGE_STATUSES, RARITY_RANK, DEFAULT_FOIL } from "@/lib/gacha-constants";
 
 export const dynamic = "force-dynamic";
 
@@ -56,12 +56,44 @@ export async function POST(req: Request) {
       };
     });
 
+    // Warna foil
+    const foilRaw = b.foil;
+    let foil = DEFAULT_FOIL;
+    if (foilRaw !== undefined && foilRaw !== null && foilRaw !== "") {
+      if (typeof foilRaw !== "string" || !/^#[0-9a-fA-F]{6}$/.test(foilRaw)) bad("Warna foil tidak valid.");
+      foil = foilRaw as string;
+    }
+
+    // Jadwal tayang
+    const startAt = isoDate(b.startAt, "Waktu mulai");
+    const endAt = isoDate(b.endAt, "Waktu berakhir");
+    if (startAt && endAt && endAt <= startAt) bad("Waktu berakhir harus setelah waktu mulai.");
+
+    // Garansi (pity)
+    let pityRarity: (typeof RARITIES)[number] | null = null;
+    let pityEvery: number | null = null;
+    const pityRaw = b.pityEvery;
+    if (pityRaw !== undefined && pityRaw !== null && pityRaw !== "") {
+      const every = int(pityRaw, 2, 200, "Garansi setiap");
+      const pr = oneOf(b.pityRarity, ["rare", "epic", "legendary"] as const, "Rarity garansi");
+      if (!pool.some((e) => RARITY_RANK[e.rarity] >= RARITY_RANK[pr])) {
+        bad("Pool tidak punya kartu dengan rarity garansi itu.");
+      }
+      pityEvery = every;
+      pityRarity = pr;
+    }
+
     const now = new Date().toISOString();
     const ref = await adminDb().collection("gachaPackages").add({
       name: str(b.name, 80, "Nama paket"),
       description: str(b.description, 500, "Deskripsi", false),
       cost: int(b.cost, 1, 100000, "Harga (kredit)"),
       status: oneOf(b.status, PACKAGE_STATUSES, "Status"),
+      foil,
+      startAt,
+      endAt,
+      pityRarity,
+      pityEvery,
       pool,
       poolVersion: 1,
       createdBy: admin.uid,
