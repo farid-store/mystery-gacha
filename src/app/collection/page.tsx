@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { useToast } from "@/components/Toast";
 import { RarityCard } from "@/components/gacha/RarityCard";
 import { apiFetch, formatDate } from "@/lib/api";
+import { shareCard } from "@/lib/shareCard";
 import { RARITY_COLOR, RARITY_LABEL, type Rarity } from "@/lib/gacha-constants";
 
 type H = {
@@ -34,6 +36,7 @@ const ORDER: Rarity[] = ["legendary", "epic", "rare", "common"];
 
 export default function CollectionPage() {
   const { user, loading, login } = useAuth();
+  const toast = useToast();
   const [history, setHistory] = useState<H[] | null>(null);
   const [pkgs, setPkgs] = useState<Pkg[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -104,6 +107,16 @@ export default function CollectionPage() {
     });
   }, [history, pkgs]);
 
+  async function share(c: Card) {
+    try {
+      const r = await shareCard(c.title, c.rarity, c.from[0]);
+      toast(r === "downloaded" ? "Gambar kartu diunduh 📥" : "Dibagikan! 🎉", "ok");
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      toast("Gagal membagikan kartu.", "err");
+    }
+  }
+
   if (loading) return <div className="skeleton" style={{ height: 300 }} />;
 
   if (!user) {
@@ -158,7 +171,7 @@ export default function CollectionPage() {
         <div className="row space">
           <div>
             <h1>Koleksi</h1>
-            <p className="small" style={{ marginTop: 2 }}>{history.length} paket sudah dibuka</p>
+            <p className="small" style={{ marginTop: 2 }}>{history.length} kartu sudah dibuka</p>
           </div>
           <div style={{ textAlign: "right" }}>
             <div style={{ fontSize: 30, fontWeight: 900 }}>{ownedCount}<span className="muted" style={{ fontSize: 18 }}>/{total}</span></div>
@@ -221,6 +234,7 @@ export default function CollectionPage() {
             )}
             <p className="small">Dari paket: {sel.from.join(", ")}</p>
             <div className="row" style={{ justifyContent: "center" }}>
+              {sel.owned && <button className="btn btn-primary" onClick={() => share(sel)}>📤 Bagikan</button>}
               {!sel.owned && <Link href="/gacha" className="btn btn-primary">🎁 Cari di gacha</Link>}
               <button className="btn" onClick={() => setSel(null)}>Tutup</button>
             </div>
