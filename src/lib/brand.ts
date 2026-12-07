@@ -6,7 +6,7 @@ export const BRAND = {
   // Link terminal Anda (ubah bila alamatnya berbeda)
   terminalUrl: "https://funded-journey-nu.vercel.app",
   // Link grup Telegram/WhatsApp (opsional, kosongkan bila belum ada)
-  communityUrl: "",
+  communityUrl: "https://www.whatsapp.com/channel/0029VbD5ePjCsU9LhJOSCJ0g",
   disclaimer:
     "Tautan partner adalah link afiliasi/IB. Anda tidak membayar lebih mahal; kami mendapat komisi bila Anda mendaftar lewat link ini. Trading mengandung risiko kerugian dan bukan saran finansial. Kredit dan kartu di web ini bersifat virtual dan tidak bernilai uang.",
 } as const;
