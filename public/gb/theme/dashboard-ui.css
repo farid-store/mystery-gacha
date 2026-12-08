@@ -1,0 +1,578 @@
+/* ============================================================================
+   GOLDEN BREAK TERMINAL — EDITORIAL UI/UX UPGRADE (theme/dashboard-ui.css)
+   ============================================================================
+   Estetika: Clean · Quiet Luxury · Intellectual · Financial Editorial
+   - Tanpa mengubah logika JS, ID elemen, atau struktur DOM
+   - Mengoptimalkan tema default (Graphite) ke palet locked:
+     Black #101214 · Graphite #1C2024 · Ivory #F2EFE8 · Gold #C5A46D · Grey #A5A7A8
+   - Memadatkan header & menyulap #eaStrip / #accountStrip dari daftar vertikal
+     panjang menjadi strip metrik horizontal yang langsung terbaca
+   - Menyamakan & merapikan presisi sidebar (desktop & mobile) di semua tema Pro
+     (Graphite, Soft, Emerald), sementara Citadel tetap memakai gaya aslinya
+   ============================================================================ */
+
+/* ---------- 1. Palet & Tipografi Locked untuk Tema Default (Graphite) ---------- */
+html[data-theme="graphite"] {
+  --bg0: #101214;
+  --bg1: #14171B;
+  --text: #F2EFE8;
+  --muted: #A5A7A8;
+  --faint: #75797E;
+  --surface: #16191D;
+  --surface2: #1C2024;
+  --surface3: #24292F;
+  --line: rgba(242, 239, 232, 0.08);
+  --line2: rgba(242, 239, 232, 0.14);
+  --gold: #C5A46D;
+  --gold2: #A8874E;
+  --gold-soft: rgba(197, 164, 109, 0.13);
+  --cyan: #76B9C9;
+  --cyan-soft: rgba(118, 185, 201, 0.12);
+  --green: #38C98F;
+  --green-soft: rgba(56, 201, 143, 0.12);
+  --red: #E56472;
+  --red-soft: rgba(229, 100, 114, 0.12);
+  --amber: #D9A44E;
+  --amber-soft: rgba(217, 164, 78, 0.13);
+  --blue: #78A4E8;
+  --blue-soft: rgba(120, 164, 232, 0.12);
+  --purple: #A794E0;
+  --purple-soft: rgba(167, 148, 224, 0.12);
+  --brd: #282D34;
+  --edge: #0B0D0F;
+  --on-gold: #101214;
+  --shadow: 0 2px 6px rgba(0, 0, 0, 0.36), 0 14px 36px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28), 0 4px 14px rgba(0, 0, 0, 0.18);
+  --fh: "Playfair Display", Georgia, serif;
+  --fb: "DM Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --fm: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html[data-pro] body {
+  font-family: var(--fb);
+  letter-spacing: -0.005em;
+}
+
+/* ---------- 2. Tipografi Editorial (Semua Tema Pro) ---------- */
+html[data-pro][data-theme]:not(.z0):not(.z9) .brand h1 {
+  font-family: var(--fh);
+  font-weight: 700;
+  font-size: clamp(17px, 1.45vw, 21px);
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .section-head h2 {
+  font-family: var(--fh);
+  font-weight: 700;
+  font-size: clamp(18px, 1.5vw, 22px);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .hero-info b {
+  font-family: var(--fh);
+  font-weight: 700;
+  font-size: clamp(20px, 1.8vw, 26px);
+  letter-spacing: -0.01em;
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .panel-title h3 {
+  font-family: var(--fb);
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+/* ---------- 3. HUD Lebih Presisi & Tidak Makan Ruang ---------- */
+html[data-pro][data-theme] .app {
+  max-width: 1720px;
+  padding: clamp(10px, 1.3vw, 18px) clamp(12px, 1.5vw, 22px) calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-pro][data-theme] .hud {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+html[data-pro][data-theme] .brand,
+html[data-pro][data-theme] .ticker {
+  padding: 12px 16px;
+}
+
+html[data-pro][data-theme] .logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--gold) 88%, #fff), var(--gold2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+html[data-pro][data-theme] .logo::after {
+  font-family: var(--fh);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+html[data-pro][data-theme] .res {
+  padding: 10px;
+  gap: 8px;
+}
+
+html[data-pro][data-theme] .rchip {
+  padding: 9px 11px;
+  min-height: 68px;
+  border-radius: 10px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+}
+
+html[data-pro][data-theme] .rchip:hover {
+  border-color: var(--line2);
+}
+
+html[data-pro][data-theme] .top-actions {
+  padding: 8px 12px;
+  gap: 8px;
+}
+
+/* ---------- 4. #eaStrip & #accountStrip Jadi Horizontal Ringkas ---------- */
+html[data-pro] #eaStrip,
+html[data-pro] #accountStrip {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-pro] #eaStrip {
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+html[data-pro] #eaStrip:not(:empty) + #accountStrip {
+  border-top: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+html[data-pro] #accountStrip {
+  margin-bottom: 10px;
+}
+
+html[data-pro] #eaStrip .pill2,
+html[data-pro] #accountStrip > span {
+  width: auto;
+  flex: 0 1 auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface2);
+  gap: 7px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+html[data-pro] #eaStrip .pill2:last-child,
+html[data-pro] #accountStrip > span:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+html[data-pro] #eaStrip .pill2 .k {
+  order: 2;
+  margin-right: 0;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+html[data-pro] #eaStrip .pill2 .dotmini {
+  order: 1;
+}
+
+html[data-pro] #eaStrip .pill2 .v {
+  order: 3;
+  font-size: 11.5px;
+}
+
+html[data-pro] #accountStrip > span b {
+  margin-left: 3px;
+  font-size: 11.5px;
+}
+
+/* ---------- 5. Sidebar Desktop Presisi & Rata (Semua Tema Pro; Citadel tetap asli) ---------- */
+@media (min-width: 901px) {
+  html[data-pro][data-theme]:not(.z0):not(.z9) .layout {
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .nav {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 8px;
+    gap: 2px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .navsep {
+    display: block;
+    flex: 0 0 auto;
+    height: 1px;
+    margin: 7px 6px;
+    background: var(--line);
+    opacity: 1;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 11px;
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 38px;
+    margin: 0;
+    padding: 8px 12px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--fb);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: left;
+  }
+
+  /* Kunci kotak ikon 22x22 dan matikan lompatan 3D hover dari CSS dasar */
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab .tico,
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab:hover .tico,
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab:active .tico,
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab.active .tico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  /* Hilangkan vertical-align:-.2em & drop-shadow lama agar SVG tepat di titik tengah */
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab .tico .ic {
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    vertical-align: 0;
+    color: var(--muted);
+    filter: none;
+    stroke-width: 1.9;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab .tico > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    filter: none;
+  }
+
+  /* Label teks: berlaku juga pada tab yang punya titik notifikasi (.pip) */
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab > span:not(.tico):not(.pip) {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: block;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab:hover {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    color: var(--text);
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab:hover .tico .ic {
+    color: var(--text);
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab.active {
+    background: var(--gold-soft);
+    border-color: color-mix(in srgb, var(--gold) 34%, transparent);
+    color: var(--gold);
+    box-shadow: none;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab.active .tico .ic {
+    color: var(--gold);
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab.active::before {
+    content: "";
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 3px;
+    height: auto;
+    border-radius: 0 3px 3px 0;
+    background: var(--gold);
+    box-shadow: none;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab.active::after {
+    display: none;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab .pip {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    border-width: 1.5px;
+    margin: 0;
+  }
+}
+
+/* ---------- 6. Permukaan Kartu, KPI, Tabel, & Kontrol Lebih Tenang ---------- */
+html[data-pro] .card,
+html[data-pro] .gpanel {
+  border-color: var(--line);
+  transition: border-color 0.18s ease;
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .kpi {
+  padding: 15px 17px;
+  min-height: 92px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .kpi:hover {
+  border-color: color-mix(in srgb, var(--gold) 42%, var(--line));
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .kpi .label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .kpi .value {
+  font-family: var(--fm);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+html[data-pro] .table-card {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+html[data-pro] th {
+  font-family: var(--fm);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  background: var(--surface2);
+}
+
+html[data-pro] td {
+  border-bottom: 1px solid var(--line);
+}
+
+html[data-pro] tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--text) 1.5%, transparent);
+}
+
+html[data-pro] tbody tr:hover {
+  background: color-mix(in srgb, var(--gold) 6%, transparent);
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .btn {
+  border-radius: 9px;
+  font-family: var(--fb);
+  font-weight: 600;
+  border-color: var(--line2);
+  background: var(--surface2);
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .btn:hover {
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--line2));
+  background: var(--surface3);
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .btn.primary {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 88%, #fff), var(--gold)) !important;
+  color: var(--on-gold) !important;
+  border-color: transparent !important;
+}
+
+html[data-pro][data-theme]:not(.z0):not(.z9) .btn.primary:hover {
+  filter: brightness(1.06);
+}
+
+html[data-pro] .modal {
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line2));
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6);
+}
+
+html[data-pro] .modal-head h3 {
+  font-family: var(--fh);
+  font-size: 17px;
+  color: var(--text);
+}
+
+/* ---------- 7. Ergonomi Mobile & Bottom Dock Rapi (<= 900px & <= 760px) ---------- */
+@media (max-width: 900px) {
+  html[data-pro][data-theme]:not(.z0):not(.z9) .nav {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 4px;
+    padding: 6px 8px;
+    border: 1px solid var(--line2);
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 68px;
+    min-height: 54px;
+    padding: 6px 8px 9px;
+    margin: 0;
+    border-radius: 10px;
+    font-family: var(--fb);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: 0;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab .tico,
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab:hover .tico,
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab:active .tico,
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab.active .tico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    line-height: 1;
+    font-size: 16px;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab .tico .ic {
+    display: block;
+    width: 19px;
+    height: 19px;
+    margin: 0;
+    vertical-align: 0;
+    color: var(--muted);
+    filter: none;
+    stroke-width: 1.9;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab > span:not(.tico):not(.pip) {
+    display: block;
+    max-width: 78px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab.active {
+    background: var(--gold-soft);
+    color: var(--gold);
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab.active .tico .ic {
+    color: var(--gold);
+  }
+
+  html[data-pro][data-theme]:not(.z0):not(.z9) .tab .pip {
+    top: 4px;
+    right: 12px;
+    transform: none;
+  }
+}
+
+@media (max-width: 760px) {
+  html[data-pro] #eaStrip,
+  html[data-pro] #accountStrip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  html[data-pro] #eaStrip::-webkit-scrollbar,
+  html[data-pro] #accountStrip::-webkit-scrollbar {
+    display: none;
+  }
+
+  html[data-pro] #eaStrip .pill2,
+  html[data-pro] #accountStrip > span {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+}
