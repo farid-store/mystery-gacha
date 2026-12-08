@@ -3,6 +3,7 @@ import "./globals.css";
 import "./brand.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { ToastProvider } from "@/components/Toast";
+import { SessionSync } from "@/components/SessionSync";
 import { Nav } from "@/components/Nav";
 import { BRAND } from "@/lib/brand";
 
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AuthProvider>
           <ToastProvider>
+            <SessionSync />
             <Nav />
             <main className="container">{children}</main>
           </ToastProvider>
