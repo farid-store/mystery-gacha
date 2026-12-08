@@ -1,0 +1,6 @@
+Letakkan file-file dari folder "theme/" terminal lama di folder ini:
+  - dashboard-ui.css
+  - cert-config.js
+  - cert-engine.js
+Halaman Backtest Lab hanya memakai dashboard-ui.css. Dua file cert-* dipakai modul Sertifikat (nanti).
+Tanpa dashboard-ui.css, Backtest tetap berfungsi, tetapi beberapa gaya tambahan tidak muncul.
