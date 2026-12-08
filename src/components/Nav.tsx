@@ -82,9 +82,9 @@ export function Nav() {
               {i.label}
             </Link>
           ))}
-          <a href={BRAND.terminalUrl} target="_blank" rel="noopener noreferrer" className="navlink desk">
-            Terminal ↗
-          </a>
+          <Link href="/terminal" className={`navlink ${on("/terminal") ? "on" : ""}`}>
+            🛠 Alat
+          </Link>
           {isAdmin && (
             <Link href="/dashboard" className={`navlink ${on("/dashboard") ? "on" : ""}`}>
               ⚙️ Admin
