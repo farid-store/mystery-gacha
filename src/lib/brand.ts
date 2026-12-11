@@ -2,50 +2,59 @@
 export const BRAND = {
   name: "Golden Break",
   suffix: "Member Hub",
-  tagline: "Komunitas trader emas: tools, misi, dan reward dalam satu tempat.",
-  // Link terminal Anda (ubah bila alamatnya berbeda)
+  tagline:
+    "Komunitas trader emas: alat analisis profesional, broker rekomendasi, dan reward untuk member.",
+  // Tidak lagi ditampilkan ke member (agar tidak ada jalan pintas ke terminal lama).
   terminalUrl: "https://funded-journey-nu.vercel.app",
   // Link grup Telegram/WhatsApp (opsional, kosongkan bila belum ada)
-  communityUrl: "https://www.whatsapp.com/channel/0029VbD5ePjCsU9LhJOSCJ0g",
+  communityUrl: "",
   disclaimer:
-    "Tautan partner adalah link afiliasi/IB. Anda tidak membayar lebih mahal; kami mendapat komisi bila Anda mendaftar lewat link ini. Trading mengandung risiko kerugian dan bukan saran finansial. Kredit dan kartu di web ini bersifat virtual dan tidak bernilai uang.",
+    "Trading forex, emas, dan instrumen berleverage berisiko tinggi dan dapat menyebabkan kerugian melebihi modal. Konten di situs ini bersifat edukasi dan bukan saran investasi. Tautan partner adalah link afiliasi/IB: Anda tidak membayar lebih mahal, dan kami dapat menerima komisi bila Anda mendaftar lewat link tersebut. Kredit dan kartu reward bersifat virtual dan tidak bernilai uang.",
+  // Banner promosi di Beranda dan halaman Partner (ubah sesuai promo yang berjalan)
+  promo: {
+    eyebrow: "Promo partner",
+    title: "Buka akun lewat link partner, akses alat profesional setelah verifikasi",
+    text: "Daftar lewat link partner kami, kirim nomor akun Anda, dan level Verified membuka Dashboard Akun beserta sinyalnya.",
+    cta: "Lihat partner",
+    href: "/partner",
+  },
 } as const;
 
 export const LEVELS = [
   {
     key: "member",
     name: "Member",
-    icon: "🥉",
-    color: "#9a9aa5",
+    icon: "",
+    color: "#9aa5b8",
     how: "Daftar dengan akun Google.",
     perks: [
-      "Check-in harian dan kredit gratis",
-      "Gacha, koleksi kartu, dan misi",
-      "Kode promo dan referral",
+      "Terminal Chart: chart multi-timeframe dan asisten AI",
+      "Backtest Lab: replay pasar dan simulasi aturan prop firm",
+      "Reward sampingan: check-in harian, misi, dan gacha",
     ],
   },
   {
     key: "verified",
     name: "Verified",
-    icon: "🥈",
-    color: "#35e0ff",
-    how: "Buka akun broker lewat link IB kami, lalu kirim nomor akunnya untuk diverifikasi.",
+    icon: "",
+    color: "#4cc9f0",
+    how: "Buka akun broker lewat link partner kami, lalu kirim nomor akun untuk diverifikasi admin.",
     perks: [
       "Semua keuntungan Member",
-      "Akses area khusus Verified (diatur admin)",
-      "Prioritas pada misi dan event tertentu",
+      "Dashboard Akun: sinyal EA, key levels, liquidity, jurnal, dan analitik",
+      "Bonus check-in harian 1,5x",
     ],
   },
   {
     key: "vip",
     name: "VIP",
-    icon: "👑",
-    color: "#f5b301",
-    how: "Diberikan admin atau lewat partner tertentu. Bisa memiliki masa berlaku.",
+    icon: "",
+    color: "#f1c24f",
+    how: "Ditetapkan admin untuk member aktif atau partner tertentu. Bisa memiliki masa berlaku.",
     perks: [
       "Semua keuntungan Verified",
-      "Akses area VIP (diatur admin)",
-      "Event dan hadiah eksklusif",
+      "Quantum DOM: order flow, sinyal realtime, dan Monte Carlo",
+      "Bonus check-in harian 2x",
     ],
   },
 ] as const;
