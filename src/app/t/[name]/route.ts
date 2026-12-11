@@ -1,6 +1,7 @@
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { isSuperAdmin } from "@/lib/auth/server";
 import { effectiveLevel, atLeast } from "@/lib/server/members";
+import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
 import { MODULES } from "@/terminal/meta";
 import { PAGES } from "@/terminal/pages";
 
@@ -54,7 +55,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     return go("/member?masuk=1");
   }
 
-  if (!isSuperAdmin(decoded)) {
+  if (isSuperAdmin(decoded)) {
+    // Admin boleh membuka semua modul. Untuk menguji penguncian, admin dapat memilih
+    // "Lihat sebagai" Member/Verified/VIP (cookie gb_viewas); server menghormatinya
+    // HANYA untuk akun admin.
+    const va = cookieOf(req, "gb_viewas");
+    if (va === "member" || va === "verified" || va === "vip") {
+      if (LEVEL_RANK[va as LevelKey] < LEVEL_RANK[mod.minLevel]) return go(`/member?butuh=${mod.minLevel}`);
+    }
+  } else {
     const snap = await adminDb().collection("users").doc(decoded.uid).get();
     if (!atLeast(effectiveLevel(snap.data()), mod.minLevel)) return go(`/member?butuh=${mod.minLevel}`);
   }
