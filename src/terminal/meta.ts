@@ -1,12 +1,18 @@
 import type { LevelKey } from "@/lib/brand";
+import type { IconName } from "@/components/Icon";
 
-// Daftar modul terminal yang dipindahkan ke Member Hub.
+// Daftar modul terminal di Member Hub.
 // ready=false  -> tampil sebagai "Segera" (belum dipindahkan).
-// minLevel     -> level minimal untuk membuka modul (dicek di server).
+// minLevel     -> level minimal untuk membuka modul (dicek di SERVER, bukan hanya tampilan).
+//
+// Pembagian level:
+//   Member   : alat dasar yang menarik pendaftar (chart dan backtest)
+//   Verified : data live akun dan sinyal EA (hadiah untuk yang membuka akun lewat partner)
+//   VIP      : alat order flow tingkat lanjut
 export type TerminalModule = {
   key: string;
   title: string;
-  icon: string;
+  iconName: IconName;
   desc: string;
   minLevel: LevelKey;
   ready: boolean;
@@ -14,35 +20,35 @@ export type TerminalModule = {
 
 export const MODULES: TerminalModule[] = [
   {
-    key: "backtest",
-    title: "Backtest Lab",
-    icon: "⏪",
-    desc: "Replay pasar dan simulasi trading dengan aturan prop firm (margin, drawdown, target).",
-    minLevel: "member",
-    ready: true,
-  },
-  {
     key: "terminal",
     title: "Terminal Chart",
-    icon: "🖥️",
+    iconName: "candles",
     desc: "Chart TradingView, multi-timeframe, heatmap, berita, dan asisten AI dalam satu layar.",
     minLevel: "member",
     ready: true,
   },
   {
-    key: "qdom",
-    title: "Quantum DOM",
-    icon: "⚛️",
-    desc: "Order flow dua pasar (XAU dan QQQ), zona Supply/Demand, panel sinyal realtime, dan mode Monte Carlo.",
-    minLevel: "verified",
+    key: "backtest",
+    title: "Backtest Lab",
+    iconName: "flask",
+    desc: "Replay pasar dan simulasi trading dengan aturan prop firm: margin, drawdown, dan target.",
+    minLevel: "member",
     ready: true,
   },
   {
     key: "akun",
     title: "Dashboard Akun",
-    icon: "🏰",
-    desc: "Overview, posisi, order, riwayat, analitik, risk, portofolio, kalender PnL, news, trend & sinyal, key levels, liquidity, journal, edge lab, trade card, sertifikat, dan share center.",
+    iconName: "grid",
+    desc: "Overview, posisi, riwayat, analitik, risk, kalender PnL, sinyal EA, key levels, liquidity, jurnal, dan sertifikat.",
     minLevel: "verified",
+    ready: true,
+  },
+  {
+    key: "qdom",
+    title: "Quantum DOM",
+    iconName: "atom",
+    desc: "Order flow dua pasar (XAU dan QQQ), zona Supply/Demand, panel sinyal realtime, dan mode Monte Carlo.",
+    minLevel: "vip",
     ready: true,
   },
 ];
