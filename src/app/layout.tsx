@@ -1,19 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import "./brand.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { ToastProvider } from "@/components/Toast";
 import { SessionSync } from "@/components/SessionSync";
 import { Nav } from "@/components/Nav";
+import { Footer } from "@/components/Footer";
 import { BRAND } from "@/lib/brand";
 
+const inter = Inter({ subsets: ["latin"], display: "swap" });
+
 export const metadata: Metadata = {
-  title: `${BRAND.name} · ${BRAND.suffix}`,
+  title: `${BRAND.name} - ${BRAND.suffix}`,
   description: BRAND.tagline,
 };
 
 export const viewport: Viewport = {
-  themeColor: "#09090b",
+  themeColor: "#070a10",
   width: "device-width",
   initialScale: 1,
 };
@@ -21,12 +25,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id">
-      <body>
+      <body className={inter.className}>
         <AuthProvider>
           <ToastProvider>
             <SessionSync />
             <Nav />
             <main className="container">{children}</main>
+            <Footer />
           </ToastProvider>
         </AuthProvider>
       </body>
