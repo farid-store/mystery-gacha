@@ -1,7 +1,8 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { creditsOf } from "@/lib/server/rewards";
-import { DAILY_REWARDS, wibDay } from "@/lib/economy";
+import { effectiveLevel } from "@/lib/server/members";
+import { DAILY_REWARDS, CHECKIN_MULT, wibDay } from "@/lib/economy";
 
 export const dynamic = "force-dynamic";
 
@@ -14,16 +15,21 @@ function stateOf(ck: Ck) {
   return { today, yesterday, streak: alive ? (ck.streak ?? 0) : 0, claimedToday: ck.lastDay === today };
 }
 
+const scaled = (base: number, mult: number) => Math.round(base * mult);
+
 export async function GET(req: Request) {
   try {
     const user = await requireUser(req);
     const u = await adminDb().collection("users").doc(user.uid).get();
     const s = stateOf((u.data()?.checkin ?? {}) as Ck);
+    const mult = CHECKIN_MULT[effectiveLevel(u.data())];
+    const rewards = DAILY_REWARDS.map((r) => scaled(r, mult));
     return Response.json({
       claimedToday: s.claimedToday,
       streak: s.streak,
-      rewards: DAILY_REWARDS,
-      nextReward: DAILY_REWARDS[s.streak % DAILY_REWARDS.length],
+      multiplier: mult,
+      rewards,
+      nextReward: rewards[s.streak % rewards.length],
     });
   } catch (e) {
     return handleError(e);
@@ -45,7 +51,8 @@ export async function POST(req: Request) {
       if (s.claimedToday) return { error: "Kamu sudah check-in hari ini.", code: 409 };
 
       const streak = (ck.lastDay === s.yesterday ? (ck.streak ?? 0) : 0) + 1;
-      const reward = DAILY_REWARDS[(streak - 1) % DAILY_REWARDS.length];
+      const base = DAILY_REWARDS[(streak - 1) % DAILY_REWARDS.length];
+      const reward = scaled(base, CHECKIN_MULT[effectiveLevel(u.data())]);
       const balance = creditsOf(u.data()) + reward;
       const now = new Date().toISOString();
 
