@@ -16,6 +16,22 @@ function cookieOf(req: Request, name: string): string | null {
   return null;
 }
 
+// Alamat API terminal lama yang tertanam di kode terminal (nilai bawaan).
+const OLD_API = "https://funded-journey-nu.vercel.app";
+
+// Opsional: arahkan API terminal ke alamat lain lewat env TERMINAL_API_BASE.
+//   - kosong / tidak diisi  -> tetap memakai API terminal lama
+//   - "self"                -> memakai API di situs ini (setelah folder api dipindahkan)
+//   - "https://alamat-lain" -> memakai alamat itu
+// Hanya mengganti nilai bawaan pada pola  get('api') || '<alamat>'  (logika JS tidak diubah).
+function withApiBase(html: string): string {
+  const b = (process.env.TERMINAL_API_BASE ?? "").trim();
+  if (!b) return html;
+  const target = b === "self" ? "" : b.replace(/\/+$/, "");
+  const re = new RegExp("(get\\('api'\\) \\|\\| ')" + OLD_API.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(')", "g");
+  return html.replace(re, (_m, a: string, c: string) => a + target + c);
+}
+
 // Halaman modul terminal. Dikirim hanya bila sesi valid dan level mencukupi.
 export async function GET(req: Request, ctx: { params: Promise<{ name: string }> }) {
   const { name } = await ctx.params;
@@ -43,7 +59,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     if (!atLeast(effectiveLevel(snap.data()), mod.minLevel)) return go(`/member?butuh=${mod.minLevel}`);
   }
 
-  return new Response(html, {
+  return new Response(withApiBase(html), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-store",
