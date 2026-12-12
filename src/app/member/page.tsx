@@ -1,0 +1,233 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useAuth } from "@/lib/auth/AuthProvider";
+import { useToast } from "@/components/Toast";
+import { Icon, LevelBadge } from "@/components/Icon";
+import { apiFetch, formatDate } from "@/lib/api";
+import { LEVELS, LEVEL_RANK, levelInfo, type LevelKey } from "@/lib/brand";
+import type { Partner } from "@/lib/partner";
+
+type Me = {
+  level: LevelKey;
+  levelExpiresAt: string | null;
+  credits: number;
+  ib: { pending: number; approved: number };
+};
+type Sub = { id: string; partnerName: string; accountNo: string; status: string; reason: string; createdAt: string };
+
+const STATUS: Record<string, { label: string; cls: string }> = {
+  pending: { label: "Menunggu", cls: "badge-scheduled" },
+  approved: { label: "Disetujui", cls: "badge-active" },
+  rejected: { label: "Ditolak", cls: "" },
+};
+
+export default function MemberPage() {
+  const { user, loading, login } = useAuth();
+  const toast = useToast();
+
+  const [me, setMe] = useState<Me | null>(null);
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [subs, setSubs] = useState<Sub[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [need, setNeed] = useState<LevelKey | null>(null);
+
+  const [partnerId, setPartnerId] = useState("");
+  const [accountNo, setAccountNo] = useState("");
+  const [serverName, setServerName] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    const n = new URLSearchParams(window.location.search).get("butuh");
+    if (n === "verified" || n === "vip") setNeed(n);
+    fetch("/api/member/partners")
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d: { items: Partner[] }) => setPartners(d.items))
+      .catch(() => setPartners([]));
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    try {
+      const [m, s] = await Promise.all([
+        apiFetch<Me>(user, "/api/member/me"),
+        apiFetch<{ items: Sub[] }>(user, "/api/member/ib"),
+      ]);
+      setMe(m);
+      setSubs(s.items);
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+  }, [user, toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function submit() {
+    if (!user) return;
+    if (!partnerId) return toast("Pilih partner dulu.", "err");
+    if (!accountNo.trim()) return toast("Isi nomor akun dulu.", "err");
+    setBusy(true);
+    try {
+      await apiFetch(user, "/api/member/ib", {
+        method: "POST",
+        body: JSON.stringify({ partnerId, accountNo, serverName, note }),
+      });
+      toast("Pengajuan terkirim. Admin akan memeriksanya.", "ok");
+      setAccountNo("");
+      setServerName("");
+      setNote("");
+      load();
+    } catch (e) {
+      toast((e as Error).message, "err");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const level: LevelKey = me?.level ?? "member";
+  const info = levelInfo(level);
+  const next = LEVELS.find((l) => LEVEL_RANK[l.key] > LEVEL_RANK[level]);
+
+  return (
+    <div className="gb-page">
+      <div className="gb-pagehead">
+        <span className="gb-eyebrow">Akun</span>
+        <h1>Akun Member</h1>
+        <p>Pantau level Anda, kirim verifikasi akun broker, dan lihat apa yang terbuka di setiap level.</p>
+      </div>
+
+      {need && (
+        <div className="gb-alert">
+          <Icon name="lock" size={18} />
+          <span>
+            Fitur yang Anda buka membutuhkan level <b>{levelInfo(need).name}</b>. Lihat cara naik level di bawah.
+          </span>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="skeleton" style={{ height: 180 }} />
+      ) : !user ? (
+        <div className="gb-empty gb-empty-lg">
+          <Icon name="user" size={28} />
+          <h2>Masuk untuk melihat akun Anda</h2>
+          <p>Masuk dengan Google untuk melihat level, mengirim verifikasi, dan membuka alat trading.</p>
+          <button className="btn btn-primary btn-lg" onClick={login}>Masuk dengan Google</button>
+        </div>
+      ) : (
+        <div className="gb-account-grid">
+          <section className="gb-panel">
+            <div className="gb-panel-head">
+              <LevelBadge level={level} size={22} />
+              <span className="gb-credit"><Icon name="wallet" size={16} /> {me?.credits ?? "-"} kredit</span>
+            </div>
+            <p className="gb-muted">
+              {me?.levelExpiresAt && level !== "member"
+                ? `Berlaku sampai ${formatDate(me.levelExpiresAt)}`
+                : level === "member"
+                  ? "Level awal"
+                  : "Tanpa batas waktu"}
+            </p>
+            <ul className="gb-perks">
+              {info.perks.map((p) => (
+                <li key={p}><Icon name="check" size={16} strokeWidth={2.4} /> {p}</li>
+              ))}
+            </ul>
+            {me && me.ib.pending > 0 && (
+              <p className="gb-pending"><Icon name="clock" size={15} /> {me.ib.pending} pengajuan menunggu verifikasi</p>
+            )}
+          </section>
+
+          <section className="gb-panel">
+            <div className="gb-panel-head"><b>Naik level</b></div>
+            {next ? (
+              <>
+                <LevelBadge level={next.key} size={20} />
+                <p>{next.how}</p>
+                <ul className="gb-perks">
+                  {next.perks.map((p) => (
+                    <li key={p}><Icon name="check" size={16} strokeWidth={2.4} /> {p}</li>
+                  ))}
+                </ul>
+                {next.key === "verified" && (
+                  <Link href="/partner" className="btn btn-primary">
+                    Buka akun lewat partner <Icon name="arrow-right" size={16} />
+                  </Link>
+                )}
+              </>
+            ) : (
+              <p>Anda sudah berada di level tertinggi.</p>
+            )}
+          </section>
+        </div>
+      )}
+
+      {user && (
+        <section className="gb-panel" id="verifikasi">
+          <div className="gb-panel-head"><b>Verifikasi akun broker</b></div>
+          {partners.length === 0 ? (
+            <p className="gb-muted">Belum ada partner aktif. Verifikasi dibuka setelah partner tersedia.</p>
+          ) : (
+            <div className="gb-form">
+              <label className="field">Partner
+                <select value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
+                  <option value="">Pilih partner</option>
+                  {partners.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid">
+                <label className="field">Nomor akun (login MT5)
+                  <input value={accountNo} onChange={(e) => setAccountNo(e.target.value)} maxLength={32} inputMode="numeric" placeholder="mis. 12345678" />
+                </label>
+                <label className="field">Server (opsional)
+                  <input value={serverName} onChange={(e) => setServerName(e.target.value)} maxLength={60} placeholder="mis. Exness-Real" />
+                </label>
+              </div>
+              <label className="field">Catatan (opsional)
+                <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} placeholder="mis. email yang dipakai mendaftar" />
+              </label>
+              <div>
+                <button className="btn btn-primary btn-lg" disabled={busy} onClick={submit}>
+                  {busy ? "Mengirim..." : "Kirim untuk verifikasi"}
+                </button>
+              </div>
+              <p className="gb-note">
+                <Icon name="shield" size={16} /> Jangan pernah mengirim password trading atau investor password. Nomor akun saja sudah cukup.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {subs.length > 0 && (
+        <section className="gb-panel">
+          <div className="gb-panel-head"><b>Status pengajuan</b></div>
+          <div className="gb-list">
+            {subs.map((s) => {
+              const st = STATUS[s.status] ?? { label: s.status, cls: "" };
+              return (
+                <div className="gb-list-row" key={s.id}>
+                  <div>
+                    <b>{s.partnerName} / {s.accountNo}</b>
+                    <span className="gb-muted">{formatDate(s.createdAt)}{s.reason ? ` / ${s.reason}` : ""}</span>
+                  </div>
+                  <span className={`badge ${st.cls}`} style={{ marginBottom: 0 }}>{st.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <div className="gb-cta-row">
+        <Link href="/terminal" className="btn btn-outline">Alat Trading</Link>
+        <Link href="/rewards" className="btn btn-ghost">Bonus dan check-in</Link>
+      </div>
+    </div>
+  );
+}
