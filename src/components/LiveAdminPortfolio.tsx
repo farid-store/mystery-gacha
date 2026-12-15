@@ -83,7 +83,39 @@ export function LiveAdminPortfolio() {
   }
 
   if (!data) {
-    return null;
+    return (
+      <section className="gb-section" aria-label="Statistik portofolio live">
+        <div className="gb-section-head">
+          <span className="gb-eyebrow">
+            <Icon name="trending-up" size={14} /> Transparansi Portofolio
+          </span>
+          <h2>Statistik Portofolio Akun Live</h2>
+          <p>
+            Akun yang sedang live dipilih otomatis di latar belakang. Saat ini belum ada
+            snapshot akun yang tersinkron ke database aktif.
+          </p>
+        </div>
+
+        <div className="gb-porto-card">
+          <div className="gb-porto-head">
+            <div className="gb-porto-identity">
+              <span className="gb-porto-dot" aria-hidden="true" />
+              <div>
+                <b>Menunggu Snapshot Akun Live</b>
+                <span className="gb-muted">
+                  {" "}
+                  · Pastikan EA MT5 mengirim data ke project Firebase aktif
+                </span>
+              </div>
+            </div>
+
+            <Link href="/terminal" className="btn btn-outline">
+              Buka Terminal <Icon name="arrow-right" size={15} />
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
   }
 
   const isPositive = (data.profitPct ?? 0) >= 0;
