@@ -10,9 +10,19 @@ interface RecentTradeItem {
   volume: number;
   closeTimeSec: number;
   durationSec: number;
-  pips: number | null;
+  moveValue: number | null;
+  moveUnit: "pts" | "pips";
+  netProfitUsd: number;
   returnPct: number | null;
   isWin: boolean;
+}
+
+interface TopPairItem {
+  symbol: string;
+  trades: number;
+  volume: number;
+  winRatePct: number;
+  netProfitUsd: number;
 }
 
 interface MtfTrendItem {
@@ -27,16 +37,20 @@ export interface LivePortfolioSummary {
   broker: string;
   leverage: string;
   currency: string;
-  symbolFocus: string;
+  primaryPair: string;
   connectionStatus: "LIVE" | "STALE" | "OFFLINE";
   lastUpdatedMs: number | null;
   ageSec: number | null;
   eaEnabled: boolean;
-  syncEnabled: boolean;
   eaVersion: string;
   sessionNow: string;
   guardStatus: "SAFE" | "GUARD_ACTIVE" | "LOCKOUT" | "NEWS_BLACKOUT";
   openPositionsCount: number;
+  balance: number;
+  equity: number;
+  startingBalance: number;
+  netProfitUsd: number;
+  floatingProfitUsd: number;
   floatingPct: number | null;
   profitPct: number | null;
   profitTargetPct: number | null;
@@ -53,8 +67,21 @@ export interface LivePortfolioSummary {
   dailyLossLimitPct: number;
   overallLossPct: number;
   overallLossLimitPct: number;
+  topPairs: TopPairItem[];
   mtfSummary: MtfTrendItem[];
   recentTrades: RecentTradeItem[];
+}
+
+function fmtUsd(val: number | null, signed = false) {
+  if (val === null || !Number.isFinite(val)) return "—";
+  const abs = Math.abs(val).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  if (signed) {
+    return `${val > 0 ? "+" : val < 0 ? "-" : ""}$${abs}`;
+  }
+  return `${val < 0 ? "-" : ""}$${abs}`;
 }
 
 function fmtSignedPct(val: number | null) {
@@ -128,41 +155,22 @@ export function LiveAdminPortfolio() {
           <span className="gb-eyebrow">Transparansi Performa</span>
           <h2>Performa akun live terpantau otomatis</h2>
         </div>
-        <div className="skeleton" style={{ height: 240, borderRadius: 16 }} />
+        <div className="skeleton" style={{ height: 280, borderRadius: 18 }} />
       </section>
     );
   }
 
   if (!data) {
-    return (
-      <section className="gb-section" aria-label="Statistik portofolio live">
-        <div className="gb-section-head">
-          <span className="gb-eyebrow">
-            <Icon name="trending-up" size={14} /> Transparansi Portofolio
-          </span>
-          <h2>Performa akun live terpantau otomatis</h2>
-          <p>Menunggu snapshot akun live dari EA MT5.</p>
-        </div>
-      </section>
-    );
+    return null;
   }
 
-  const isPositive = (data.profitPct ?? 0) >= 0;
+  const isProfit = data.netProfitUsd >= 0;
   const statusLabel =
     data.connectionStatus === "LIVE"
-      ? "LIVE · Otomatis Terpilih"
+      ? "LIVE"
       : data.connectionStatus === "STALE"
-        ? "Snapshot Terbaru"
-        : "Standby / Offline";
-
-  const guardBadge =
-    data.guardStatus === "LOCKOUT"
-      ? "Lockout Aktif"
-      : data.guardStatus === "NEWS_BLACKOUT"
-        ? "News Blackout"
-        : data.guardStatus === "GUARD_ACTIVE"
-          ? "Loss Guard Aktif"
-          : "Risk Guard Aman";
+        ? "TERBARU"
+        : "STANDBY";
 
   const dailyRatio =
     data.dailyLossLimitPct > 0
@@ -181,26 +189,66 @@ export function LiveAdminPortfolio() {
         </span>
         <h2>Performa akun live terpantau otomatis</h2>
         <p>
-          Rekap performa real-time langsung dari catatan EA MT5 tanpa mengekspos nominal
-          saldo pribadi. Detail penuh multi-akun tersedia di Terminal.
+          Data sinkron langsung dari MetaTrader 5 secara real-time. Rincian lengkap tiap
+          akun tersedia di Terminal.
         </p>
       </div>
 
-      <div className="gb-porto-card">
-        {/* Header Identitas & Status */}
-        <div className="gb-porto-head">
-          <div className="gb-porto-identity">
+      <div
+        className="gb-porto-card"
+        style={{
+          background: "linear-gradient(180deg, #16191D 0%, #101214 100%)",
+          border: "1px solid rgba(197, 164, 109, 0.22)",
+          borderRadius: 18,
+          padding: "22px",
+          boxShadow: "0 18px 40px rgba(0, 0, 0, 0.28)",
+        }}
+      >
+        {/* Top Bar: Identitas Akun & CTA */}
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 14,
+            paddingBottom: 16,
+            borderBottom: "1px solid rgba(255,255,255,0.07)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
             <span
               className={`gb-porto-dot${data.connectionStatus === "LIVE" ? " is-live" : ""}`}
+              style={{ marginTop: 6 }}
               aria-hidden="true"
             />
             <div>
-              <b>{data.label}</b>
-              <span className="gb-muted">
-                {" "}
-                · {data.broker} ({data.leverage}) · Fokus {data.symbolFocus} · {statusLabel} (
-                {fmtAge(data.ageSec)})
-              </span>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <b style={{ fontSize: 17, color: "#F2EFE8", letterSpacing: "-0.01em" }}>
+                  {data.label}
+                </b>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: "2px 8px",
+                    borderRadius: 99,
+                    background:
+                      data.connectionStatus === "LIVE"
+                        ? "rgba(45, 245, 163, 0.14)"
+                        : "rgba(197, 164, 109, 0.16)",
+                    color: data.connectionStatus === "LIVE" ? "#2DF5A3" : "#C5A46D",
+                    border: "1px solid rgba(197, 164, 109, 0.25)",
+                  }}
+                >
+                  {statusLabel} · {fmtAge(data.ageSec)}
+                </span>
+              </div>
+              <div style={{ fontSize: 12.5, color: "#A5A7A8", marginTop: 4 }}>
+                {data.broker} ({data.leverage}) · Fokus Utama{" "}
+                <strong style={{ color: "#C5A46D" }}>{data.primaryPair}</strong>
+                {data.sessionNow ? ` · Sesi ${data.sessionNow}` : ""}
+              </div>
             </div>
           </div>
 
@@ -209,70 +257,162 @@ export function LiveAdminPortfolio() {
           </Link>
         </div>
 
-        {/* Badge Kondisi Sistem & Sesi */}
+        {/* Highlight Saldo & Net Profit USD */}
         <div
           style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 8,
-            marginBottom: 14,
-            fontSize: 12,
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+            gap: 12,
+            marginTop: 16,
           }}
         >
-          <span className="gb-pill">
-            EA {data.eaEnabled ? "ON" : "Paused"} {data.eaVersion}
-          </span>
-          <span className="gb-pill">{guardBadge}</span>
-          {data.sessionNow && <span className="gb-pill">Sesi {data.sessionNow}</span>}
-          {data.tradingDays > 0 && (
-            <span className="gb-pill">{data.tradingDays} Hari Trading</span>
-          )}
-          {data.totalVolume > 0 && (
-            <span className="gb-pill">Total {data.totalVolume.toFixed(2)} Lot</span>
-          )}
-          {data.mtfSummary
-            .filter((m) => m.valid)
-            .slice(0, 4)
-            .map((m) => (
-              <span key={m.tf} className="gb-pill">
-                {m.tf}: {m.dir > 0 ? "UP ▲" : m.dir < 0 ? "DOWN ▼" : "NETRAL"}
-              </span>
-            ))}
-        </div>
-
-        {/* Grid Metrik Utama (8 Kartu Rinci) */}
-        <div className="gb-porto-stats">
-          <div className="gb-porto-stat">
-            <span>Return vs Modal</span>
-            <b className={isPositive ? "gb-yes" : "gb-neg"}>{fmtSignedPct(data.profitPct)}</b>
-            <small>
-              {data.profitTargetPct !== null
-                ? `Target ${data.profitTargetPct.toFixed(1)}% (${
-                    data.targetProgressPct !== null ? `${data.targetProgressPct.toFixed(0)}%` : "—"
-                  })`
-                : "Pantauan real-time"}
+          <div
+            style={{
+              background: "#1C2024",
+              border: "1px solid rgba(255,255,255,0.06)",
+              borderRadius: 12,
+              padding: "14px 16px",
+            }}
+          >
+            <span style={{ fontSize: 11.5, color: "#A5A7A8", display: "block" }}>
+              Total Net Profit
+            </span>
+            <strong
+              style={{
+                fontSize: 22,
+                fontFamily: "var(--font-mono, monospace)",
+                color: isProfit ? "#2DF5A3" : "#FF5A73",
+                display: "block",
+                marginTop: 4,
+              }}
+            >
+              {fmtUsd(data.netProfitUsd, true)}
+            </strong>
+            <small style={{ fontSize: 11.5, color: "#A5A7A8" }}>
+              {fmtSignedPct(data.profitPct)} dari modal {fmtUsd(data.startingBalance)}
             </small>
-            {data.targetProgressPct !== null && (
-              <div
-                style={{
-                  marginTop: 6,
-                  height: 5,
-                  borderRadius: 99,
-                  background: "rgba(255,255,255,0.08)",
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  style={{
-                    width: `${data.targetProgressPct}%`,
-                    height: "100%",
-                    background: "var(--gold, #c5a46d)",
-                  }}
-                />
-              </div>
-            )}
           </div>
 
+          <div
+            style={{
+              background: "#1C2024",
+              border: "1px solid rgba(255,255,255,0.06)",
+              borderRadius: 12,
+              padding: "14px 16px",
+            }}
+          >
+            <span style={{ fontSize: 11.5, color: "#A5A7A8", display: "block" }}>
+              Balance / Equity
+            </span>
+            <strong
+              style={{
+                fontSize: 20,
+                fontFamily: "var(--font-mono, monospace)",
+                color: "#F2EFE8",
+                display: "block",
+                marginTop: 4,
+              }}
+            >
+              {fmtUsd(data.equity)}
+            </strong>
+            <small style={{ fontSize: 11.5, color: "#A5A7A8" }}>
+              Balance {fmtUsd(data.balance)} · Floating {fmtUsd(data.floatingProfitUsd, true)}
+            </small>
+          </div>
+
+          <div
+            style={{
+              background: "#1C2024",
+              border: "1px solid rgba(255,255,255,0.06)",
+              borderRadius: 12,
+              padding: "14px 16px",
+            }}
+          >
+            <span style={{ fontSize: 11.5, color: "#A5A7A8", display: "block" }}>
+              Progres Target Profit
+            </span>
+            <strong
+              style={{
+                fontSize: 20,
+                fontFamily: "var(--font-mono, monospace)",
+                color: "#C5A46D",
+                display: "block",
+                marginTop: 4,
+              }}
+            >
+              {fmtSignedPct(data.profitPct)}{" "}
+              <span style={{ fontSize: 13, fontWeight: 500, color: "#A5A7A8" }}>
+                / {data.profitTargetPct !== null ? `${data.profitTargetPct.toFixed(1)}%` : "—"}
+              </span>
+            </strong>
+            <div
+              style={{
+                marginTop: 8,
+                height: 6,
+                borderRadius: 99,
+                background: "rgba(255,255,255,0.08)",
+                overflow: "hidden",
+              }}
+            >
+              <div
+                style={{
+                  width: `${data.targetProgressPct ?? 0}%`,
+                  height: "100%",
+                  background: "linear-gradient(90deg, #C5A46D, #E2C58D)",
+                  borderRadius: 99,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Pair Paling Sering Di-trade */}
+        {data.topPairs.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <div style={{ fontSize: 11.5, color: "#A5A7A8", marginBottom: 8 }}>
+              Distribusi Pair Paling Sering Di-trade
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {data.topPairs.map((pair, i) => (
+                <div
+                  key={pair.symbol}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "6px 12px",
+                    borderRadius: 10,
+                    background:
+                      i === 0 ? "rgba(197, 164, 109, 0.14)" : "rgba(255, 255, 255, 0.04)",
+                    border:
+                      i === 0
+                        ? "1px solid rgba(197, 164, 109, 0.4)"
+                        : "1px solid rgba(255, 255, 255, 0.08)",
+                    fontSize: 12,
+                  }}
+                >
+                  <b style={{ color: i === 0 ? "#C5A46D" : "#F2EFE8" }}>{pair.symbol}</b>
+                  <span style={{ color: "#A5A7A8" }}>
+                    {pair.trades}x · {pair.volume.toFixed(2)} lot · WR {pair.winRatePct}%
+                  </span>
+                  <b style={{ color: pair.netProfitUsd >= 0 ? "#2DF5A3" : "#FF5A73" }}>
+                    {fmtUsd(pair.netProfitUsd, true)}
+                  </b>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Grid Statistik Performa & Risk */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+            gap: 10,
+            marginTop: 16,
+          }}
+        >
           <div className="gb-porto-stat">
             <span>Win Rate</span>
             <b>{data.winRatePct !== null ? `${data.winRatePct.toFixed(1)}%` : "—"}</b>
@@ -288,11 +428,17 @@ export function LiveAdminPortfolio() {
           </div>
 
           <div className="gb-porto-stat">
+            <span>Aktivitas & Volume</span>
+            <b>{data.totalVolume.toFixed(2)} Lot</b>
+            <small>{data.tradingDays} hari trading aktif</small>
+          </div>
+
+          <div className="gb-porto-stat">
             <span>Daily Loss</span>
             <b>
               {data.dailyLossPct.toFixed(2)}% / {data.dailyLossLimitPct || "—"}%
             </b>
-            <small>Terpakai {dailyRatio.toFixed(0)}% dari batas harian</small>
+            <small>Terpakai {dailyRatio.toFixed(0)}% limit harian</small>
           </div>
 
           <div className="gb-porto-stat">
@@ -300,61 +446,121 @@ export function LiveAdminPortfolio() {
             <b>
               {data.overallLossPct.toFixed(2)}% / {data.overallLossLimitPct || "—"}%
             </b>
-            <small>Terpakai {overallRatio.toFixed(0)}% dari batas total</small>
+            <small>Terpakai {overallRatio.toFixed(0)}% limit total</small>
           </div>
 
           <div className="gb-porto-stat">
-            <span>Posisi Berjalan</span>
-            <b>{data.openPositionsCount}</b>
+            <span>Status EA & Posisi</span>
+            <b>{data.openPositionsCount} Posisi</b>
             <small>
-              Floating{" "}
-              {data.floatingPct !== null ? fmtSignedPct(data.floatingPct) : "0.00%"}
+              EA {data.eaEnabled ? `ON ${data.eaVersion}` : "Paused"} ·{" "}
+              {data.guardStatus === "SAFE" ? "Guard Aman" : data.guardStatus}
             </small>
           </div>
         </div>
 
-        {/* Ringkasan 5 Trade Tertutup Terakhir (Tanpa Nominal USD) */}
+        {/* Tabel 5 Eksekusi Terakhir */}
         {data.recentTrades.length > 0 && (
-          <div style={{ marginTop: 16 }}>
+          <div style={{ marginTop: 18 }}>
             <div
               style={{
-                fontSize: 12,
-                fontWeight: 600,
-                opacity: 0.8,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
                 marginBottom: 8,
               }}
             >
-              Riwayat Eksekusi Terbaru
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: "#F2EFE8" }}>
+                Riwayat Eksekusi Terbaru
+              </span>
+              <span style={{ fontSize: 11.5, color: "#A5A7A8" }}>5 transaksi terakhir</span>
             </div>
-            <div className="gb-table-wrap">
-              <table className="gb-matrix" style={{ fontSize: 12.5 }}>
+
+            <div
+              className="gb-table-wrap"
+              style={{
+                borderRadius: 12,
+                border: "1px solid rgba(255,255,255,0.07)",
+                overflowX: "auto",
+              }}
+            >
+              <table
+                className="gb-matrix"
+                style={{ fontSize: 12.5, width: "100%", borderCollapse: "collapse" }}
+              >
                 <thead>
                   <tr>
-                    <th>Waktu Close</th>
-                    <th>Pair</th>
-                    <th>Arah</th>
-                    <th>Lot</th>
-                    <th>Durasi</th>
-                    <th>Hasil (Pips)</th>
-                    <th>Return</th>
+                    <th style={{ textAlign: "left", padding: "10px 12px" }}>Waktu Close</th>
+                    <th style={{ textAlign: "left", padding: "10px 12px" }}>Pair</th>
+                    <th style={{ textAlign: "left", padding: "10px 12px" }}>Arah</th>
+                    <th style={{ textAlign: "right", padding: "10px 12px" }}>Lot</th>
+                    <th style={{ textAlign: "right", padding: "10px 12px" }}>Durasi</th>
+                    <th style={{ textAlign: "right", padding: "10px 12px" }}>Pergerakan</th>
+                    <th style={{ textAlign: "right", padding: "10px 12px" }}>P/L ($)</th>
+                    <th style={{ textAlign: "right", padding: "10px 12px" }}>Return</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.recentTrades.map((t, idx) => (
                     <tr key={`${t.closeTimeSec}-${idx}`}>
-                      <td>{fmtTradeDate(t.closeTimeSec)}</td>
-                      <td>
-                        <b>{t.symbol}</b>
+                      <td style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>
+                        {fmtTradeDate(t.closeTimeSec)}
                       </td>
-                      <td className={t.side === "BUY" ? "gb-yes" : "gb-neg"}>{t.side}</td>
-                      <td>{t.volume.toFixed(2)}</td>
-                      <td>{fmtDuration(t.durationSec)}</td>
-                      <td className={t.isWin ? "gb-yes" : "gb-neg"}>
-                        {t.pips !== null
-                          ? `${t.pips > 0 ? "+" : ""}${t.pips.toFixed(1)}p`
+                      <td style={{ padding: "10px 12px", fontWeight: 700, color: "#F2EFE8" }}>
+                        {t.symbol}
+                      </td>
+                      <td style={{ padding: "10px 12px" }}>
+                        <span
+                          style={{
+                            display: "inline-block",
+                            padding: "2px 8px",
+                            borderRadius: 6,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            background:
+                              t.side === "BUY"
+                                ? "rgba(45, 245, 163, 0.14)"
+                                : "rgba(255, 90, 115, 0.14)",
+                            color: t.side === "BUY" ? "#2DF5A3" : "#FF5A73",
+                          }}
+                        >
+                          {t.side}
+                        </span>
+                      </td>
+                      <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                        {t.volume.toFixed(2)}
+                      </td>
+                      <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                        {fmtDuration(t.durationSec)}
+                      </td>
+                      <td
+                        style={{
+                          padding: "10px 12px",
+                          textAlign: "right",
+                          color: t.isWin ? "#2DF5A3" : "#FF5A73",
+                        }}
+                      >
+                        {t.moveValue !== null
+                          ? `${t.moveValue > 0 ? "+" : ""}${t.moveValue.toFixed(1)} ${t.moveUnit}`
                           : "—"}
                       </td>
-                      <td className={t.isWin ? "gb-yes" : "gb-neg"}>
+                      <td
+                        style={{
+                          padding: "10px 12px",
+                          textAlign: "right",
+                          fontWeight: 700,
+                          color: t.isWin ? "#2DF5A3" : "#FF5A73",
+                        }}
+                      >
+                        {fmtUsd(t.netProfitUsd, true)}
+                      </td>
+                      <td
+                        style={{
+                          padding: "10px 12px",
+                          textAlign: "right",
+                          color: t.isWin ? "#2DF5A3" : "#FF5A73",
+                        }}
+                      >
                         {t.returnPct !== null ? fmtSignedPct(t.returnPct) : "—"}
                       </td>
                     </tr>
