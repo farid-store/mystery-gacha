@@ -3,7 +3,29 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import type { LivePortfolioSummary } from "@/app/api/admin/live-portofilio/route";
+
+export interface LivePortfolioSummary {
+  accountId: string;
+  label: string;
+  symbolFocus: string;
+  connectionStatus: "LIVE" | "STALE" | "OFFLINE";
+  lastUpdatedMs: number | null;
+  ageSec: number | null;
+  eaEnabled: boolean;
+  openPositionsCount: number;
+  balance: number;
+  equity: number;
+  floatingProfit: number;
+  profitPct: number | null;
+  profitTargetPct: number | null;
+  winRatePct: number | null;
+  profitFactor: number | null;
+  totalTrades: number;
+  dailyLossPct: number;
+  dailyLossLimitPct: number;
+  overallLossPct: number;
+  overallLossLimitPct: number;
+}
 
 function fmtSignedPct(val: number | null) {
   if (val === null || !Number.isFinite(val)) return "—";
