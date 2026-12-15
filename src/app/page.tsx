@@ -54,8 +54,6 @@ function MarketChartCard({
     script.async = true;
     script.innerHTML = JSON.stringify({
       autosize: true,
-      width: "100%",
-      height: "100%",
       symbol: tvSymbol,
       interval,
       timezone: "Asia/Jakarta",
@@ -84,7 +82,7 @@ function MarketChartCard({
 
   return (
     <div className="gb-hero-card">
-      <div className="gb-hero-card-head gb-tv-head">
+      <div className="gb-hero-card-head">
         <div className="gb-tv-title">
           <span className="gb-live" aria-hidden="true" />
           <b>{label}</b>
