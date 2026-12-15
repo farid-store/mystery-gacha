@@ -16,6 +16,10 @@ const CANDLES: [number, number, number, number][] = [
   [76, 80, 74, 83], [80, 77, 75, 82], [77, 85, 76, 88], [85, 83, 80, 87], [83, 90, 82, 92], [90, 94, 88, 97],
 ];
 
+const UP = "#2dd4a0";
+const DOWN = "#ef5a6f";
+const GOLD = "#e0b33a";
+
 function HeroChart() {
   const W = 520;
   const H = 300;
@@ -27,21 +31,29 @@ function HeroChart() {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="gb-chart" role="img" aria-label="Ilustrasi grafik candlestick">
       {[0, 1, 2, 3, 4].map((i) => (
-        <line key={i} x1={pad} x2={W - pad} y1={pad + ((H - pad * 2) / 4) * i} y2={pad + ((H - pad * 2) / 4) * i} className="gb-chart-grid" />
+        <line
+          key={i}
+          x1={pad}
+          x2={W - pad}
+          y1={pad + ((H - pad * 2) / 4) * i}
+          y2={pad + ((H - pad * 2) / 4) * i}
+          stroke="rgba(255,255,255,0.07)"
+          strokeWidth={1}
+        />
       ))}
       {CANDLES.map((c, i) => {
         const cx = pad + step * (i + 0.5);
-        const up = c[1] >= c[0];
+        const color = c[1] >= c[0] ? UP : DOWN;
         const top = y(Math.max(c[0], c[1]));
         const h = Math.max(2, Math.abs(y(c[0]) - y(c[1])));
         return (
-          <g key={i} className={up ? "gb-up" : "gb-down"}>
-            <line x1={cx} x2={cx} y1={y(c[3])} y2={y(c[2])} />
-            <rect x={cx - step * 0.28} y={top} width={step * 0.56} height={h} rx={1.5} />
+          <g key={i}>
+            <line x1={cx} x2={cx} y1={y(c[3])} y2={y(c[2])} stroke={color} strokeWidth={1.5} />
+            <rect x={cx - step * 0.28} y={top} width={step * 0.56} height={h} rx={1.5} fill={color} />
           </g>
         );
       })}
-      <polyline points={line} className="gb-chart-line" fill="none" />
+      <polyline points={line} fill="none" stroke={GOLD} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" opacity={0.9} />
     </svg>
   );
 }
