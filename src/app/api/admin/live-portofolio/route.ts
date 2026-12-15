@@ -6,34 +6,63 @@ const CACHE_TTL_MS = 15_000;
 const STALE_SEC = 45;
 const OFFLINE_SEC = 120;
 
-// Konfigurasi Firebase dari src/terminal/pages/akun.ts
 const FJ_PROJECT_ID = "funded-journey";
 const FJ_API_KEY = "AIzaSyBgg7ej9CMfb3XbVJynMvZ80mwEzmOv2VA";
 const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${FJ_PROJECT_ID}/databases/(default)/documents`;
 
 type ConnectionStatus = "LIVE" | "STALE" | "OFFLINE";
 
+interface RecentTradeItem {
+  symbol: string;
+  side: "BUY" | "SELL";
+  volume: number;
+  closeTimeSec: number;
+  durationSec: number;
+  pips: number | null;
+  returnPct: number | null;
+  isWin: boolean;
+}
+
+interface MtfTrendItem {
+  tf: string;
+  dir: number;
+  valid: boolean;
+}
+
 interface PortfolioPayload {
   accountId: string;
   label: string;
+  broker: string;
+  leverage: string;
+  currency: string;
   symbolFocus: string;
   connectionStatus: ConnectionStatus;
   lastUpdatedMs: number | null;
   ageSec: number | null;
   eaEnabled: boolean;
+  syncEnabled: boolean;
+  eaVersion: string;
+  sessionNow: string;
+  guardStatus: "SAFE" | "GUARD_ACTIVE" | "LOCKOUT" | "NEWS_BLACKOUT";
   openPositionsCount: number;
-  balance: number;
-  equity: number;
-  floatingProfit: number;
+  floatingPct: number | null;
   profitPct: number | null;
   profitTargetPct: number | null;
+  targetProgressPct: number | null;
   winRatePct: number | null;
   profitFactor: number | null;
+  winsCount: number;
+  lossesCount: number;
   totalTrades: number;
+  totalVolume: number;
+  avgDurationSec: number;
+  tradingDays: number;
   dailyLossPct: number;
   dailyLossLimitPct: number;
   overallLossPct: number;
   overallLossLimitPct: number;
+  mtfSummary: MtfTrendItem[];
+  recentTrades: RecentTradeItem[];
 }
 
 let cachedPayload: { at: number; data: PortfolioPayload | null } = {
@@ -160,6 +189,7 @@ export async function GET() {
     const equity = num(data.equity, balance);
     const floatingProfit = num(data.floatingProfit, equity - balance);
     const startingBalance = num(data.startingBalance ?? data.initialBalance, 0);
+    const baseModal = startingBalance > 0 ? startingBalance : balance;
 
     const profitPct =
       data.profitPct != null && Number.isFinite(Number(data.profitPct))
@@ -172,6 +202,14 @@ export async function GET() {
       data.profitTargetPct != null && Number.isFinite(Number(data.profitTargetPct))
         ? Number(data.profitTargetPct)
         : null;
+
+    const targetProgressPct =
+      profitPct !== null && profitTargetPct !== null && profitTargetPct > 0
+        ? Math.max(0, Math.min(100, (profitPct / profitTargetPct) * 100))
+        : null;
+
+    const floatingPct =
+      baseModal > 0 ? (floatingProfit / baseModal) * 100 : null;
 
     const statsObj =
       data.stats && typeof data.stats === "object"
@@ -187,36 +225,102 @@ export async function GET() {
       statsObj.profitFactor != null && Number.isFinite(Number(statsObj.profitFactor))
         ? Number(statsObj.profitFactor)
         : null;
+    let totalVolume = num(statsObj.totalVolume, 0);
+    let winsCount = 0;
+    let lossesCount = 0;
+    let avgDurationSec = 0;
+    let tradingDays = num(data.tradingDays, 0);
+    let recentTrades: RecentTradeItem[] = [];
 
-    if (!totalTrades || winRatePct === null) {
-      const histRes = await fetch(
-        `${FIRESTORE_BASE}/accounts/${encodeURIComponent(id)}/history?pageSize=500&key=${FJ_API_KEY}`,
-        { cache: "no-store" }
-      );
-      if (histRes.ok) {
-        const histJson = (await histRes.json()) as { documents?: Record<string, unknown>[] };
-        const histDocs = (histJson.documents || []).map(parseFsDoc);
-        if (histDocs.length > 0) {
-          let wins = 0;
-          let grossWin = 0;
-          let grossLoss = 0;
+    const histRes = await fetch(
+      `${FIRESTORE_BASE}/accounts/${encodeURIComponent(id)}/history?pageSize=500&key=${FJ_API_KEY}`,
+      { cache: "no-store" }
+    );
 
-          histDocs.forEach(({ data: hd }) => {
-            const p = num(hd.netProfit, 0);
-            if (p > 0) {
-              wins += 1;
-              grossWin += p;
-            } else if (p < 0) {
-              grossLoss += Math.abs(p);
-            }
-          });
+    if (histRes.ok) {
+      const histJson = (await histRes.json()) as { documents?: Record<string, unknown>[] };
+      const histDocs = (histJson.documents || [])
+        .map(parseFsDoc)
+        .sort((a, b) => num(b.data.closeTime, 0) - num(a.data.closeTime, 0));
 
-          totalTrades = histDocs.length;
-          winRatePct = (wins / totalTrades) * 100;
-          profitFactor = grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? grossWin : 0;
-        }
+      if (histDocs.length > 0) {
+        let grossWin = 0;
+        let grossLoss = 0;
+        let volSum = 0;
+        let durSum = 0;
+        const daySet = new Set<string>();
+        const pipSize = num(data.pipSize, 0.1) || 0.1;
+
+        histDocs.forEach(({ data: hd }) => {
+          const p = num(hd.netProfit, 0);
+          const v = num(hd.volume, 0);
+          const ct = num(hd.closeTime, 0);
+          const ot = num(hd.openTime, 0);
+          const dur = num(hd.durationSec, ct > ot ? ct - ot : 0);
+
+          volSum += v;
+          durSum += dur;
+          if (ct > 0) {
+            daySet.add(new Date(ct * 1000).toISOString().slice(0, 10));
+          }
+
+          if (p > 0) {
+            winsCount += 1;
+            grossWin += p;
+          } else if (p < 0) {
+            lossesCount += 1;
+            grossLoss += Math.abs(p);
+          }
+        });
+
+        totalTrades = histDocs.length;
+        winRatePct = (winsCount / totalTrades) * 100;
+        profitFactor = grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? grossWin : 0;
+        totalVolume = volSum;
+        avgDurationSec = Math.round(durSum / totalTrades);
+        if (daySet.size > 0) tradingDays = daySet.size;
+
+        recentTrades = histDocs.slice(0, 5).map(({ data: hd }) => {
+          const sideRaw = String(hd.type || "").toLowerCase();
+          const side: "BUY" | "SELL" = sideRaw.includes("sell") ? "SELL" : "BUY";
+          const openPx = num(hd.openPrice, 0);
+          const closePx = num(hd.closePrice, 0);
+          const net = num(hd.netProfit, 0);
+          const ct = num(hd.closeTime, 0);
+          const ot = num(hd.openTime, 0);
+          const sym = String(hd.symbol || "XAUUSD");
+          const symPip = /XAU|GOLD/i.test(sym) ? pipSize : 0.0001;
+
+          const pips =
+            openPx > 0 && closePx > 0
+              ? ((side === "BUY" ? closePx - openPx : openPx - closePx) / symPip)
+              : null;
+
+          return {
+            symbol: sym,
+            side,
+            volume: num(hd.volume, 0),
+            closeTimeSec: ct,
+            durationSec: num(hd.durationSec, ct > ot ? ct - ot : 0),
+            pips: pips !== null && Number.isFinite(pips) ? Number(pips.toFixed(1)) : null,
+            returnPct: baseModal > 0 ? Number(((net / baseModal) * 100).toFixed(2)) : null,
+            isWin: net >= 0,
+          };
+        });
       }
     }
+
+    const rawMtf = Array.isArray(data.mtf) ? data.mtf : [];
+    const mtfSummary: MtfTrendItem[] = rawMtf
+      .map((item) => {
+        const m = (item || {}) as Record<string, unknown>;
+        return {
+          tf: String(m.tf || ""),
+          dir: num(m.dir, 0),
+          valid: m.valid !== false,
+        };
+      })
+      .filter((m) => m.tf);
 
     const positions = Array.isArray(data.positions) ? data.positions : [];
     const connectionStatus: ConnectionStatus =
@@ -226,27 +330,49 @@ export async function GET() {
           ? "STALE"
           : "OFFLINE";
 
+    const guardStatus =
+      data.lockout === true
+        ? "LOCKOUT"
+        : data.newsBlackout === true
+          ? "NEWS_BLACKOUT"
+          : data.lossGuardTriggered === true
+            ? "GUARD_ACTIVE"
+            : "SAFE";
+
     const summary: PortfolioPayload = {
       accountId: id,
       label: String(data.accountLabel || `MT5 ${id}`),
+      broker: String(data.company || data.server || "MT5"),
+      leverage: data.leverage ? `1:${data.leverage}` : "—",
+      currency: String(data.currency || "USD"),
       symbolFocus: String(data.priceSymbol || "XAUUSD"),
       connectionStatus,
       lastUpdatedMs: updatedMs || null,
       ageSec,
       eaEnabled: data.eaEnabled === true,
+      syncEnabled: data.syncEnabled !== false,
+      eaVersion: data.eaVersion ? `v${data.eaVersion}` : "",
+      sessionNow: String(data.sessionNow || "").replace(/^Sesi:\s*/i, ""),
+      guardStatus,
       openPositionsCount: positions.length,
-      balance,
-      equity,
-      floatingProfit,
+      floatingPct: floatingPct !== null ? Number(floatingPct.toFixed(2)) : null,
       profitPct,
       profitTargetPct,
+      targetProgressPct,
       winRatePct,
       profitFactor,
+      winsCount,
+      lossesCount,
       totalTrades,
+      totalVolume: Number(totalVolume.toFixed(2)),
+      avgDurationSec,
+      tradingDays,
       dailyLossPct: num(data.dailyLossPct, 0),
       dailyLossLimitPct: num(data.dailyLossLimitPct, 0),
       overallLossPct: num(data.overallLossPct, 0),
       overallLossLimitPct: num(data.overallLossLimitPct, 0),
+      mtfSummary,
+      recentTrades,
     };
 
     cachedPayload = { at: now, data: summary };
