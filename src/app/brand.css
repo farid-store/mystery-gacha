@@ -537,23 +537,28 @@ h1, h2, h3 {
   }
 }
 
-/* ---------- hero & TradingView widget ---------- */
+/* ---------- hero & TradingView widget (2 kotak terpisah proporsional) ---------- */
 .gb-hero {
   display: grid;
-  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
-  gap: 44px;
-  align-items: center;
-  padding: 20px 0 6px;
+  gap: 32px;
+  padding: 16px 0 6px;
+}
+
+.gb-hero-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  gap: 28px;
+  align-items: end;
 }
 
 .gb-hero-copy {
   display: grid;
-  gap: 20px;
+  gap: 18px;
 }
 
 .gb-h1 {
   font-size: clamp(32px, 4.6vw, 52px);
-  line-height: 1.1;
+  line-height: 1.08;
   font-weight: 800;
   letter-spacing: -0.025em;
   text-wrap: balance;
@@ -565,7 +570,7 @@ h1, h2, h3 {
   font-size: clamp(15px, 1.5vw, 17px);
   line-height: 1.65;
   color: var(--muted);
-  max-width: 540px;
+  max-width: 600px;
 }
 
 .gb-cta-row {
@@ -578,37 +583,49 @@ h1, h2, h3 {
 .gb-facts {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, max-content));
-  gap: 28px;
-  padding-top: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
 }
 
 .gb-facts li {
   display: grid;
   gap: 3px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+}
+
+.gb-facts li:last-child {
+  padding-right: 0;
+  border-right: 0;
 }
 
 .gb-facts b {
-  font-size: 22px;
+  font-size: 21px;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
 
 .gb-facts span {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
-.gb-hero-visual {
+.gb-charts-grid {
   position: relative;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
 }
 
-.gb-hero-visual::before {
+.gb-charts-grid::before {
   content: "";
   position: absolute;
   inset: -24px;
-  background: radial-gradient(closest-side, rgba(224, 179, 58, 0.16), transparent);
+  background: radial-gradient(closest-side, rgba(224, 179, 58, 0.13), transparent);
   pointer-events: none;
   z-index: 0;
 }
@@ -616,24 +633,47 @@ h1, h2, h3 {
 .gb-hero-card {
   position: relative;
   z-index: 1;
+  min-width: 0;
   padding: 14px;
   border: 1px solid var(--line-2);
   border-radius: 18px;
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
 }
 
 .gb-hero-card-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   padding: 2px 4px 12px;
+  flex-wrap: wrap;
 }
 
 .gb-hero-card-head small {
   margin-left: auto;
   color: var(--muted);
   font-size: 11px;
+}
+
+.gb-tv-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gb-tv-title b {
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+
+.gb-tv-sub {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--panel);
+  border: 1px solid var(--line);
 }
 
 .gb-live {
@@ -645,27 +685,20 @@ h1, h2, h3 {
   flex-shrink: 0;
 }
 
-.gb-tv-head {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .gb-tv-group {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.gb-tv-tab,
 .gb-tv-tf {
   appearance: none;
   background: var(--panel);
   color: var(--muted);
   border: 1px solid var(--line-2);
   border-radius: 8px;
-  padding: 6px 11px;
-  font-size: 12.5px;
+  padding: 5px 9px;
+  font-size: 11.5px;
   font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
@@ -673,31 +706,35 @@ h1, h2, h3 {
   transition: color 0.15s, background-color 0.15s, border-color 0.15s;
 }
 
-.gb-tv-tf {
-  padding: 5px 9px;
-  font-size: 11.5px;
-}
-
-.gb-tv-tab:hover,
 .gb-tv-tf:hover {
   color: var(--text);
   border-color: rgba(224, 179, 58, 0.45);
 }
 
-.gb-tv-tab.is-active,
 .gb-tv-tf.is-active {
   color: var(--gold);
   background: rgba(224, 179, 58, 0.14);
   border-color: rgba(224, 179, 58, 0.55);
 }
 
+/* Kunci tinggi agar iframe TradingView tidak pernah gepeng */
 .gb-tv-wrap {
+  position: relative;
   width: 100%;
-  height: 390px;
+  height: 380px;
+  min-height: 340px;
   border-radius: 12px;
   overflow: hidden;
   background: var(--panel);
   border: 1px solid var(--line);
+}
+
+.gb-tv-wrap > div,
+.gb-tv-wrap iframe {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  display: block;
 }
 
 .gb-chart { width: 100%; height: auto; display: block; }
@@ -709,10 +746,13 @@ h1, h2, h3 {
 .gb-chart-line { stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: 0.9; }
 
 @media (max-width: 1024px) {
-  .gb-hero {
+  .gb-hero-top {
     grid-template-columns: 1fr;
-    gap: 28px;
-    padding-top: 8px;
+    gap: 20px;
+  }
+  .gb-charts-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
   .gb-tv-wrap {
     height: 360px;
@@ -726,6 +766,10 @@ h1, h2, h3 {
   .gb-page {
     gap: 34px;
   }
+  .gb-hero {
+    gap: 22px;
+    padding-top: 8px;
+  }
   .gb-cta-row {
     flex-direction: column;
     align-items: stretch;
@@ -736,17 +780,8 @@ h1, h2, h3 {
     justify-content: center;
   }
   .gb-facts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 14px;
     gap: 10px;
-    padding-top: 4px;
-  }
-  .gb-facts li {
-    padding-right: 10px;
-    border-right: 1px solid var(--line);
-  }
-  .gb-facts li:last-child {
-    border-right: 0;
-    padding-right: 0;
   }
   .gb-facts b {
     font-size: 19px;
@@ -756,7 +791,8 @@ h1, h2, h3 {
     border-radius: 16px;
   }
   .gb-tv-wrap {
-    height: 320px;
+    height: 340px;
+    min-height: 320px;
   }
 }
 
