@@ -17,6 +17,7 @@ const CHART_SYMBOLS = [
 const CHART_INTERVALS = [
   { key: "15", label: "M15" },
   { key: "60", label: "H1" },
+  { key: "240", label: "H4" },
 ] as const;
 
 type SymbolKey = (typeof CHART_SYMBOLS)[number]["key"];
@@ -55,6 +56,8 @@ function TradingViewHeroChart({
       theme: "dark",
       style: "1",
       locale: "id",
+      backgroundColor: "#0f1420",
+      gridColor: "rgba(255, 255, 255, 0.05)",
       hide_top_toolbar: true,
       hide_side_toolbar: true,
       hide_legend: false,
@@ -211,7 +214,7 @@ export default function HomePage() {
             terbuka otomatis sesuai level akun Anda.
           </p>
         </div>
-        <div className="gb-grid-4">
+        <div className="gb-grid-tools">
           {tools.map((m) => {
             const need = LEVELS.find((l) => l.key === m.minLevel) ?? LEVELS[0];
             return (
@@ -221,14 +224,16 @@ export default function HomePage() {
                 </span>
                 <h3>{m.title}</h3>
                 <p>{m.desc}</p>
-                <span className="gb-feature-foot gb-feature-foot-split">
+                <span className="gb-feature-foot">
                   <span className="gb-feature-meta">
                     <LevelBadge level={need.key} size={14} />
                     <span className="gb-muted">
                       {need.key === "member" ? "Gratis" : "dan di atasnya"}
                     </span>
                   </span>
-                  <Icon name="arrow-right" size={15} />
+                  <span className="gb-feature-arrow" aria-hidden="true">
+                    <Icon name="arrow-right" size={16} />
+                  </span>
                 </span>
               </Link>
             );
@@ -264,7 +269,7 @@ export default function HomePage() {
         {partners === null && (
           <div className="gb-grid-3" aria-busy="true" aria-label="Memuat partner">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="skeleton" style={{ height: 220 }} />
+              <div key={i} className="skeleton gb-partner-skeleton" />
             ))}
           </div>
         )}
@@ -299,7 +304,7 @@ export default function HomePage() {
         <ol className="gb-steps">
           {STEPS.map((s, i) => (
             <li key={s.title}>
-              <span className="gb-step-num">{i + 1}</span>
+              <span className="gb-step-num">0{i + 1}</span>
               <span className="gb-step-icon">
                 <Icon name={s.icon} size={22} />
               </span>
@@ -356,7 +361,9 @@ export default function HomePage() {
                   </span>
                 </td>
                 {LEVELS.map((l, idx) => (
-                  <td key={l.key}>{CHECKIN_BONUS[idx] ?? "1x"}</td>
+                  <td key={l.key} className="gb-matrix-bonus">
+                    {CHECKIN_BONUS[idx] ?? "1x"}
+                  </td>
                 ))}
               </tr>
             </tbody>
@@ -374,7 +381,12 @@ export default function HomePage() {
                 key={l.key}
                 style={{ borderColor: l.color + "55" }}
               >
-                <LevelBadge level={l.key} size={18} />
+                <div className="gb-levelcard-head">
+                  <LevelBadge level={l.key} size={18} />
+                  <span className="gb-levelcard-count">
+                    {unlocked.length} alat
+                  </span>
+                </div>
                 <p>{l.how}</p>
                 <ul className="gb-levelcard-features">
                   {unlocked.map((m) => (
