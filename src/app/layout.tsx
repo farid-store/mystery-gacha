@@ -20,6 +20,7 @@ export const viewport: Viewport = {
   themeColor: "#070a10",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -29,9 +30,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <ToastProvider>
             <SessionSync />
-            <Nav />
-            <main className="container">{children}</main>
-            <Footer />
+            <div className="gb-shell">
+              <Nav />
+              <main className="container gb-main">{children}</main>
+              <Footer />
+            </div>
           </ToastProvider>
         </AuthProvider>
       </body>
