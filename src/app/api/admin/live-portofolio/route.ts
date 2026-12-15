@@ -42,6 +42,9 @@ function toMs(val: unknown): number {
   if (typeof (val as { toMillis?: () => number }).toMillis === "function") {
     return (val as { toMillis: () => number }).toMillis();
   }
+  if (typeof (val as { _seconds?: number })._seconds === "number") {
+    return (val as { _seconds: number })._seconds * 1000;
+  }
   const parsed = Date.parse(String(val));
   return Number.isFinite(parsed) ? parsed : 0;
 }
@@ -61,13 +64,16 @@ function pickBestAccount(
     const updatedMs = Math.max(
       toMs(data.updatedAt),
       toMs(data.lastSnapshot),
-      toMs(data.priceTime)
+      toMs(data.priceTime),
+      toMs(data.lastSync),
+      toMs(data.timestamp),
+      toMs(data.serverTime)
     );
     const ageSec = updatedMs
       ? Math.max(0, Math.round((nowMs - updatedMs) / 1000))
       : null;
     const isLive = updatedMs > 0 && nowMs - updatedMs <= LIVE_WINDOW_MS;
-    const eaOn = data.eaEnabled === true ? 1 : 0;
+    const eaOn = data.eaEnabled === true || data.eaEnabled === 1 ? 1 : 0;
 
     return {
       id,
@@ -105,7 +111,11 @@ export async function GET() {
     const chosen = pickBestAccount(rawDocs, now);
     if (!chosen) {
       cachedPayload = { at: now, data: null };
-      return NextResponse.json({ item: null, cached: false });
+      return NextResponse.json({
+        item: null,
+        cached: false,
+        accountsCount: 0,
+      });
     }
 
     const { id, data, updatedMs, ageSec, isLive } = chosen;
@@ -196,13 +206,16 @@ export async function GET() {
     const summary: PortfolioPayload = {
       accountId: id,
       label: String(
-        data.accountLabel || nestedAcc.accountLabel || data.company || "Golden Break Live"
+        data.accountLabel ||
+          nestedAcc.accountLabel ||
+          data.company ||
+          `Akun ${id}`
       ),
       symbolFocus: String(data.priceSymbol || "XAUUSD"),
       connectionStatus,
       lastUpdatedMs: updatedMs || null,
       ageSec,
-      eaEnabled: data.eaEnabled === true,
+      eaEnabled: data.eaEnabled === true || data.eaEnabled === 1,
       openPositionsCount: positions.length,
       balance,
       equity,
@@ -219,11 +232,19 @@ export async function GET() {
     };
 
     cachedPayload = { at: now, data: summary };
-    return NextResponse.json({ item: summary, cached: false });
+    return NextResponse.json({
+      item: summary,
+      cached: false,
+      accountsCount: rawDocs.length,
+    });
   } catch (err) {
     console.error("GET /api/admin/live-portofilio error:", err);
     return NextResponse.json(
-      { item: null, error: "Gagal memuat ringkasan portofolio live" },
+      {
+        item: null,
+        error: "Gagal memuat ringkasan portofolio live",
+        detail: err instanceof Error ? err.message : String(err),
+      },
       { status: 500 }
     );
   }
