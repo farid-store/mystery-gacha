@@ -9,9 +9,9 @@ import { BRAND, LEVELS, LEVEL_RANK } from "@/lib/brand";
 import type { Partner } from "@/lib/partner";
 import { MODULES } from "@/terminal/meta";
 
-const CHART_SYMBOLS = [
-  { key: "xau", label: "XAU/USD", tvSymbol: "OANDA:XAUUSD" },
-  { key: "us100", label: "US100", tvSymbol: "OANDA:NAS100USD" },
+const HERO_MARKETS = [
+  { key: "xau", label: "XAU/USD", sub: "Gold Spot", tvSymbol: "OANDA:XAUUSD" },
+  { key: "us100", label: "US100", sub: "Nasdaq 100", tvSymbol: "OANDA:NAS100USD" },
 ] as const;
 
 const CHART_INTERVALS = [
@@ -20,16 +20,18 @@ const CHART_INTERVALS = [
   { key: "240", label: "H4" },
 ] as const;
 
-type SymbolKey = (typeof CHART_SYMBOLS)[number]["key"];
 type IntervalKey = (typeof CHART_INTERVALS)[number]["key"];
 
-function TradingViewHeroChart({
+function MarketChartCard({
+  label,
+  sub,
   tvSymbol,
-  interval,
 }: {
+  label: string;
+  sub: string;
   tvSymbol: string;
-  interval: IntervalKey;
 }) {
+  const [interval, setInterval] = useState<IntervalKey>("15");
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,6 +42,8 @@ function TradingViewHeroChart({
 
     const widgetHost = document.createElement("div");
     widgetHost.className = "tradingview-widget-container__widget";
+    widgetHost.style.position = "absolute";
+    widgetHost.style.inset = "0";
     widgetHost.style.width = "100%";
     widgetHost.style.height = "100%";
 
@@ -50,6 +54,8 @@ function TradingViewHeroChart({
     script.async = true;
     script.innerHTML = JSON.stringify({
       autosize: true,
+      width: "100%",
+      height: "100%",
       symbol: tvSymbol,
       interval,
       timezone: "Asia/Jakarta",
@@ -77,11 +83,34 @@ function TradingViewHeroChart({
   }, [tvSymbol, interval]);
 
   return (
-    <div
-      ref={containerRef}
-      className="tradingview-widget-container gb-tv-wrap"
-      aria-label={`Grafik TradingView ${tvSymbol}`}
-    />
+    <div className="gb-hero-card">
+      <div className="gb-hero-card-head gb-tv-head">
+        <div className="gb-tv-title">
+          <span className="gb-live" aria-hidden="true" />
+          <b>{label}</b>
+          <span className="gb-tv-sub">{sub}</span>
+        </div>
+        <div className="gb-tv-group" role="tablist" aria-label={`Timeframe ${label}`}>
+          {CHART_INTERVALS.map((tf) => (
+            <button
+              key={tf.key}
+              type="button"
+              role="tab"
+              aria-selected={interval === tf.key}
+              onClick={() => setInterval(tf.key)}
+              className={`gb-tv-tf${interval === tf.key ? " is-active" : ""}`}
+            >
+              {tf.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div
+        ref={containerRef}
+        className="tradingview-widget-container gb-tv-wrap"
+        aria-label={`Grafik realtime ${label}`}
+      />
+    </div>
   );
 }
 
@@ -113,8 +142,6 @@ const CHECKIN_BONUS = ["1x", "1,5x", "2x"];
 export default function HomePage() {
   const { user, loading } = useAuth();
   const [partners, setPartners] = useState<Partner[] | null>(null);
-  const [symbolKey, setSymbolKey] = useState<SymbolKey>("xau");
-  const [interval, setInterval] = useState<IntervalKey>("15");
 
   useEffect(() => {
     fetch("/api/member/partners")
@@ -124,29 +151,30 @@ export default function HomePage() {
   }, []);
 
   const tools = MODULES.filter((m) => m.ready);
-  const activeSymbol =
-    CHART_SYMBOLS.find((s) => s.key === symbolKey) ?? CHART_SYMBOLS[0];
 
   return (
     <div className="gb-page">
       {/* hero */}
       <section className="gb-hero">
-        <div className="gb-hero-copy">
-          <span className="gb-eyebrow">
-            <Icon name="trending-up" size={15} /> Komunitas trader emas
-          </span>
-          <h1 className="gb-h1">
-            Trading lebih terukur dengan <span>alat profesional</span>
-          </h1>
-          <p className="gb-lead">{BRAND.tagline}</p>
-          <div className="gb-cta-row">
-            <Link href="/partner" className="btn btn-primary btn-lg">
-              Buka akun lewat partner <Icon name="arrow-right" size={18} />
-            </Link>
-            <Link href="/terminal" className="btn btn-outline btn-lg">
-              {!loading && user ? "Buka alat trading" : "Lihat alat trading"}
-            </Link>
+        <div className="gb-hero-top">
+          <div className="gb-hero-copy">
+            <span className="gb-eyebrow">
+              <Icon name="trending-up" size={15} /> Komunitas trader emas
+            </span>
+            <h1 className="gb-h1">
+              Trading lebih terukur dengan <span>alat profesional</span>
+            </h1>
+            <p className="gb-lead">{BRAND.tagline}</p>
+            <div className="gb-cta-row">
+              <Link href="/partner" className="btn btn-primary btn-lg">
+                Buka akun lewat partner <Icon name="arrow-right" size={18} />
+              </Link>
+              <Link href="/terminal" className="btn btn-outline btn-lg">
+                {!loading && user ? "Buka alat trading" : "Lihat alat trading"}
+              </Link>
+            </div>
           </div>
+
           <ul className="gb-facts">
             <li>
               <b>{tools.length}</b>
@@ -163,44 +191,15 @@ export default function HomePage() {
           </ul>
         </div>
 
-        <div className="gb-hero-visual">
-          <div className="gb-hero-card">
-            <div className="gb-hero-card-head gb-tv-head">
-              <div className="gb-tv-group" role="tablist" aria-label="Pilih market">
-                <span className="gb-live" aria-hidden="true" />
-                {CHART_SYMBOLS.map((s) => (
-                  <button
-                    key={s.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={symbolKey === s.key}
-                    onClick={() => setSymbolKey(s.key)}
-                    className={`gb-tv-tab${symbolKey === s.key ? " is-active" : ""}`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-              <div className="gb-tv-group" role="tablist" aria-label="Pilih timeframe">
-                {CHART_INTERVALS.map((tf) => (
-                  <button
-                    key={tf.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={interval === tf.key}
-                    onClick={() => setInterval(tf.key)}
-                    className={`gb-tv-tf${interval === tf.key ? " is-active" : ""}`}
-                  >
-                    {tf.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <TradingViewHeroChart
-              tvSymbol={activeSymbol.tvSymbol}
-              interval={interval}
+        <div className="gb-charts-grid">
+          {HERO_MARKETS.map((m) => (
+            <MarketChartCard
+              key={m.key}
+              label={m.label}
+              sub={m.sub}
+              tvSymbol={m.tvSymbol}
             />
-          </div>
+          ))}
         </div>
       </section>
 
