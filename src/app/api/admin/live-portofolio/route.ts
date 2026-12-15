@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
 
 const CACHE_TTL_MS = 15_000;
 const STALE_SEC = 45;
 const OFFLINE_SEC = 120;
+
+// Konfigurasi Firebase dari src/terminal/pages/akun.ts
+const FJ_PROJECT_ID = "funded-journey";
+const FJ_API_KEY = "AIzaSyBgg7ej9CMfb3XbVJynMvZ80mwEzmOv2VA";
+const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${FJ_PROJECT_ID}/databases/(default)/documents`;
 
 type ConnectionStatus = "LIVE" | "STALE" | "OFFLINE";
 
@@ -37,12 +41,44 @@ let cachedPayload: { at: number; data: PortfolioPayload | null } = {
   data: null,
 };
 
+function fromFsValue(val: unknown): unknown {
+  if (!val || typeof val !== "object") return null;
+  const v = val as Record<string, unknown>;
+  if ("nullValue" in v) return null;
+  if ("booleanValue" in v) return Boolean(v.booleanValue);
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return Number(v.doubleValue);
+  if ("stringValue" in v) return String(v.stringValue);
+  if ("timestampValue" in v) return Date.parse(String(v.timestampValue));
+  if ("mapValue" in v) {
+    const fields = ((v.mapValue as Record<string, unknown>)?.fields || {}) as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [k, fv] of Object.entries(fields)) {
+      out[k] = fromFsValue(fv);
+    }
+    return out;
+  }
+  if ("arrayValue" in v) {
+    const values = ((v.arrayValue as Record<string, unknown>)?.values || []) as unknown[];
+    return values.map(fromFsValue);
+  }
+  return null;
+}
+
+function parseFsDoc(doc: Record<string, unknown>): { id: string; data: Record<string, unknown> } {
+  const name = String(doc.name || "");
+  const id = name.split("/").pop() || "";
+  const fields = (doc.fields || {}) as Record<string, unknown>;
+  const data: Record<string, unknown> = {};
+  for (const [k, fv] of Object.entries(fields)) {
+    data[k] = fromFsValue(fv);
+  }
+  return { id, data };
+}
+
 function toMs(val: unknown): number {
   if (!val) return 0;
   if (typeof val === "number") return val < 1e12 ? val * 1000 : val;
-  if (typeof (val as { toMillis?: () => number }).toMillis === "function") {
-    return (val as { toMillis: () => number }).toMillis();
-  }
   const parsed = Date.parse(String(val));
   return Number.isFinite(parsed) ? parsed : 0;
 }
@@ -74,20 +110,11 @@ function pickBestAccount(
   const scored = docs.map(({ id, data: raw }) => {
     const data = flattenAccount(raw);
     const updatedMs = toMs(data.updatedAt);
-    const ageSec = updatedMs
-      ? Math.max(0, Math.round((nowMs - updatedMs) / 1000))
-      : null;
+    const ageSec = updatedMs ? Math.max(0, Math.round((nowMs - updatedMs) / 1000)) : null;
     const isLive = ageSec !== null && ageSec <= STALE_SEC;
     const eaOn = data.eaEnabled === true ? 1 : 0;
 
-    return {
-      id,
-      data,
-      updatedMs,
-      ageSec,
-      isLive,
-      eaOn,
-    };
+    return { id, data, updatedMs, ageSec, isLive, eaOn };
   });
 
   scored.sort((a, b) => {
@@ -106,21 +133,25 @@ export async function GET() {
   }
 
   try {
-    const db = adminDb();
-    const snap = await db.collection("accounts").limit(20).get();
-    const rawDocs = snap.docs.map((d) => ({
-      id: d.id,
-      data: (d.data() || {}) as Record<string, unknown>,
-    }));
+    const accRes = await fetch(`${FIRESTORE_BASE}/accounts?pageSize=20&key=${FJ_API_KEY}`, {
+      cache: "no-store",
+    });
+
+    if (!accRes.ok) {
+      const errTxt = await accRes.text();
+      return NextResponse.json(
+        { item: null, error: "Firestore REST error", detail: errTxt },
+        { status: accRes.status }
+      );
+    }
+
+    const accJson = (await accRes.json()) as { documents?: Record<string, unknown>[] };
+    const rawDocs = (accJson.documents || []).map(parseFsDoc);
 
     const chosen = pickBestAccount(rawDocs, now);
     if (!chosen) {
       cachedPayload = { at: now, data: null };
-      return NextResponse.json({
-        item: null,
-        cached: false,
-        accountsCount: 0,
-      });
+      return NextResponse.json({ item: null, cached: false, accountsCount: 0 });
     }
 
     const { id, data, updatedMs, ageSec } = chosen;
@@ -128,10 +159,7 @@ export async function GET() {
     const balance = num(data.balance, 0);
     const equity = num(data.equity, balance);
     const floatingProfit = num(data.floatingProfit, equity - balance);
-    const startingBalance = num(
-      data.startingBalance ?? data.initialBalance,
-      0
-    );
+    const startingBalance = num(data.startingBalance ?? data.initialBalance, 0);
 
     const profitPct =
       data.profitPct != null && Number.isFinite(Number(data.profitPct))
@@ -161,33 +189,32 @@ export async function GET() {
         : null;
 
     if (!totalTrades || winRatePct === null) {
-      const histSnap = await db
-        .collection("accounts")
-        .doc(id)
-        .collection("history")
-        .orderBy("closeTime", "desc")
-        .limit(4000)
-        .get();
+      const histRes = await fetch(
+        `${FIRESTORE_BASE}/accounts/${encodeURIComponent(id)}/history?pageSize=500&key=${FJ_API_KEY}`,
+        { cache: "no-store" }
+      );
+      if (histRes.ok) {
+        const histJson = (await histRes.json()) as { documents?: Record<string, unknown>[] };
+        const histDocs = (histJson.documents || []).map(parseFsDoc);
+        if (histDocs.length > 0) {
+          let wins = 0;
+          let grossWin = 0;
+          let grossLoss = 0;
 
-      if (!histSnap.empty) {
-        let wins = 0;
-        let grossWin = 0;
-        let grossLoss = 0;
+          histDocs.forEach(({ data: hd }) => {
+            const p = num(hd.netProfit, 0);
+            if (p > 0) {
+              wins += 1;
+              grossWin += p;
+            } else if (p < 0) {
+              grossLoss += Math.abs(p);
+            }
+          });
 
-        histSnap.docs.forEach((doc) => {
-          const p = num(doc.data()?.netProfit, 0);
-          if (p > 0) {
-            wins += 1;
-            grossWin += p;
-          } else if (p < 0) {
-            grossLoss += Math.abs(p);
-          }
-        });
-
-        totalTrades = histSnap.size;
-        winRatePct = (wins / totalTrades) * 100;
-        profitFactor =
-          grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? grossWin : 0;
+          totalTrades = histDocs.length;
+          winRatePct = (wins / totalTrades) * 100;
+          profitFactor = grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? grossWin : 0;
+        }
       }
     }
 
