@@ -156,26 +156,42 @@ const miniStatStyle: React.CSSProperties = {
 
 export function LiveAdminPortfolio() {
   const [data, setData] = useState<LivePortfolioSummary | null | undefined>(undefined);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const syncMq = () => setIsMobile(mq.matches);
+    syncMq();
+    mq.addEventListener("change", syncMq);
+    return () => mq.removeEventListener("change", syncMq);
+  }, []);
 
   useEffect(() => {
     let active = true;
 
     async function pull() {
+      if (document.hidden) return;
       try {
         const res = await fetch("/api/admin/live-portofolio", { cache: "no-store" });
         if (!res.ok) throw new Error("fetch failed");
         const json = (await res.json()) as { item: LivePortfolioSummary | null };
         if (active) setData(json.item);
       } catch {
-        if (active) setData(null);
+        if (active) setData((prev) => prev ?? null);
       }
     }
 
     pull();
-    const id = window.setInterval(pull, 20_000);
+    const id = window.setInterval(pull, 60_000);
+    const onVis = () => {
+      if (!document.hidden) pull();
+    };
+    document.addEventListener("visibilitychange", onVis);
+
     return () => {
       active = false;
       window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
 
@@ -211,6 +227,57 @@ export function LiveAdminPortfolio() {
     data.overallLossLimitPct > 0
       ? Math.min(100, (data.overallLossPct / data.overallLossLimitPct) * 100)
       : 0;
+
+  const targetBlock = (
+    <div style={boxStyle}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          gap: 8,
+          flexWrap: "wrap",
+        }}
+      >
+        <span style={{ fontSize: 11.5, color: "#A5A7A8" }}>Progres Target Profit</span>
+        <span style={{ fontSize: 11.5, fontWeight: 700, color: "#C5A46D" }}>
+          {data.targetProgressPct !== null ? `${data.targetProgressPct.toFixed(0)}% tercapai` : "—"}
+        </span>
+      </div>
+      <strong
+        style={{
+          fontSize: 19,
+          fontFamily: "var(--font-mono, monospace)",
+          color: "#C5A46D",
+          display: "block",
+          marginTop: 4,
+        }}
+      >
+        {fmtSignedPct(data.profitPct)}{" "}
+        <span style={{ fontSize: 12.5, fontWeight: 500, color: "#A5A7A8" }}>
+          / {data.profitTargetPct !== null ? `${data.profitTargetPct.toFixed(1)}%` : "—"}
+        </span>
+      </strong>
+      <div
+        style={{
+          marginTop: 8,
+          height: 6,
+          borderRadius: 99,
+          background: "rgba(255,255,255,0.08)",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${data.targetProgressPct ?? 0}%`,
+            height: "100%",
+            background: "linear-gradient(90deg, #C5A46D, #E2C58D)",
+            borderRadius: 99,
+          }}
+        />
+      </div>
+    </div>
+  );
 
   return (
     <section
@@ -291,11 +358,11 @@ export function LiveAdminPortfolio() {
           </Link>
         </div>
 
-        {/* Highlight Saldo & Net Profit USD */}
+        {/* Highlight Saldo & Net Profit USD: 3 kolom di desktop, 2 kolom simetris di mobile */}
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))",
+            gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))",
             gap: 10,
             marginTop: 14,
             minWidth: 0,
@@ -307,7 +374,7 @@ export function LiveAdminPortfolio() {
             </span>
             <strong
               style={{
-                fontSize: 20,
+                fontSize: isMobile ? 17 : 20,
                 fontFamily: "var(--font-mono, monospace)",
                 color: isProfit ? "#2DF5A3" : "#FF5A73",
                 display: "block",
@@ -327,7 +394,7 @@ export function LiveAdminPortfolio() {
             </span>
             <strong
               style={{
-                fontSize: 19,
+                fontSize: isMobile ? 17 : 19,
                 fontFamily: "var(--font-mono, monospace)",
                 color: "#F2EFE8",
                 display: "block",
@@ -341,44 +408,10 @@ export function LiveAdminPortfolio() {
             </small>
           </div>
 
-          <div style={boxStyle}>
-            <span style={{ fontSize: 11.5, color: "#A5A7A8", display: "block" }}>
-              Progres Target Profit
-            </span>
-            <strong
-              style={{
-                fontSize: 19,
-                fontFamily: "var(--font-mono, monospace)",
-                color: "#C5A46D",
-                display: "block",
-                marginTop: 4,
-              }}
-            >
-              {fmtSignedPct(data.profitPct)}{" "}
-              <span style={{ fontSize: 12.5, fontWeight: 500, color: "#A5A7A8" }}>
-                / {data.profitTargetPct !== null ? `${data.profitTargetPct.toFixed(1)}%` : "—"}
-              </span>
-            </strong>
-            <div
-              style={{
-                marginTop: 8,
-                height: 6,
-                borderRadius: 99,
-                background: "rgba(255,255,255,0.08)",
-                overflow: "hidden",
-              }}
-            >
-              <div
-                style={{
-                  width: `${data.targetProgressPct ?? 0}%`,
-                  height: "100%",
-                  background: "linear-gradient(90deg, #C5A46D, #E2C58D)",
-                  borderRadius: 99,
-                }}
-              />
-            </div>
-          </div>
+          {!isMobile && targetBlock}
         </div>
+
+        {isMobile && <div style={{ marginTop: 10 }}>{targetBlock}</div>}
 
         {/* Pair Paling Sering Di-trade */}
         {data.topPairs.length > 0 && (
@@ -421,11 +454,11 @@ export function LiveAdminPortfolio() {
           </div>
         )}
 
-        {/* Grid Statistik Performa & Risk */}
+        {/* Grid Statistik Performa & Risk (6 item = genap di 2 kolom mobile maupun 3 kolom desktop) */}
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
+            gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))",
             gap: 10,
             marginTop: 14,
             minWidth: 0,
