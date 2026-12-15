@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { useToast } from "@/components/Toast";
+import { Icon, LevelBadge } from "@/components/Icon";
 import { apiFetch } from "@/lib/api";
-import { BRAND, LEVEL_RANK, levelInfo, type LevelKey } from "@/lib/brand";
+import { LEVEL_RANK, levelInfo, type LevelKey } from "@/lib/brand";
+import { getViewAs, type ViewAs } from "@/lib/viewas";
 import { MODULES } from "@/terminal/meta";
 
 export default function TerminalHubPage() {
@@ -13,7 +15,12 @@ export default function TerminalHubPage() {
   const toast = useToast();
   const [level, setLevel] = useState<LevelKey>("member");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [viewAs, setView] = useState<ViewAs>("");
   const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    setView(getViewAs());
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -25,11 +32,14 @@ export default function TerminalHubPage() {
       .catch(() => {});
   }, [user]);
 
+  // Pangkat efektif: admin membuka semua, kecuali sedang memakai mode "Lihat sebagai".
+  const rank = isAdmin ? (viewAs ? LEVEL_RANK[viewAs] : 99) : LEVEL_RANK[level];
+
   async function open(key: string) {
     if (!user) return;
     setBusy(key);
     try {
-      // pastikan cookie sesi server sudah terpasang sebelum membuka modul
+      // pastikan cookie sesi server terpasang sebelum membuka modul
       const token = await user.getIdToken();
       const r = await fetch("/api/session", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
       if (!r.ok) throw new Error("Gagal menyiapkan sesi. Coba lagi.");
@@ -40,77 +50,60 @@ export default function TerminalHubPage() {
     }
   }
 
-  const ready = MODULES.filter((m) => m.ready);
-  const soon = MODULES.filter((m) => !m.ready);
-
   return (
-    <div className="stack">
-      <div>
-        <h1>🛠 Alat Trading</h1>
-        <p className="small" style={{ marginTop: 2 }}>
-          Fitur dari terminal {BRAND.name}, dipindahkan satu per satu ke sini. Akses diatur menurut levelmu.
-        </p>
+    <div className="gb-page">
+      <div className="gb-pagehead">
+        <span className="gb-eyebrow">Alat Trading</span>
+        <h1>Alat trading Golden Break</h1>
+        <p>Pilih alat yang ingin Anda buka. Akses ditentukan oleh level akun Anda dan diperiksa di server.</p>
       </div>
+
+      {isAdmin && (
+        <div className="gb-alert">
+          <Icon name="info" size={18} />
+          <span>
+            {viewAs
+              ? <>Mode pratinjau: Anda melihat sebagai <b>{levelInfo(viewAs).name}</b>. Ubah lewat menu akun, bagian Lihat sebagai.</>
+              : <>Anda masuk sebagai <b>Admin</b>, jadi semua alat terbuka. Untuk menguji penguncian, pilih Lihat sebagai di menu akun.</>}
+          </span>
+        </div>
+      )}
 
       {!loading && !user && (
-        <div className="card stack" style={{ textAlign: "center" }}>
-          <p>Masuk dengan Google untuk membuka alat trading.</p>
-          <div><button className="btn btn-primary btn-lg" onClick={login}>Masuk dengan Google</button></div>
+        <div className="gb-empty gb-empty-lg">
+          <Icon name="lock" size={28} />
+          <h2>Masuk untuk membuka alat</h2>
+          <p>Level Member gratis dan langsung membuka Terminal Chart dan Backtest Lab.</p>
+          <button className="btn btn-primary btn-lg" onClick={login}>Masuk dengan Google</button>
         </div>
       )}
 
-      <div className="grid">
-        {ready.map((m) => {
-          const locked = !isAdmin && LEVEL_RANK[level] < LEVEL_RANK[m.minLevel];
+      <div className="gb-grid-2">
+        {MODULES.filter((m) => m.ready).map((m) => {
+          const locked = LEVEL_RANK[m.minLevel] > rank;
           const need = levelInfo(m.minLevel);
           return (
-            <div className="card stack" key={m.key} style={{ gap: 10 }}>
-              <div className="row space">
-                <span style={{ fontSize: 34 }}>{m.icon}</span>
-                <span className="badge" style={{ marginBottom: 0, color: need.color }}>
-                  {need.icon} {need.name}+
-                </span>
+            <article className={`gb-tool ${locked ? "locked" : ""}`} key={m.key}>
+              <div className="gb-tool-head">
+                <span className="gb-feature-icon"><Icon name={m.iconName} size={26} /></span>
+                <LevelBadge level={need.key} size={15} />
               </div>
-              <h3 style={{ margin: 0 }}>{m.title}</h3>
+              <h3>{m.title}</h3>
               <p>{m.desc}</p>
               {!user ? (
-                <button className="btn" onClick={login}>Masuk untuk membuka</button>
+                <button className="btn btn-outline" onClick={login}>Masuk untuk membuka</button>
               ) : locked ? (
-                <Link href="/member" className="btn">🔒 Butuh level {need.name}</Link>
+                <Link href={need.key === "verified" ? "/partner" : "/member"} className="btn btn-outline">
+                  <Icon name="lock" size={16} /> Butuh level {need.name}
+                </Link>
               ) : (
                 <button className="btn btn-primary" disabled={busy === m.key} onClick={() => open(m.key)}>
-                  {busy === m.key ? "Membuka…" : "Buka"}
+                  {busy === m.key ? "Membuka..." : "Buka alat"} <Icon name="arrow-right" size={16} />
                 </button>
               )}
-            </div>
+            </article>
           );
         })}
-      </div>
-
-      {soon.length > 0 && (
-        <>
-          <h2 className="section-title">Segera dipindahkan</h2>
-          <div className="grid">
-            {soon.map((m) => (
-              <div className="card stack" key={m.key} style={{ gap: 8, opacity: 0.7 }}>
-                <div className="row space">
-                  <span style={{ fontSize: 28 }}>{m.icon}</span>
-                  <span className="badge badge-scheduled" style={{ marginBottom: 0 }}>Segera</span>
-                </div>
-                <h3 style={{ margin: 0 }}>{m.title}</h3>
-                <p>{m.desc}</p>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      <div className="card row space">
-        <div>
-          <b>Terminal lengkap (versi lama)</b>
-          <p className="small" style={{ margin: 0 }}>Selama porting berjalan, semua fitur tetap bisa dibuka di sana.</p>
-        </div>
-        <a className="btn" href={BRAND.terminalUrl} target="_blank" rel="noopener noreferrer">Buka ↗</a>
       </div>
     </div>
   );
