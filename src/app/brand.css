@@ -15,6 +15,12 @@
   --neg: #ef5a6f;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 html {
   scroll-behavior: smooth;
   overflow-x: clip;
@@ -393,6 +399,7 @@ h1, h2, h3 {
 /* ---------- halaman & judul ---------- */
 .gb-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 56px;
 }
 
@@ -475,6 +482,7 @@ h1, h2, h3 {
 
 .gb-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 
@@ -540,6 +548,7 @@ h1, h2, h3 {
 /* ---------- hero & TradingView widget (2 kotak terpisah proporsional) ---------- */
 .gb-hero {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px;
   padding: 16px 0 6px;
 }
@@ -554,6 +563,7 @@ h1, h2, h3 {
 .gb-hero-copy {
   display: grid;
   gap: 18px;
+  min-width: 0;
 }
 
 .gb-h1 {
@@ -589,6 +599,7 @@ h1, h2, h3 {
   border-radius: 16px;
   background: var(--panel);
   border: 1px solid var(--line);
+  min-width: 0;
 }
 
 .gb-facts li {
@@ -619,12 +630,15 @@ h1, h2, h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .gb-charts-grid::before {
   content: "";
   position: absolute;
-  inset: -24px;
+  inset: -16px 0;
   background: radial-gradient(closest-side, rgba(224, 179, 58, 0.13), transparent);
   pointer-events: none;
   z-index: 0;
@@ -633,7 +647,10 @@ h1, h2, h3 {
 .gb-hero-card {
   position: relative;
   z-index: 1;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  overflow: hidden;
   padding: 14px;
   border: 1px solid var(--line-2);
   border-radius: 18px;
@@ -717,24 +734,29 @@ h1, h2, h3 {
   border-color: rgba(224, 179, 58, 0.55);
 }
 
-/* Kunci tinggi agar iframe TradingView tidak pernah gepeng */
+/* Kunci penuh ukuran iframe TradingView agar tidak gepeng & tidak keluar kartu */
 .gb-tv-wrap {
   position: relative;
   width: 100%;
+  max-width: 100%;
   height: 380px;
-  min-height: 340px;
   border-radius: 12px;
   overflow: hidden;
+  contain: layout paint;
   background: var(--panel);
   border: 1px solid var(--line);
 }
 
-.gb-tv-wrap > div,
+.gb-tv-wrap .tradingview-widget-container__widget,
 .gb-tv-wrap iframe {
+  position: absolute !important;
+  inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  min-height: 100% !important;
-  display: block;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border: 0 !important;
+  display: block !important;
 }
 
 .gb-chart { width: 100%; height: auto; display: block; }
@@ -792,7 +814,6 @@ h1, h2, h3 {
   }
   .gb-tv-wrap {
     height: 340px;
-    min-height: 320px;
   }
 }
 
