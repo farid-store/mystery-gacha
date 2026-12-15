@@ -473,11 +473,3 @@ export function LiveAdminPortfolio() {
     </section>
   );
 }
-```[cite: 1, 2]
-
----
-
-### Catatan Ekstraksi dari `akun.ts`
-* Ambang status mengikuti `STALE_SEC = 45` dan `OFFLINE_SEC = 120` di `akun.ts` (`LIVE` ≤ 45d, `STALE` ≤ 120d, sisanya `OFFLINE`)[cite: 2].
-* Field yang dibaca disamakan langsung dengan `normalizeAccount`, `renderOverview`, `renderGuardMini`, dan `calcStats` di `akun.ts` (`updatedAt`, `eaEnabled`, `accountLabel`, `priceSymbol`, `balance`, `equity`, `floatingProfit`, `startingBalance`, `initialBalance`, `profitPct`, `profitTargetPct`, `dailyLossPct`, `dailyLossLimitPct`, `overallLossPct`, `overallLossLimitPct`, `positions`, serta `stats` / subkoleksi `history`)[cite: 2].
-* Bagian partner di `src/app/page.tsx` tidak diubah dan tetap memakai logika awal Anda[cite: 1].
