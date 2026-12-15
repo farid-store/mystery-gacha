@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin"; // sesuaikan path helper Admin SDK Anda
+import { adminDb } from "@/lib/firebase/admin";
 
 const CACHE_TTL_MS = 15_000;
 const LIVE_WINDOW_MS = 60_000;
@@ -89,7 +89,8 @@ export async function GET() {
   }
 
   try {
-    const snap = await adminDb.collection("accounts").limit(20).get();
+    const db = adminDb();
+    const snap = await db.collection("accounts").limit(20).get();
     const rawDocs = snap.docs.map((d) => ({
       id: d.id,
       data: (d.data() || {}) as Record<string, unknown>,
@@ -147,7 +148,7 @@ export async function GET() {
         : null;
 
     if (!totalTrades || winRatePct === null) {
-      const histSnap = await adminDb
+      const histSnap = await db
         .collection("accounts")
         .doc(id)
         .collection("history")
