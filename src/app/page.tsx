@@ -145,7 +145,6 @@ export default function HomePage() {
 
   return (
     <div className="gb-page">
-      {/* hero + 2 chart realtime terpisah */}
       <section className="gb-hero">
         <div className="gb-hero-top">
           <div className="gb-hero-copy">
@@ -194,10 +193,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* transparansi statistik portofolio akun live otomatis */}
       <LiveAdminPortfolio />
 
-      {/* banner promo */}
       <Link href={BRAND.promo.href} className="gb-banner">
         <span className="gb-banner-icon">
           <Icon name="megaphone" size={22} />
@@ -212,14 +209,12 @@ export default function HomePage() {
         </span>
       </Link>
 
-      {/* alat trading */}
       <section className="gb-section">
         <div className="gb-section-head">
           <span className="gb-eyebrow">Alat Trading</span>
           <h2>Semua yang Anda butuhkan untuk menganalisis pasar</h2>
           <p>
-            Seluruh modul analisis terintegrasi dalam satu terminal. Akses
-            terbuka otomatis sesuai level akun Anda.
+            Dipindahkan dari terminal Golden Break. Akses diatur menurut level Anda.
           </p>
         </div>
         <div className="gb-grid-tools">
@@ -249,7 +244,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* partner */}
       <section className="gb-section">
         <div className="gb-section-head">
           <span className="gb-eyebrow">Partner</span>
@@ -288,7 +282,6 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* cara bergabung */}
       <section className="gb-section">
         <div className="gb-section-head">
           <span className="gb-eyebrow">Cara bergabung</span>
@@ -308,7 +301,6 @@ export default function HomePage() {
         </ol>
       </section>
 
-      {/* perbandingan level */}
       <section className="gb-section">
         <div className="gb-section-head">
           <span className="gb-eyebrow">Level member</span>
@@ -405,7 +397,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* rewards (sekunder) */}
       <section className="gb-rewards-strip">
         <span className="gb-rewards-icon">
           <Icon name="gift" size={24} />
