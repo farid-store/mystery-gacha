@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { useToast } from "@/components/Toast";
 import { Icon, LevelBadge, type IconName } from "@/components/Icon";
 import { PartnerCard } from "@/components/PartnerCard";
+import { LiveAdminPortfolio } from "@/components/LiveAdminPortfolio";
 import { BRAND, LEVELS, LEVEL_RANK } from "@/lib/brand";
 import type { Partner } from "@/lib/partner";
 import { MODULES } from "@/terminal/meta";
@@ -98,7 +99,6 @@ function MarketChartCard({
           title={`Grafik realtime ${label} (${interval})`}
           className={`gb-tv-iframe${loaded ? " is-ready" : ""}`}
           loading="lazy"
-          allowTransparency
           onLoad={() => setLoaded(true)}
         />
       </div>
@@ -424,6 +424,9 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* transparansi statistik portofolio akun live otomatis */}
+      <LiveAdminPortfolio />
 
       {/* alat trading */}
       <section className="gb-section">
