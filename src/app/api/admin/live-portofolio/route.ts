@@ -1,19 +1,18 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 
+export const dynamic = "force-dynamic";
+
 const CACHE_TTL_MS = 15_000;
 const LIVE_WINDOW_MS = 60_000;
 
-let cachedPayload: { at: number; data: LivePortfolioSummary | null } = {
-  at: 0,
-  data: null,
-};
+export type ConnectionStatus = "LIVE" | "STALE" | "OFFLINE";
 
-export interface LivePortfolioSummary {
+interface PortfolioPayload {
   accountId: string;
   label: string;
   symbolFocus: string;
-  connectionStatus: "LIVE" | "STALE" | "OFFLINE";
+  connectionStatus: ConnectionStatus;
   lastUpdatedMs: number | null;
   ageSec: number | null;
   eaEnabled: boolean;
@@ -31,6 +30,11 @@ export interface LivePortfolioSummary {
   overallLossPct: number;
   overallLossLimitPct: number;
 }
+
+let cachedPayload: { at: number; data: PortfolioPayload | null } = {
+  at: 0,
+  data: null,
+};
 
 function toMs(val: unknown): number {
   if (!val) return 0;
@@ -59,7 +63,9 @@ function pickBestAccount(
       toMs(data.lastSnapshot),
       toMs(data.priceTime)
     );
-    const ageSec = updatedMs ? Math.max(0, Math.round((nowMs - updatedMs) / 1000)) : null;
+    const ageSec = updatedMs
+      ? Math.max(0, Math.round((nowMs - updatedMs) / 1000))
+      : null;
     const isLive = updatedMs > 0 && nowMs - updatedMs <= LIVE_WINDOW_MS;
     const eaOn = data.eaEnabled === true ? 1 : 0;
 
@@ -181,13 +187,13 @@ export async function GET() {
     }
 
     const positions = Array.isArray(data.positions) ? data.positions : [];
-    const connectionStatus: "LIVE" | "STALE" | "OFFLINE" = isLive
+    const connectionStatus: ConnectionStatus = isLive
       ? "LIVE"
       : ageSec !== null && ageSec <= 300
         ? "STALE"
         : "OFFLINE";
 
-    const summary: LivePortfolioSummary = {
+    const summary: PortfolioPayload = {
       accountId: id,
       label: String(
         data.accountLabel || nestedAcc.accountLabel || data.company || "Golden Break Live"
