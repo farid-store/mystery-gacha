@@ -18,9 +18,19 @@ interface RecentTradeItem {
   volume: number;
   closeTimeSec: number;
   durationSec: number;
-  pips: number | null;
+  moveValue: number | null;
+  moveUnit: "pts" | "pips";
+  netProfitUsd: number;
   returnPct: number | null;
   isWin: boolean;
+}
+
+interface TopPairItem {
+  symbol: string;
+  trades: number;
+  volume: number;
+  winRatePct: number;
+  netProfitUsd: number;
 }
 
 interface MtfTrendItem {
@@ -35,16 +45,20 @@ interface PortfolioPayload {
   broker: string;
   leverage: string;
   currency: string;
-  symbolFocus: string;
+  primaryPair: string;
   connectionStatus: ConnectionStatus;
   lastUpdatedMs: number | null;
   ageSec: number | null;
   eaEnabled: boolean;
-  syncEnabled: boolean;
   eaVersion: string;
   sessionNow: string;
   guardStatus: "SAFE" | "GUARD_ACTIVE" | "LOCKOUT" | "NEWS_BLACKOUT";
   openPositionsCount: number;
+  balance: number;
+  equity: number;
+  startingBalance: number;
+  netProfitUsd: number;
+  floatingProfitUsd: number;
   floatingPct: number | null;
   profitPct: number | null;
   profitTargetPct: number | null;
@@ -61,6 +75,7 @@ interface PortfolioPayload {
   dailyLossLimitPct: number;
   overallLossPct: number;
   overallLossLimitPct: number;
+  topPairs: TopPairItem[];
   mtfSummary: MtfTrendItem[];
   recentTrades: RecentTradeItem[];
 }
@@ -130,6 +145,20 @@ function flattenAccount(raw: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+function getSymbolScale(symbol: string): { divisor: number; unit: "pts" | "pips" } {
+  const s = symbol.toUpperCase();
+  if (/US100|NAS100|USTEC|NDX|US30|DJ30|US500|SPX|GER40|DAX|UK100|JP225|NI225|HK50|BTC|ETH/.test(s)) {
+    return { divisor: 1, unit: "pts" };
+  }
+  if (/XAU|GOLD|XAG|SILVER/.test(s)) {
+    return { divisor: 0.1, unit: "pips" };
+  }
+  if (/JPY/.test(s)) {
+    return { divisor: 0.01, unit: "pips" };
+  }
+  return { divisor: 0.0001, unit: "pips" };
+}
+
 function pickBestAccount(
   docs: Array<{ id: string; data: Record<string, unknown> }>,
   nowMs: number
@@ -187,7 +216,7 @@ export async function GET() {
 
     const balance = num(data.balance, 0);
     const equity = num(data.equity, balance);
-    const floatingProfit = num(data.floatingProfit, equity - balance);
+    const floatingProfitUsd = num(data.floatingProfit, equity - balance);
     const startingBalance = num(data.startingBalance ?? data.initialBalance, 0);
     const baseModal = startingBalance > 0 ? startingBalance : balance;
 
@@ -208,8 +237,7 @@ export async function GET() {
         ? Math.max(0, Math.min(100, (profitPct / profitTargetPct) * 100))
         : null;
 
-    const floatingPct =
-      baseModal > 0 ? (floatingProfit / baseModal) * 100 : null;
+    const floatingPct = baseModal > 0 ? (floatingProfitUsd / baseModal) * 100 : null;
 
     const statsObj =
       data.stats && typeof data.stats === "object"
@@ -226,10 +254,16 @@ export async function GET() {
         ? Number(statsObj.profitFactor)
         : null;
     let totalVolume = num(statsObj.totalVolume, 0);
+    let netProfitUsd =
+      startingBalance > 0
+        ? Number((equity - startingBalance).toFixed(2))
+        : num(statsObj.netProfit, 0);
+
     let winsCount = 0;
     let lossesCount = 0;
     let avgDurationSec = 0;
     let tradingDays = num(data.tradingDays, 0);
+    let topPairs: TopPairItem[] = [];
     let recentTrades: RecentTradeItem[] = [];
 
     const histRes = await fetch(
@@ -246,10 +280,14 @@ export async function GET() {
       if (histDocs.length > 0) {
         let grossWin = 0;
         let grossLoss = 0;
+        let netSum = 0;
         let volSum = 0;
         let durSum = 0;
         const daySet = new Set<string>();
-        const pipSize = num(data.pipSize, 0.1) || 0.1;
+        const pairAgg = new Map<
+          string,
+          { symbol: string; trades: number; volume: number; wins: number; netProfitUsd: number }
+        >();
 
         histDocs.forEach(({ data: hd }) => {
           const p = num(hd.netProfit, 0);
@@ -257,7 +295,9 @@ export async function GET() {
           const ct = num(hd.closeTime, 0);
           const ot = num(hd.openTime, 0);
           const dur = num(hd.durationSec, ct > ot ? ct - ot : 0);
+          const sym = String(hd.symbol || "").trim() || "UNKNOWN";
 
+          netSum += p;
           volSum += v;
           durSum += dur;
           if (ct > 0) {
@@ -271,6 +311,19 @@ export async function GET() {
             lossesCount += 1;
             grossLoss += Math.abs(p);
           }
+
+          const cur = pairAgg.get(sym) || {
+            symbol: sym,
+            trades: 0,
+            volume: 0,
+            wins: 0,
+            netProfitUsd: 0,
+          };
+          cur.trades += 1;
+          cur.volume += v;
+          if (p > 0) cur.wins += 1;
+          cur.netProfitUsd += p;
+          pairAgg.set(sym, cur);
         });
 
         totalTrades = histDocs.length;
@@ -278,7 +331,21 @@ export async function GET() {
         profitFactor = grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? grossWin : 0;
         totalVolume = volSum;
         avgDurationSec = Math.round(durSum / totalTrades);
+        if (startingBalance <= 0) {
+          netProfitUsd = Number(netSum.toFixed(2));
+        }
         if (daySet.size > 0) tradingDays = daySet.size;
+
+        topPairs = [...pairAgg.values()]
+          .sort((a, b) => b.trades - a.trades || b.netProfitUsd - a.netProfitUsd)
+          .slice(0, 5)
+          .map((item) => ({
+            symbol: item.symbol,
+            trades: item.trades,
+            volume: Number(item.volume.toFixed(2)),
+            winRatePct: Number(((item.wins / item.trades) * 100).toFixed(1)),
+            netProfitUsd: Number(item.netProfitUsd.toFixed(2)),
+          }));
 
         recentTrades = histDocs.slice(0, 5).map(({ data: hd }) => {
           const sideRaw = String(hd.type || "").toLowerCase();
@@ -288,12 +355,12 @@ export async function GET() {
           const net = num(hd.netProfit, 0);
           const ct = num(hd.closeTime, 0);
           const ot = num(hd.openTime, 0);
-          const sym = String(hd.symbol || "XAUUSD");
-          const symPip = /XAU|GOLD/i.test(sym) ? pipSize : 0.0001;
+          const sym = String(hd.symbol || "UNKNOWN").trim();
+          const { divisor, unit } = getSymbolScale(sym);
 
-          const pips =
+          const rawDiff =
             openPx > 0 && closePx > 0
-              ? ((side === "BUY" ? closePx - openPx : openPx - closePx) / symPip)
+              ? (side === "BUY" ? closePx - openPx : openPx - closePx) / divisor
               : null;
 
           return {
@@ -302,13 +369,21 @@ export async function GET() {
             volume: num(hd.volume, 0),
             closeTimeSec: ct,
             durationSec: num(hd.durationSec, ct > ot ? ct - ot : 0),
-            pips: pips !== null && Number.isFinite(pips) ? Number(pips.toFixed(1)) : null,
+            moveValue:
+              rawDiff !== null && Number.isFinite(rawDiff)
+                ? Number(rawDiff.toFixed(1))
+                : null,
+            moveUnit: unit,
+            netProfitUsd: Number(net.toFixed(2)),
             returnPct: baseModal > 0 ? Number(((net / baseModal) * 100).toFixed(2)) : null,
             isWin: net >= 0,
           };
         });
       }
     }
+
+    const primaryPair =
+      topPairs[0]?.symbol || String(data.priceSymbol || "US100");
 
     const rawMtf = Array.isArray(data.mtf) ? data.mtf : [];
     const mtfSummary: MtfTrendItem[] = rawMtf
@@ -345,16 +420,20 @@ export async function GET() {
       broker: String(data.company || data.server || "MT5"),
       leverage: data.leverage ? `1:${data.leverage}` : "—",
       currency: String(data.currency || "USD"),
-      symbolFocus: String(data.priceSymbol || "XAUUSD"),
+      primaryPair,
       connectionStatus,
       lastUpdatedMs: updatedMs || null,
       ageSec,
       eaEnabled: data.eaEnabled === true,
-      syncEnabled: data.syncEnabled !== false,
       eaVersion: data.eaVersion ? `v${data.eaVersion}` : "",
       sessionNow: String(data.sessionNow || "").replace(/^Sesi:\s*/i, ""),
       guardStatus,
       openPositionsCount: positions.length,
+      balance: Number(balance.toFixed(2)),
+      equity: Number(equity.toFixed(2)),
+      startingBalance: Number(startingBalance.toFixed(2)),
+      netProfitUsd,
+      floatingProfitUsd: Number(floatingProfitUsd.toFixed(2)),
       floatingPct: floatingPct !== null ? Number(floatingPct.toFixed(2)) : null,
       profitPct,
       profitTargetPct,
@@ -371,6 +450,7 @@ export async function GET() {
       dailyLossLimitPct: num(data.dailyLossLimitPct, 0),
       overallLossPct: num(data.overallLossPct, 0),
       overallLossLimitPct: num(data.overallLossLimitPct, 0),
+      topPairs,
       mtfSummary,
       recentTrades,
     };
