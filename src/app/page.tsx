@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { useToast } from "@/components/Toast";
 import { Icon, LevelBadge, type IconName } from "@/components/Icon";
 import { PartnerCard } from "@/components/PartnerCard";
 import { BRAND, LEVELS, LEVEL_RANK } from "@/lib/brand";
@@ -22,6 +23,24 @@ const CHART_INTERVALS = [
 
 type IntervalKey = (typeof CHART_INTERVALS)[number]["key"];
 
+function buildTradingViewUrl(symbol: string, interval: IntervalKey) {
+  const params = new URLSearchParams({
+    symbol,
+    interval,
+    hidesidetoolbar: "1",
+    hidetoptoolbar: "1",
+    symboledit: "0",
+    saveimage: "0",
+    toolbarbg: "131722",
+    theme: "dark",
+    style: "1",
+    timezone: "Asia/Jakarta",
+    locale: "id",
+    hideideas: "1",
+  });
+  return `https://s.tradingview.com/widgetembed/?${params.toString()}`;
+}
+
 function MarketChartCard({
   label,
   sub,
@@ -32,53 +51,15 @@ function MarketChartCard({
   tvSymbol: string;
 }) {
   const [interval, setInterval] = useState<IntervalKey>("15");
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+  const src = buildTradingViewUrl(tvSymbol, interval);
 
-    container.innerHTML = "";
-
-    const widgetHost = document.createElement("div");
-    widgetHost.className = "tradingview-widget-container__widget";
-    widgetHost.style.position = "absolute";
-    widgetHost.style.inset = "0";
-    widgetHost.style.width = "100%";
-    widgetHost.style.height = "100%";
-
-    const script = document.createElement("script");
-    script.src =
-      "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
-    script.type = "text/javascript";
-    script.async = true;
-    script.innerHTML = JSON.stringify({
-      autosize: true,
-      symbol: tvSymbol,
-      interval,
-      timezone: "Asia/Jakarta",
-      theme: "dark",
-      style: "1",
-      locale: "id",
-      backgroundColor: "#0f1420",
-      gridColor: "rgba(255, 255, 255, 0.05)",
-      hide_top_toolbar: true,
-      hide_side_toolbar: true,
-      hide_legend: false,
-      hide_volume: true,
-      allow_symbol_change: false,
-      save_image: false,
-      calendar: false,
-      support_host: "https://www.tradingview.com",
-    });
-
-    container.appendChild(widgetHost);
-    container.appendChild(script);
-
-    return () => {
-      container.innerHTML = "";
-    };
-  }, [tvSymbol, interval]);
+  function changeInterval(next: IntervalKey) {
+    if (next === interval) return;
+    setLoaded(false);
+    setInterval(next);
+  }
 
   return (
     <div className="gb-hero-card">
@@ -95,7 +76,7 @@ function MarketChartCard({
               type="button"
               role="tab"
               aria-selected={interval === tf.key}
-              onClick={() => setInterval(tf.key)}
+              onClick={() => changeInterval(tf.key)}
               className={`gb-tv-tf${interval === tf.key ? " is-active" : ""}`}
             >
               {tf.label}
@@ -103,11 +84,24 @@ function MarketChartCard({
           ))}
         </div>
       </div>
-      <div
-        ref={containerRef}
-        className="tradingview-widget-container gb-tv-wrap"
-        aria-label={`Grafik realtime ${label}`}
-      />
+
+      <div className="gb-tv-wrap">
+        {!loaded && (
+          <div className="gb-tv-loading" aria-hidden="true">
+            <span className="spinner" />
+            <span>Memuat grafik {label}...</span>
+          </div>
+        )}
+        <iframe
+          key={`${tvSymbol}-${interval}`}
+          src={src}
+          title={`Grafik realtime ${label} (${interval})`}
+          className={`gb-tv-iframe${loaded ? " is-ready" : ""}`}
+          loading="lazy"
+          allowTransparency
+          onLoad={() => setLoaded(true)}
+        />
+      </div>
     </div>
   );
 }
@@ -135,24 +129,254 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
   },
 ];
 
+const GATE_PERKS = [
+  "Daftar 1 klik dengan akun Google, tanpa formulir panjang",
+  "Langsung buka grafik live XAU/USD, US100, Terminal Chart & Backtest Lab",
+  "Gratis mulai di level Member, naik level kapan saja lewat partner",
+];
+
 const CHECKIN_BONUS = ["1x", "1,5x", "2x"];
 
 export default function HomePage() {
-  const { user, loading } = useAuth();
+  const { user, loading, login } = useAuth();
+  const toast = useToast();
   const [partners, setPartners] = useState<Partner[] | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+
+  const tools = MODULES.filter((m) => m.ready);
 
   useEffect(() => {
+    if (!user) {
+      setPartners(null);
+      return;
+    }
     fetch("/api/member/partners")
       .then((r) => (r.ok ? r.json() : { items: [] }))
       .then((d: { items: Partner[] }) => setPartners(d.items))
       .catch(() => setPartners([]));
-  }, []);
+  }, [user]);
 
-  const tools = MODULES.filter((m) => m.ready);
+  async function handleLogin() {
+    if (authBusy) return;
+    setAuthBusy(true);
+    try {
+      await login();
+    } catch (e) {
+      const msg = (e as Error)?.message;
+      if (msg && !msg.includes("popup-closed-by-user")) {
+        toast("Gagal masuk dengan Google. Coba lagi.", "err");
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  }
 
+  /* 1. Loading sesi */
+  if (loading) {
+    return (
+      <div className="gb-page" aria-busy="true" aria-label="Memeriksa sesi akun">
+        <div className="gb-gate-loading">
+          <div className="skeleton" style={{ height: 200 }} />
+          <div className="gb-grid-2">
+            <div className="skeleton" style={{ height: 360 }} />
+            <div className="skeleton" style={{ height: 360 }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* 2. Belum login — gerbang pendaftaran terkunci */
+  if (!user) {
+    return (
+      <div className="gb-page">
+        <section className="gb-gate-hero">
+          <div className="gb-gate-copy">
+            <span className="gb-eyebrow">
+              <Icon name="lock" size={14} /> Akses Khusus Member
+            </span>
+            <h1 className="gb-h1">
+              Trading lebih terukur dengan <span>alat profesional</span>
+            </h1>
+            <p className="gb-lead">{BRAND.tagline}</p>
+
+            <ul className="gb-gate-perks">
+              {GATE_PERKS.map((perk) => (
+                <li key={perk}>
+                  <span className="gb-yes">
+                    <Icon name="check" size={16} strokeWidth={2.5} />
+                  </span>
+                  <span>{perk}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="gb-cta-row">
+              <button
+                type="button"
+                className="btn btn-primary btn-lg"
+                disabled={authBusy}
+                onClick={handleLogin}
+              >
+                {authBusy ? "Menyiapkan akun..." : "Daftar / Masuk dengan Google"}
+                <Icon name="arrow-right" size={18} />
+              </button>
+            </div>
+            <p className="gb-gate-footnote">
+              Akun baru otomatis aktif saat pertama kali masuk dengan Google. Gratis tanpa kartu kredit.
+            </p>
+          </div>
+
+          <div className="gb-gate-preview">
+            <div className="gb-gate-preview-blur" aria-hidden="true">
+              <div className="gb-gate-mock-head">
+                <span className="gb-tv-title">
+                  <span className="gb-live" />
+                  <b>XAU/USD &amp; US100</b>
+                </span>
+                <span className="gb-tv-sub">Live Terminal</span>
+              </div>
+              <div className="gb-gate-mock-bars">
+                {[36, 52, 44, 66, 58, 76, 68, 86, 78, 92, 84, 96].map((h, i) => (
+                  <span
+                    key={i}
+                    className={i % 3 === 1 ? "is-down" : "is-up"}
+                    style={{ height: `${h}%` }}
+                  />
+                ))}
+              </div>
+              <div className="gb-gate-mock-stats">
+                <div>
+                  <b>{tools.length}</b>
+                  <span>Alat analisis</span>
+                </div>
+                <div>
+                  <b>{LEVELS.length}</b>
+                  <span>Level akses</span>
+                </div>
+                <div>
+                  <b>Gratis</b>
+                  <span>Level Member</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="gb-gate-overlay">
+              <span className="gb-gate-lock">
+                <Icon name="lock" size={24} />
+              </span>
+              <h2>Halaman utama terkunci</h2>
+              <p>
+                Masuk atau daftar akun gratis untuk membuka grafik live XAU/USD,
+                US100, alat analisis, dan daftar partner resmi.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={authBusy}
+                onClick={handleLogin}
+              >
+                {authBusy ? "Memproses..." : "Buka Akses Gratis"}
+                <Icon name="arrow-right" size={16} />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Teaser modul terkunci */}
+        <section className="gb-section">
+          <div className="gb-section-head">
+            <span className="gb-eyebrow">Yang Anda Dapatkan</span>
+            <h2>{tools.length} alat analisis siap pakai setelah masuk</h2>
+            <p>
+              Klik modul mana saja untuk langsung mendaftar gratis dengan akun Google Anda.
+            </p>
+          </div>
+          <div className="gb-grid-tools">
+            {tools.map((m) => {
+              const need = LEVELS.find((l) => l.key === m.minLevel) ?? LEVELS[0];
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={handleLogin}
+                  disabled={authBusy}
+                  className="gb-feature gb-feature-locked"
+                >
+                  <div className="gb-tool-head">
+                    <span className="gb-feature-icon">
+                      <Icon name={m.iconName} size={24} />
+                    </span>
+                    <span className="gb-lock-pill">
+                      <Icon name="lock" size={13} /> Terkunci
+                    </span>
+                  </div>
+                  <h3>{m.title}</h3>
+                  <p>{m.desc}</p>
+                  <span className="gb-feature-foot">
+                    <span className="gb-feature-meta">
+                      <LevelBadge level={need.key} size={14} />
+                      <span className="gb-muted">
+                        {need.key === "member" ? "Gratis saat daftar" : "dan di atasnya"}
+                      </span>
+                    </span>
+                    <span className="gb-feature-arrow" aria-hidden="true">
+                      <Icon name="arrow-right" size={16} />
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Langkah bergabung */}
+        <section className="gb-section">
+          <div className="gb-section-head">
+            <span className="gb-eyebrow">Cara bergabung</span>
+            <h2>Mulai gratis, naik level kapan saja</h2>
+          </div>
+          <ol className="gb-steps">
+            {STEPS.map((s, i) => (
+              <li key={s.title}>
+                <span className="gb-step-num">0{i + 1}</span>
+                <span className="gb-step-icon">
+                  <Icon name={s.icon} size={22} />
+                </span>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* CTA penutup */}
+        <section className="gb-gate-cta-strip">
+          <div>
+            <span className="gb-eyebrow">Siap mulai?</span>
+            <h3>Buat akun Golden Break gratis sekarang</h3>
+            <p>
+              Cukup masuk dengan Google—tidak perlu isi formulir, langsung bisa mengakses dashboard utama.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-lg"
+            disabled={authBusy}
+            onClick={handleLogin}
+          >
+            {authBusy ? "Menyiapkan akun..." : "Daftar dengan Google"}
+            <Icon name="arrow-right" size={18} />
+          </button>
+        </section>
+      </div>
+    );
+  }
+
+  /* 3. Sudah login — halaman utama penuh */
   return (
     <div className="gb-page">
-      {/* hero */}
+      {/* hero + 2 chart realtime terpisah */}
       <section className="gb-hero">
         <div className="gb-hero-top">
           <div className="gb-hero-copy">
@@ -168,7 +392,7 @@ export default function HomePage() {
                 Buka akun lewat partner <Icon name="arrow-right" size={18} />
               </Link>
               <Link href="/terminal" className="btn btn-outline btn-lg">
-                {!loading && user ? "Buka alat trading" : "Lihat alat trading"}
+                Buka alat trading
               </Link>
             </div>
           </div>
