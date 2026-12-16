@@ -90,6 +90,7 @@ export default function AdminNotificationsPage() {
     <div className="stack">
       <div className="row space">
         <h1>Notification Composer</h1>
+        <Link href="/dashboard/notification-settings" className="btn">Pengaturan Notifikasi</Link>
         <Link href="/dashboard" className="btn">← Dashboard</Link>
       </div>
 
