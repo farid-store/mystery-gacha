@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { Icon, LevelBadge, type IconName } from "@/components/Icon";
 import { PartnerCard } from "@/components/PartnerCard";
 import { LiveAdminPortfolio } from "@/components/LiveAdminPortfolio";
+import { RealtimeSignalsSection } from "@/components/RealtimeSignalsSection";
 import { apiFetch } from "@/lib/api";
 import { BRAND, LEVELS, LEVEL_RANK, levelInfo, type LevelKey } from "@/lib/brand";
 import { getViewAs, type ViewAs } from "@/lib/viewas";
@@ -230,6 +231,8 @@ export default function HomePage() {
       </section>
 
       <LiveAdminPortfolio />
+
+      <RealtimeSignalsSection effectiveRank={effectiveRank} />
 
       <Link href={BRAND.promo.href} className="gb-banner">
         <span className="gb-banner-icon">
