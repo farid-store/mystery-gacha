@@ -32,7 +32,7 @@ export default function AdminNotificationsPage() {
   const [body, setBody] = useState("");
   const [category, setCategory] = useState("announcements");
   const [deepLink, setDeepLink] = useState("");
-  const [sendPush, setSendPush] = useState(true);
+  const [sendPush, setSendPush] = useState(false);
 
   const user = a.status === "admin" ? a.user : null;
 
