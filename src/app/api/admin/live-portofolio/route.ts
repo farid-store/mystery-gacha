@@ -255,7 +255,6 @@ async function fetchPortfolioPayload(now: number): Promise<PortfolioPayload | nu
   let topPairs: TopPairItem[] = [];
   let recentTrades: RecentTradeItem[] = [];
 
-  // Ambil maksimal 150 history terbaru saja agar baca dokumen tetap hemat
   const histRes = await fetch(
     `${FIRESTORE_BASE}/accounts/${encodeURIComponent(id)}/history?pageSize=150&key=${FJ_API_KEY}`,
     { cache: "no-store" }
@@ -450,12 +449,10 @@ async function fetchPortfolioPayload(now: number): Promise<PortfolioPayload | nu
 export async function GET() {
   const now = Date.now();
 
-  // Cache segar (60 detik): tanpa read Firestore sama sekali
   if (cachedPayload.data && now - cachedPayload.at < CACHE_TTL_MS) {
     return NextResponse.json({ item: cachedPayload.data, cached: true });
   }
 
-  // Deduplikasi request paralel agar tidak menembak Firestore berkali-kali bersamaan
   if (!inflightPromise) {
     inflightPromise = fetchPortfolioPayload(now)
       .then((fresh) => {
@@ -472,7 +469,6 @@ export async function GET() {
     return NextResponse.json({ item, cached: false });
   } catch (err) {
     console.error("GET /api/admin/live-portofolio error:", err);
-    // Fallback ke cache lama bila ada (maks 5 menit) agar tetap tampil dan hemat read
     if (cachedPayload.data && now - cachedPayload.at < STALE_ALLOW_MS) {
       return NextResponse.json({ item: cachedPayload.data, cached: true, staleFallback: true });
     }
