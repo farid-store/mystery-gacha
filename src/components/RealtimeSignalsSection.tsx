@@ -6,7 +6,9 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
 import { requestVipFcmToken } from "@/lib/firebase/client";
 import { Icon, LevelBadge } from "@/components/Icon";
-import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
+import { LEVEL_RANK } from "@/lib/brand";
+
+type OhlcTuple = [number, number, number, number, number, number];
 
 interface SignalItem {
   id: string;
@@ -21,6 +23,248 @@ interface SignalItem {
   profitUsd: number | null;
   volume: number | null;
   timeSec: number;
+  isOpenPosition: boolean;
+}
+
+const TF_OPTIONS = ["M1", "M15", "M30", "H1", "H4"] as const;
+
+function SignalOhlcMiniChart({
+  barsMap,
+  defaultTf,
+  entry,
+  sl,
+  tp,
+  openTimeSec,
+  dir,
+}: {
+  barsMap: Record<string, OhlcTuple[]>;
+  defaultTf: string;
+  entry: number;
+  sl: number;
+  tp: number;
+  openTimeSec: number;
+  dir: "BUY" | "SELL";
+}) {
+  const initialTf =
+    TF_OPTIONS.find((t) => t === "M1" && (barsMap["M1"]?.length ?? 0) > 0) ??
+    TF_OPTIONS.find((t) => t === defaultTf && (barsMap[t]?.length ?? 0) > 0) ??
+    TF_OPTIONS.find((t) => (barsMap[t]?.length ?? 0) > 0) ??
+    "M1";
+
+  const [tf, setTf] = useState<string>(initialTf);
+  const candles = (barsMap[tf] ?? []).slice(-36);
+
+  if (candles.length === 0) {
+    return (
+      <div
+        style={{
+          marginTop: 10,
+          padding: "12px",
+          borderRadius: 10,
+          background: "#101214",
+          border: "1px solid rgba(255,255,255,0.06)",
+          fontSize: 11.5,
+          color: "#A5A7A8",
+        }}
+      >
+        Data candle OHLC {tf} belum tersedia pada snapshot terbaru.
+      </div>
+    );
+  }
+
+  const levels = [entry, sl, tp].filter((v) => Number.isFinite(v) && v > 0);
+  let minP = Math.min(...candles.map((c) => c[3]), ...levels);
+  let maxP = Math.max(...candles.map((c) => c[2]), ...levels);
+  if (maxP <= minP) {
+    maxP = minP + 1;
+  }
+  const pad = (maxP - minP) * 0.08;
+  minP -= pad;
+  maxP += pad;
+
+  const W = 440;
+  const H = 190;
+  const plotLeft = 10;
+  const plotRight = 376;
+  const plotTop = 14;
+  const plotBottom = 172;
+  const plotW = plotRight - plotLeft;
+  const plotH = plotBottom - plotTop;
+
+  const toY = (price: number) =>
+    plotTop + ((maxP - price) / (maxP - minP)) * plotH;
+
+  const step = plotW / Math.max(candles.length, 1);
+  const bodyW = Math.max(3, Math.min(8, step * 0.62));
+
+  let entryIdx = -1;
+  if (openTimeSec > 0) {
+    let bestDiff = Infinity;
+    candles.forEach((c, idx) => {
+      const diff = Math.abs(c[0] - openTimeSec);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        entryIdx = idx;
+      }
+    });
+  }
+
+  const lines: { label: string; val: number; color: string; dash?: string }[] = [];
+  if (entry > 0) lines.push({ label: "ENTRY", val: entry, color: "#C5A46D" });
+  if (sl > 0) lines.push({ label: "SL", val: sl, color: "#FF5A73", dash: "4 3" });
+  if (tp > 0) lines.push({ label: "TP", val: tp, color: "#2DF5A3", dash: "4 3" });
+
+  return (
+    <div
+      style={{
+        marginTop: 10,
+        borderRadius: 10,
+        background: "#101214",
+        border: "1px solid rgba(197, 164, 109, 0.22)",
+        overflow: "hidden",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: "6px 10px",
+          borderBottom: "1px solid rgba(255,255,255,0.06)",
+          background: "#16191D",
+          gap: 6,
+          flexWrap: "wrap",
+        }}
+      >
+        <span style={{ fontSize: 11, color: "#A5A7A8" }}>
+          Live Replay OHLC · <b style={{ color: "#F2EFE8" }}>{tf}</b>
+        </span>
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+          {TF_OPTIONS.map((opt) => {
+            const hasData = (barsMap[opt]?.length ?? 0) > 0;
+            const active = tf === opt;
+            return (
+              <button
+                key={opt}
+                type="button"
+                disabled={!hasData}
+                onClick={() => setTf(opt)}
+                style={{
+                  padding: "2px 7px",
+                  borderRadius: 5,
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  cursor: hasData ? "pointer" : "not-allowed",
+                  border: active
+                    ? "1px solid #C5A46D"
+                    : "1px solid rgba(255,255,255,0.08)",
+                  background: active ? "rgba(197, 164, 109, 0.18)" : "transparent",
+                  color: active ? "#C5A46D" : hasData ? "#F2EFE8" : "#555A60",
+                }}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        width="100%"
+        style={{ display: "block", width: "100%", height: "auto" }}
+      >
+        {[0.25, 0.5, 0.75].map((r) => {
+          const gy = plotTop + plotH * r;
+          return (
+            <line
+              key={r}
+              x1={plotLeft}
+              y1={gy}
+              x2={plotRight}
+              y2={gy}
+              stroke="rgba(255,255,255,0.05)"
+              strokeWidth="1"
+            />
+          );
+        })}
+
+        {lines.map((ln) => {
+          const y = toY(ln.val);
+          return (
+            <g key={ln.label}>
+              <line
+                x1={plotLeft}
+                y1={y}
+                x2={plotRight}
+                y2={y}
+                stroke={ln.color}
+                strokeWidth="1"
+                strokeDasharray={ln.dash}
+              />
+              <rect
+                x={plotRight + 2}
+                y={y - 8}
+                width="60"
+                height="16"
+                rx="3"
+                fill="#1C2024"
+                stroke={ln.color}
+                strokeWidth="0.7"
+              />
+              <text
+                x={plotRight + 32}
+                y={y + 3}
+                textAnchor="middle"
+                fill={ln.color}
+                fontSize="8.5"
+                fontFamily="monospace"
+                fontWeight="700"
+              >
+                {ln.val.toFixed(2)}
+              </text>
+            </g>
+          );
+        })}
+
+        {candles.map((c, idx) => {
+          const [, o, h, l, cl] = c;
+          const bull = cl >= o;
+          const color = bull ? "#2DF5A3" : "#FF5A73";
+          const cx = plotLeft + idx * step + step / 2;
+          const yH = toY(h);
+          const yL = toY(l);
+          const yTop = toY(Math.max(o, cl));
+          const yBot = toY(Math.min(o, cl));
+          const bH = Math.max(2, yBot - yTop);
+
+          return (
+            <g key={`${c[0]}-${idx}`}>
+              <line x1={cx} y1={yH} x2={cx} y2={yL} stroke={color} strokeWidth="1.2" />
+              <rect
+                x={cx - bodyW / 2}
+                y={yTop}
+                width={bodyW}
+                height={bH}
+                fill={color}
+                rx="0.8"
+              />
+              {idx === entryIdx && entry > 0 && (
+                <circle
+                  cx={cx}
+                  cy={toY(entry)}
+                  r="4"
+                  fill={dir === "BUY" ? "#2DF5A3" : "#FF5A73"}
+                  stroke="#101214"
+                  strokeWidth="1.2"
+                />
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
 }
 
 export function RealtimeSignalsSection({
@@ -33,6 +277,8 @@ export function RealtimeSignalsSection({
   const canUsePush = Boolean(user) && effectiveRank >= LEVEL_RANK.vip;
 
   const [items, setItems] = useState<SignalItem[] | null>(null);
+  const [barsMap, setBarsMap] = useState<Record<string, OhlcTuple[]>>({});
+  const [openCharts, setOpenCharts] = useState<Record<string, boolean>>({});
   const [accountLabel, setAccountLabel] = useState("MT5 Live");
   const [sessionNow, setSessionNow] = useState("");
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -42,6 +288,7 @@ export function RealtimeSignalsSection({
   useEffect(() => {
     if (!user || !canViewSignals) {
       setItems(null);
+      setBarsMap({});
       return;
     }
 
@@ -54,12 +301,14 @@ export function RealtimeSignalsSection({
           accountLabel: string;
           sessionNow: string;
           pushEnabled: boolean;
+          bars: Record<string, OhlcTuple[]>;
           items: SignalItem[];
         }>(user, "/api/member/realtime-signals");
         if (!active) return;
         setAccountLabel(res.accountLabel);
         setSessionNow(res.sessionNow);
         setPushEnabled(res.pushEnabled);
+        setBarsMap(res.bars ?? {});
         setItems(res.items);
       } catch {
         if (active) setItems([]);
@@ -79,6 +328,10 @@ export function RealtimeSignalsSection({
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [user, canViewSignals]);
+
+  function toggleChart(id: string) {
+    setOpenCharts((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
 
   async function handleEnablePush() {
     if (!user || !canUsePush || pushBusy) return;
@@ -160,7 +413,6 @@ export function RealtimeSignalsSection({
             padding: 18,
           }}
         >
-          {/* Header Status & Tombol Push VIP */}
           <div
             style={{
               display: "flex",
@@ -220,7 +472,6 @@ export function RealtimeSignalsSection({
             </div>
           )}
 
-          {/* Daftar Sinyal */}
           {items === null ? (
             <div className="skeleton" style={{ height: 110, borderRadius: 12, marginTop: 14 }} />
           ) : items.length === 0 ? (
@@ -240,13 +491,15 @@ export function RealtimeSignalsSection({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))",
                 gap: 10,
                 marginTop: 14,
               }}
             >
               {items.map((sig) => {
                 const isBuy = sig.dir === "BUY";
+                const chartShown = Boolean(openCharts[sig.id]);
+
                 return (
                   <div
                     key={sig.id}
@@ -266,6 +519,7 @@ export function RealtimeSignalsSection({
                         alignItems: "center",
                         gap: 8,
                         marginBottom: 8,
+                        flexWrap: "wrap",
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -282,7 +536,7 @@ export function RealtimeSignalsSection({
                             color: isBuy ? "#2DF5A3" : "#FF5A73",
                           }}
                         >
-                          {sig.dir} · {sig.tf}
+                          {sig.dir} · {sig.isOpenPosition ? "LIVE" : sig.tf}
                         </span>
                       </div>
 
@@ -331,23 +585,66 @@ export function RealtimeSignalsSection({
                       </div>
                     </div>
 
-                    {sig.profitUsd !== null && (
-                      <div
+                    <div
+                      style={{
+                        marginTop: 10,
+                        paddingTop: 8,
+                        borderTop: "1px solid rgba(255,255,255,0.06)",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                        fontSize: 11.5,
+                        color: "#A5A7A8",
+                      }}
+                    >
+                      <div>
+                        {sig.profitUsd !== null ? (
+                          <span>
+                            {sig.volume ? `${sig.volume.toFixed(2)} lot · ` : ""}
+                            <b style={{ color: sig.profitUsd >= 0 ? "#2DF5A3" : "#FF5A73" }}>
+                              {sig.profitUsd >= 0 ? "+" : "-"}${Math.abs(sig.profitUsd).toFixed(2)}
+                            </b>
+                          </span>
+                        ) : (
+                          <span>Radar Setup EA</span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleChart(sig.id)}
                         style={{
-                          marginTop: 8,
-                          paddingTop: 8,
-                          borderTop: "1px solid rgba(255,255,255,0.06)",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          fontSize: 11.5,
-                          color: "#A5A7A8",
+                          padding: "4px 9px",
+                          borderRadius: 7,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          border: "1px solid rgba(197, 164, 109, 0.35)",
+                          background: chartShown
+                            ? "rgba(197, 164, 109, 0.18)"
+                            : "rgba(255,255,255,0.04)",
+                          color: "#C5A46D",
                         }}
                       >
-                        <span>{sig.volume ? `${sig.volume.toFixed(2)} lot` : "Posisi Aktif"}</span>
-                        <b style={{ color: sig.profitUsd >= 0 ? "#2DF5A3" : "#FF5A73" }}>
-                          {sig.profitUsd >= 0 ? "+" : "-"}${Math.abs(sig.profitUsd).toFixed(2)}
-                        </b>
-                      </div>
+                        {chartShown
+                          ? "Sembunyikan Chart"
+                          : sig.isOpenPosition
+                            ? "Live Chart (M1)"
+                            : "Tampilkan Chart"}
+                      </button>
+                    </div>
+
+                    {chartShown && (
+                      <SignalOhlcMiniChart
+                        barsMap={barsMap}
+                        defaultTf="M1"
+                        entry={sig.entry}
+                        sl={sig.sl}
+                        tp={sig.tp}
+                        openTimeSec={sig.timeSec}
+                        dir={sig.dir}
+                      />
                     )}
                   </div>
                 );
