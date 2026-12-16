@@ -6,6 +6,61 @@ import { readJson, str, bad } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
+const TV_SCRIPT_URL =
+  "https://www.tradingview.com/script/wBNwPPdk-Golden-Zone-Confluence-SMC-OTE-FVG/";
+
+export async function GET(req: Request) {
+  try {
+    const authUser = await requireUser(req);
+    const db = adminDb();
+
+    const [userSnap, reqSnap] = await Promise.all([
+      db.collection("users").doc(authUser.uid).get(),
+      db.collection("vipIndicatorRequests").doc(authUser.uid).get(),
+    ]);
+
+    const uData = (userSnap.data() ?? {}) as {
+      level?: LevelKey;
+      isAdmin?: boolean;
+    };
+    const effectiveLevel: LevelKey = uData.isAdmin
+      ? "vip"
+      : (uData.level ?? "member");
+
+    if (LEVEL_RANK[effectiveLevel] < LEVEL_RANK.vip) {
+      return NextResponse.json(
+        { error: "Akses khusus member level VIP." },
+        { status: 403 }
+      );
+    }
+
+    if (!reqSnap.exists) {
+      return NextResponse.json({
+        status: "none",
+        tvUsername: "",
+        reviewReason: "",
+        scriptUrl: null,
+      });
+    }
+
+    const rData = reqSnap.data() as {
+      status?: "pending" | "approved" | "rejected";
+      tvUsername?: string;
+      reviewReason?: string;
+    };
+    const status = rData.status ?? "pending";
+
+    return NextResponse.json({
+      status,
+      tvUsername: rData.tvUsername ?? "",
+      reviewReason: rData.reviewReason ?? "",
+      scriptUrl: status === "approved" ? TV_SCRIPT_URL : null,
+    });
+  } catch (e) {
+    return handleError(e);
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const authUser = await requireUser(req);
@@ -64,6 +119,7 @@ export async function POST(req: Request) {
       id: authUser.uid,
       status: "pending",
       tvUsername,
+      scriptUrl: null,
     });
   } catch (e) {
     return handleError(e);
