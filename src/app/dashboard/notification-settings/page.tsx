@@ -11,7 +11,7 @@ type Settings = {
 };
 const LABELS: Record<string,string> = {
   account_security:"Account & Security", membership_vip:"Membership & VIP", trading_signals:"Trading Signals",
-  rewards_gacha:"Rewards & Gacha", events_giveaways:"Events & Giveaway", announcements:"System Announcements", custom:"Custom Notification",
+  rewards_gacha:"Rewards & Gacha", events_giveaways:"Events & Giveaway", announcements:"System Announcements", custom:"Custom Notification", price_alert:"Price Alert",
 };
 const SYMBOLS = ["BTCUSDT","XAUUSDT","QQQUSDT"];
 
