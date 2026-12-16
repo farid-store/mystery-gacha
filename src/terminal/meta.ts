@@ -8,7 +8,7 @@ import type { IconName } from "@/components/Icon";
 // Pembagian level:
 //   Member   : alat dasar yang menarik pendaftar (chart dan backtest)
 //   Verified : data live akun dan sinyal EA (hadiah untuk yang membuka akun lewat partner)
-//   VIP      : alat order flow tingkat lanjut
+//   VIP      : alat order flow tingkat lanjut & indikator eksklusif TradingView
 export type TerminalModule = {
   key: string;
   title: string;
@@ -48,6 +48,14 @@ export const MODULES: TerminalModule[] = [
     title: "Quantum DOM",
     iconName: "atom",
     desc: "Order flow dua pasar (XAU dan QQQ), zona Supply/Demand, panel sinyal realtime, dan mode Monte Carlo.",
+    minLevel: "vip",
+    ready: true,
+  },
+  {
+    key: "golden-zone-vip",
+    title: "Golden Zone Confluence (VIP)",
+    iconName: "target",
+    desc: "Indikator eksklusif TradingView (SMC · OTE · FVG) untuk memetakan zona konfluensi probabilitas tinggi.",
     minLevel: "vip",
     ready: true,
   },
