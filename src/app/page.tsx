@@ -41,6 +41,11 @@ function buildTradingViewUrl(symbol: string, interval: IntervalKey) {
   return `https://s.tradingview.com/widgetembed/?${params.toString()}`;
 }
 
+function getToolHref(moduleKey: string) {
+  if (moduleKey === "golden-zone-vip") return "/vip-indicator";
+  return "/terminal";
+}
+
 function MarketChartCard({
   label,
   sub,
@@ -124,7 +129,7 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "grid",
     title: "Akses alat lebih lengkap",
-    text: "Verified membuka Dashboard Akun dan sinyal EA. VIP membuka Quantum DOM.",
+    text: "Verified membuka Dashboard Akun dan sinyal EA. VIP membuka Quantum DOM dan indikator TradingView eksklusif.",
   },
 ];
 
@@ -221,7 +226,7 @@ export default function HomePage() {
           {tools.map((m) => {
             const need = LEVELS.find((l) => l.key === m.minLevel) ?? LEVELS[0];
             return (
-              <Link key={m.key} href="/terminal" className="gb-feature">
+              <Link key={m.key} href={getToolHref(m.key)} className="gb-feature">
                 <span className="gb-feature-icon">
                   <Icon name={m.iconName} size={24} />
                 </span>
