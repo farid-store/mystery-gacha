@@ -1210,6 +1210,3 @@ export function RealtimeSignalsSection({
     </section>
   );
 }
-```[cite: 1]
-
-Setelah ditimpa dan di-push ke `main`, silakan cek kembali tampilan di PWA maupun browser—dan jika `.gb-tabbar` masih belum terkunci statis di bawah, kita bisa langsung cek aturan CSS asli `.gb-tabbar` di stylesheet utama Anda.
