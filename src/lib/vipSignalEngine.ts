@@ -7,7 +7,7 @@ const OFFLINE_SEC = 120;
 
 const FJ_PROJECT_ID = "funded-journey";
 const FJ_API_KEY = "AIzaSyBgg7ej9CMfb3XbVJynMvZ80mwEzmOv2VA";
-const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${FJ_PROJECT_ID}/databases/(default)/documents`;
+const FIRESTORE_BASE = `[https://firestore.googleapis.com/v1/projects/$](https://firestore.googleapis.com/v1/projects/$){FJ_PROJECT_ID}/databases/(default)/documents`;
 
 export type OhlcTuple = [number, number, number, number, number, number];
 
@@ -518,7 +518,7 @@ export async function fetchRealtimeSignalsFromFj(
 async function fetchClosedHistoryMap(
   accountId: string,
   rawAccountData: Record<string, unknown> | null
-): Promise<Map<string, ClosedHistoryRecord>> {
+): Promise> {
   const map = new Map<string, ClosedHistoryRecord>();
 
   const inlineHistory = Array.isArray(rawAccountData?.recentHistory)
@@ -758,17 +758,38 @@ export async function syncAndDispatchVipAlerts(
           title: `Pengingat VIP · Limit Order Baru`,
           body: `Ada ${o.orderType} baru dipasang pada ${o.symbol} @ ${o.entry}. Pantau eksekusinya sekarang.`,
         });
-      } else if (!nearNotified && curPx > 0 && o.entry > 0) {
-        const distToEntry = Math.abs(curPx - o.entry);
-        if (distToEntry <= scale.nearThreshold) {
-          nearNotified = true;
+      } else {
+        const entryChanged = Math.abs((oldOrd.entry || 0) - (o.entry || 0)) > 1e-6;
+        const slChanged = Math.abs((oldOrd.sl || 0) - (o.sl || 0)) > 1e-6;
+        const tpChanged = Math.abs((oldOrd.tp || 0) - (o.tp || 0)) > 1e-6;
+
+        if (entryChanged || slChanged || tpChanged) {
+          if (entryChanged) {
+            nearNotified = false;
+          }
           evList.push({
-            key: `ord_near:${payload.accountId}:${o.ticket}`,
-            type: "PENDING_NEAR",
+            key: `ord_edit:${payload.accountId}:${o.ticket}:${o.entry}:${o.sl}:${o.tp}`,
+            type: "PENDING_EDITED",
             symbol: o.symbol,
-            title: `Harga Mendekati Limit · ${o.symbol}`,
-            body: `Harga (${curPx}) mendekati zona entry ${o.orderType} @ ${o.entry}. Siap pantau eksekusi di chart!`,
+            title: `Pending Order Di-Edit · ${o.symbol} ${o.orderType}`,
+            body: `Entry ${o.entry} · SL ${o.sl || "—"} · TP ${o.tp || "—"}${
+              o.rr ? ` · R:R ${o.rr}` : ""
+            }`,
           });
+        }
+
+        if (!nearNotified && curPx > 0 && o.entry > 0) {
+          const distToEntry = Math.abs(curPx - o.entry);
+          if (distToEntry <= scale.nearThreshold) {
+            nearNotified = true;
+            evList.push({
+              key: `ord_near:${payload.accountId}:${o.ticket}`,
+              type: "PENDING_NEAR",
+              symbol: o.symbol,
+              title: `Harga Mendekati Limit · ${o.symbol}`,
+              body: `Harga (${curPx}) mendekati zona entry ${o.orderType} @ ${o.entry}. Siap pantau eksekusi di chart!`,
+            });
+          }
         }
       }
 
