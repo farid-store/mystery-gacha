@@ -14,10 +14,40 @@ const config = {
 export const app = getApps().length ? getApp() : initializeApp(config);
 export const auth = getAuth(app);
 
+function waitForServiceWorkerActive(reg: ServiceWorkerRegistration): Promise<void> {
+  if (reg.active) return Promise.resolve();
+  const worker = reg.installing || reg.waiting;
+  if (!worker) return Promise.resolve();
+
+  return new Promise((resolve) => {
+    const onStateChange = () => {
+      if (worker.state === "activated") {
+        worker.removeEventListener("statechange", onStateChange);
+        resolve();
+      }
+    };
+    worker.addEventListener("statechange", onStateChange);
+  });
+}
+
 export async function requestVipFcmToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
+
+  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+  if (isIos && !isStandalone) {
+    throw new Error(
+      "Di iPhone/iPad, tambahkan dulu web ke Home Screen lewat Safari lalu buka dari Home Screen sebelum mengaktifkan Push Notif VIP."
+    );
+  }
+
   const supported = await isSupported().catch(() => false);
-  if (!supported || !("serviceWorker" in navigator)) return null;
+  if (!supported || !("serviceWorker" in navigator) || !("Notification" in window)) {
+    return null;
+  }
 
   const perm = await Notification.requestPermission();
   if (perm !== "granted") return null;
@@ -32,8 +62,10 @@ export async function requestVipFcmToken(): Promise<string | null> {
   });
 
   const registration = await navigator.serviceWorker.register(
-    `/firebase-messaging-sw.js?${swParams.toString()}`
+    `/firebase-messaging-sw.js?${swParams.toString()}`,
+    { scope: "/" }
   );
+  await waitForServiceWorkerActive(registration);
   await navigator.serviceWorker.ready;
 
   const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
