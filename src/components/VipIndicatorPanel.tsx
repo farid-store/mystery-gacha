@@ -9,6 +9,29 @@ import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
 
 type RequestStatus = "loading" | "none" | "pending" | "approved" | "rejected";
 
+const PREVIEW_IMG_SRC = "/images/golden-zone-confluence-preview.png";
+
+const CORE_FUNCTIONS = [
+  {
+    title: "CISD & Liquidity Sweep",
+    desc: "Mendeteksi sapuan likuiditas (BSL/SSL) dan perubahan struktur CISD dengan filter noise & konfirmasi H1/MTF.",
+  },
+  {
+    title: "OTE Fibonacci & Golden Box",
+    desc: "Memetakan zona OTE (0.618–0.705), level 0.50, area counter 0.236, FVG, dan Golden Box saat OTE + FVG bertumpuk.",
+  },
+  {
+    title: "Checklist Dashboard & Alert",
+    desc: "Menampilkan checklist konfluensi 5 poin, panduan aksi real-time di chart, serta 10 alert siap pakai.",
+  },
+];
+
+const ADVANTAGES = [
+  "Mengurangi sinyal palsu lewat filter noise, status mitigasi FVG/OTE, dan anti-tumpuk label antara CISD & Swing Tracker.",
+  "Mempercepat pembacaan konteks entry dengan tabel checklist konfluensi dan penanda Golden Box di chart.",
+  "Mendukung alur kerja terstruktur dari identifikasi likuiditas, retest zona OTE/FVG, hingga alert otomatis.",
+];
+
 export function VipIndicatorPanel({
   userLevel,
   userEmail,
@@ -25,6 +48,7 @@ export function VipIndicatorPanel({
   const [scriptUrl, setScriptUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     if (!user || !isVip) return;
@@ -54,7 +78,7 @@ export function VipIndicatorPanel({
 
   async function handleRequestAccess(e: React.FormEvent) {
     e.preventDefault();
-    const clean = tvUsername.trim();
+    const clean = tvUsername.trim().replace(/^@+/, "");
     if (!clean || !user || !isVip || saving) return;
 
     setSaving(true);
@@ -133,15 +157,15 @@ export function VipIndicatorPanel({
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <LevelBadge level="vip" size={16} />
             <span style={{ fontSize: 12, color: "#C5A46D", fontWeight: 600 }}>
-              TradingView Exclusive Script
+              TradingView Exclusive Script · v3.2
             </span>
           </div>
-          <h2 style={{ margin: "6px 0 4px", fontSize: 19, color: "#F2EFE8" }}>
+          <h2 style={{ margin: "6px 0 4px", fontSize: 20, color: "#F2EFE8" }}>
             Golden Zone Confluence [SMC · OTE · FVG]
           </h2>
-          <p style={{ margin: 0, fontSize: 13, color: "#A5A7A8" }}>
-            Deteksi otomatis struktur SMC, zona Optimal Trade Entry (OTE), dan Fair Value
-            Gap (FVG) langsung di chart TradingView.
+          <p style={{ margin: 0, fontSize: 13, color: "#A5A7A8", lineHeight: 1.55 }}>
+            Kombinasi struktur CISD, sweep likuiditas, zona OTE (0.618–0.705), FVG,
+            Golden Box overlap, dan checklist konfluensi langsung di chart TradingView.
           </p>
         </div>
 
@@ -177,6 +201,107 @@ export function VipIndicatorPanel({
         )}
       </div>
 
+      {/* Kolom Preview Visual Indikator */}
+      <div
+        style={{
+          marginTop: 16,
+          borderRadius: 14,
+          overflow: "hidden",
+          border: "1px solid rgba(197, 164, 109, 0.22)",
+          background: "#1C2024",
+        }}
+      >
+        <div
+          style={{
+            padding: "10px 14px",
+            borderBottom: "1px solid rgba(255,255,255,0.06)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 8,
+            flexWrap: "wrap",
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 600, color: "#F2EFE8" }}>
+            Preview Tampilan Chart & Confluence Checklist
+          </span>
+          <span style={{ fontSize: 11.5, color: "#A5A7A8" }}>
+            OTE 0.618–0.705 · Golden Box · Action Label
+          </span>
+        </div>
+
+        {!imgError ? (
+          <img
+            src={PREVIEW_IMG_SRC}
+            alt="Preview indikator Golden Zone Confluence [SMC · OTE · FVG]"
+            onError={() => setImgError(true)}
+            style={{
+              display: "block",
+              width: "100%",
+              maxHeight: 380,
+              objectFit: "cover",
+            }}
+          />
+        ) : (
+          <div style={{ padding: 20, fontSize: 12.5, color: "#A5A7A8" }}>
+            Letakkan gambar preview di <code>public/images/golden-zone-confluence-preview.png</code>{" "}
+            untuk menampilkan pratinjau visual indikator.
+          </div>
+        )}
+      </div>
+
+      {/* Ringkasan Fungsi Utama */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+          gap: 10,
+          marginTop: 16,
+        }}
+      >
+        {CORE_FUNCTIONS.map((item) => (
+          <div
+            key={item.title}
+            style={{
+              boxSizing: "border-box",
+              minWidth: 0,
+              background: "#1C2024",
+              border: "1px solid rgba(255,255,255,0.06)",
+              borderRadius: 12,
+              padding: "12px 14px",
+            }}
+          >
+            <b style={{ fontSize: 13, color: "#C5A46D", display: "block", marginBottom: 4 }}>
+              {item.title}
+            </b>
+            <p style={{ margin: 0, fontSize: 12, color: "#A5A7A8", lineHeight: 1.5 }}>
+              {item.desc}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Kelebihan Indikator */}
+      <div
+        style={{
+          marginTop: 14,
+          background: "#1C2024",
+          border: "1px solid rgba(255,255,255,0.06)",
+          borderRadius: 12,
+          padding: "12px 14px",
+        }}
+      >
+        <b style={{ fontSize: 13, color: "#F2EFE8", display: "block", marginBottom: 6 }}>
+          Kelebihan Utama
+        </b>
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: "#A5A7A8", lineHeight: 1.6 }}>
+          {ADVANTAGES.map((adv) => (
+            <li key={adv}>{adv}</li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Form Aktivasi Username TradingView */}
       {status === "loading" ? (
         <div className="skeleton" style={{ height: 56, borderRadius: 10, marginTop: 16 }} />
       ) : (
@@ -252,7 +377,7 @@ export function VipIndicatorPanel({
                 setTvUsername(e.target.value);
                 setErrorMsg(null);
               }}
-              placeholder="Masukkan username TradingView Anda"
+              placeholder="Masukkan username TradingView Anda (tanpa spasi)"
               style={{
                 flex: "1 1 220px",
                 minWidth: 0,
