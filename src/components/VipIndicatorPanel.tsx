@@ -111,8 +111,8 @@ export function VipIndicatorPanel({
           width: "100%",
           padding: 20,
           borderRadius: 16,
-          background: "rgba(197, 164, 109, 0.08)",
-          border: "1px solid rgba(197, 164, 109, 0.25)",
+          background: "#1C2024",
+          border: "1px solid rgba(197, 164, 109, 0.28)",
         }}
       >
         <b style={{ color: "#F2EFE8", display: "block", marginBottom: 4 }}>
@@ -136,8 +136,8 @@ export function VipIndicatorPanel({
         width: "100%",
         maxWidth: "100%",
         minWidth: 0,
-        background: "linear-gradient(180deg, #16191D 0%, #101214 100%)",
-        border: "1px solid rgba(197, 164, 109, 0.28)",
+        background: "linear-gradient(180deg, #1C2024 0%, #101214 100%)",
+        border: "1px solid rgba(197, 164, 109, 0.32)",
         borderRadius: 18,
         padding: 20,
       }}
@@ -150,7 +150,7 @@ export function VipIndicatorPanel({
           justifyContent: "space-between",
           gap: 12,
           paddingBottom: 14,
-          borderBottom: "1px solid rgba(255,255,255,0.08)",
+          borderBottom: "1px solid rgba(242, 239, 232, 0.08)",
         }}
       >
         <div style={{ minWidth: 0, flex: "1 1 240px" }}>
@@ -190,8 +190,8 @@ export function VipIndicatorPanel({
               borderRadius: 10,
               fontSize: 12,
               fontWeight: 600,
-              background: "rgba(197, 164, 109, 0.12)",
-              border: "1px solid rgba(197, 164, 109, 0.28)",
+              background: "#1C2024",
+              border: "1px solid rgba(197, 164, 109, 0.35)",
               color: "#C5A46D",
             }}
           >
@@ -207,14 +207,15 @@ export function VipIndicatorPanel({
           marginTop: 16,
           borderRadius: 14,
           overflow: "hidden",
-          border: "1px solid rgba(197, 164, 109, 0.22)",
-          background: "#1C2024",
+          border: "1px solid rgba(197, 164, 109, 0.28)",
+          background: "#101214",
         }}
       >
         <div
           style={{
             padding: "10px 14px",
-            borderBottom: "1px solid rgba(255,255,255,0.06)",
+            borderBottom: "1px solid rgba(242, 239, 232, 0.08)",
+            background: "#1C2024",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
@@ -225,7 +226,7 @@ export function VipIndicatorPanel({
           <span style={{ fontSize: 12, fontWeight: 600, color: "#F2EFE8" }}>
             Preview Tampilan Chart & Confluence Checklist
           </span>
-          <span style={{ fontSize: 11.5, color: "#A5A7A8" }}>
+          <span style={{ fontSize: 11.5, color: "#C5A46D" }}>
             OTE 0.618–0.705 · Golden Box · Action Label
           </span>
         </div>
@@ -238,7 +239,7 @@ export function VipIndicatorPanel({
             style={{
               display: "block",
               width: "100%",
-              maxHeight: 380,
+              maxHeight: 400,
               objectFit: "cover",
             }}
           />
@@ -266,7 +267,7 @@ export function VipIndicatorPanel({
               boxSizing: "border-box",
               minWidth: 0,
               background: "#1C2024",
-              border: "1px solid rgba(255,255,255,0.06)",
+              border: "1px solid rgba(197, 164, 109, 0.16)",
               borderRadius: 12,
               padding: "12px 14px",
             }}
@@ -286,7 +287,7 @@ export function VipIndicatorPanel({
         style={{
           marginTop: 14,
           background: "#1C2024",
-          border: "1px solid rgba(255,255,255,0.06)",
+          border: "1px solid rgba(197, 164, 109, 0.16)",
           borderRadius: 12,
           padding: "12px 14px",
         }}
@@ -329,8 +330,8 @@ export function VipIndicatorPanel({
                 marginBottom: 14,
                 padding: "12px 14px",
                 borderRadius: 10,
-                background: "rgba(197, 164, 109, 0.1)",
-                border: "1px solid rgba(197, 164, 109, 0.28)",
+                background: "#1C2024",
+                border: "1px solid rgba(197, 164, 109, 0.32)",
                 fontSize: 12.5,
                 color: "#F2EFE8",
               }}
@@ -383,8 +384,8 @@ export function VipIndicatorPanel({
                 minWidth: 0,
                 padding: "10px 14px",
                 borderRadius: 10,
-                border: "1px solid rgba(255,255,255,0.14)",
-                background: "#1C2024",
+                border: "1px solid rgba(242, 239, 232, 0.14)",
+                background: "#101214",
                 color: "#F2EFE8",
                 fontSize: 13,
               }}
