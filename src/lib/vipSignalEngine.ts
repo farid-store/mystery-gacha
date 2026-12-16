@@ -7,7 +7,7 @@ const OFFLINE_SEC = 120;
 
 const FJ_PROJECT_ID = "funded-journey";
 const FJ_API_KEY = "AIzaSyBgg7ej9CMfb3XbVJynMvZ80mwEzmOv2VA";
-const FIRESTORE_BASE = `[https://firestore.googleapis.com/v1/projects/$](https://firestore.googleapis.com/v1/projects/$){FJ_PROJECT_ID}/databases/(default)/documents`;
+const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${FJ_PROJECT_ID}/databases/(default)/documents`;
 
 export type OhlcTuple = [number, number, number, number, number, number];
 
@@ -1035,3 +1035,6 @@ export async function getRecentAlertFeed(limitCount = 15): Promise<AlertFeedEntr
     : [];
   return list.slice(0, limitCount);
 }
+```[cite: 2]
+
+Setelah disimpan dan di-push ke `main`, silakan cek kembali build Vercel serta jalankan pengujian notifikasi dan tampilan PWA.
