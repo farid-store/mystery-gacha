@@ -1,39 +1,18 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
-import { requireUser, isSuperAdmin, handleError } from "@/lib/auth/server";
-import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
+import { requireUser, handleError } from "@/lib/auth/server";
 import { readJson, str, bad } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
 const MAX_TOKENS_PER_USER = 3;
 
-async function checkVipAccess(
-  db: FirebaseFirestore.Firestore,
-  decoded: { uid: string; email?: string; email_verified?: boolean }
-) {
-  if (isSuperAdmin(decoded)) return true;
-  const snap = await db.collection("users").doc(decoded.uid).get();
-  const data = (snap.data() ?? {}) as { level?: LevelKey; isAdmin?: boolean };
-  if (data.isAdmin === true) return true;
-  const lvl: LevelKey = data.level ?? "member";
-  return LEVEL_RANK[lvl] >= LEVEL_RANK.vip;
-}
 
 export async function POST(req: Request) {
   try {
     const decoded = await requireUser(req);
     const db = adminDb();
-    const isVip = await checkVipAccess(db, decoded);
-
-    if (!isVip) {
-      return NextResponse.json(
-        { error: "Push notification khusus member level VIP." },
-        { status: 403 }
-      );
-    }
-
     const body = await readJson(req);
     const token = str(body.token, 512, "FCM Token").trim();
     if (!token) bad("FCM Token wajib diisi.");

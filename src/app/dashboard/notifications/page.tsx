@@ -32,6 +32,7 @@ export default function AdminNotificationsPage() {
   const [body, setBody] = useState("");
   const [category, setCategory] = useState("announcements");
   const [deepLink, setDeepLink] = useState("");
+  const [sendPush, setSendPush] = useState(false);
 
   const user = a.status === "admin" ? a.user : null;
 
@@ -58,10 +59,10 @@ export default function AdminNotificationsPage() {
     try {
       await apiFetch(user, "/api/admin/notifications", {
         method: "POST",
-        body: JSON.stringify({ title, body, category, deepLink }),
+        body: JSON.stringify({ title, body, category, deepLink, sendPush }),
       });
       setTitle(""); setBody(""); setDeepLink("");
-      setMsg("Terkirim ke inbox.");
+      setMsg("Notifikasi tersimpan. Push dikirim jika dipilih.");
       load();
     } catch (err) {
       setMsg((err as Error).message);
@@ -89,6 +90,7 @@ export default function AdminNotificationsPage() {
     <div className="stack">
       <div className="row space">
         <h1>Notification Composer</h1>
+        <Link href="/dashboard/notification-settings" className="btn">Pengaturan Notifikasi</Link>
         <Link href="/dashboard" className="btn">← Dashboard</Link>
       </div>
 
@@ -110,12 +112,13 @@ export default function AdminNotificationsPage() {
             <input value={deepLink} onChange={(e) => setDeepLink(e.target.value)} placeholder="/events" />
           </label>
         </div>
+        <label className="row"><input type="checkbox" checked={sendPush} onChange={(e) => setSendPush(e.target.checked)} /> Kirim juga sebagai browser push</label>
         <div className="row">
           <button className="btn btn-primary" disabled={busy}>{busy ? "Mengirim..." : "Kirim ke inbox"}</button>
           {msg && <span className="muted">{msg}</span>}
         </div>
         <p className="small">
-          Saat ini hanya masuk ke Notification Center di website. Push notification (FCM) ditambahkan di Phase 3.
+          Notifikasi selalu tersimpan di inbox. Browser push dikirim hanya ke pengguna yang telah memberi izin dan mengaktifkan push.
           Jangan masukkan kode atau link hadiah rahasia di sini.
         </p>
       </form>
