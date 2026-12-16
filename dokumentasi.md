@@ -863,3 +863,637 @@ Jangan menggunakan kredensial production secara sembarangan pada mesin/dev envir
 ---
 
 **Akhir dokumentasi.**
+
+
+# 18. Audit teknis mendalam — hasil pemeriksaan source code
+
+> Audit ini merupakan **static source-code review** terhadap branch `main` pada saat pemeriksaan. Tidak ada perubahan pada fitur aplikasi dalam audit ini. Build, test suite, penetration test, Firebase Security Rules, dan Vercel runtime belum dapat dijalankan/diverifikasi dari sesi ini. Karena website production yang diberikan tidak dapat dimuat oleh alat inspeksi, hasil production harus dianggap belum terverifikasi.
+
+## 18.1 Ringkasan status audit
+
+| Area | Status source review | Kesimpulan |
+|---|---|---|
+| Repository & struktur | Diperiksa | 131 file Git tree; tree tidak terpotong. |
+| Authentication | Diperiksa | Firebase ID token untuk API, session cookie untuk `/t/*`. |
+| Admin API | Diperiksa | Hampir semua route admin memakai guard; portfolio endpoint adalah pengecualian. |
+| Member access / entitlements | Diperiksa | Ada ketidakkonsistenan pemeriksaan expiry dan admin role. |
+| Gacha | Diperiksa | Undian server-side, transaction, request idempotency, pending reveal. Ada edge case pity. |
+| Challenge | Diperiksa | Join dan claim transaksional; metode honor/code/manual. |
+| Reward / redemption | Diperiksa | Shared/unique inventory dan claim transaction; ada limit riwayat dan race window. |
+| Realtime signals | Diperiksa | Snapshot comparison, alert feed, FCM. |
+| Terminal HTML | Static inspection | Empat dokumen HTML besar; integrasi eksternal dan konfigurasi client tertanam. |
+| UI pages | Sampling source | Homepage, member, gacha, terminal hub, VIP indicator, navigation. |
+| Production website | Belum terverifikasi | URL tidak berhasil dimuat saat audit. |
+| Firebase rules / indexes | Tidak tersedia di repository | Tidak ada file rules/indexes yang ditemukan pada Git tree. |
+| Build / runtime tests | Belum dijalankan | Tidak ada test/lint/typecheck script khusus di package.json. |
+
+## 18.2 Temuan keamanan dan reliabilitas
+
+Severity yang dipakai:
+- **Critical** — jalur yang berpotensi mengekspos kredensial atau memberi akses tanpa otorisasi yang memadai.
+- **High** — akses data/fitur privat dapat terbuka atau kontrol keamanan dapat dilewati dalam kondisi tertentu.
+- **Medium** — integritas data, konsistensi, atau reliabilitas dapat terganggu.
+- **Low** — hardening, maintainability, atau UX.
+
+### AUD-01 — Parameter `api` dapat mengalihkan request terminal ke host arbitrer
+
+<badge color="danger">High</badge> <badge color="warning">Perlu perbaikan</badge>
+
+**Lokasi:** `src/terminal/pages/akun.ts`, blok `API_BASE`, `EP`, `callApi()`, dan modul yang mengirim data ke `/api/webhook`.
+
+**Bukti implementasi:**
+- Base API diambil dari query parameter URL `api`, lalu fallback ke `https://funded-journey-nu.vercel.app`.
+- Fungsi kontrol mengirim POST ke `API_BASE + '/api/commands'`.
+- PIN kontrol dimasukkan pengguna, disimpan di `sessionStorage`, lalu disertakan dalam body request.
+- Kunci owner/portfolio tertentu juga disimpan di `sessionStorage` untuk request webhook.
+
+**Dampak:** pengguna yang membuka link terminal dengan parameter `?api=https://host-yang-tidak-dipercaya` dapat diarahkan mengirim PIN atau data autentikasi ke host tersebut ketika memakai fungsi kontrol/sinkronisasi. Ini merupakan risiko credential exfiltration melalui link yang tampak berasal dari domain aplikasi.
+
+**Rekomendasi:**
+1. Hapus override host dari query parameter untuk production.
+2. Gunakan satu base URL yang dikonfigurasi server-side atau allowlist origin eksplisit.
+3. Tolak protocol selain HTTPS dan host yang tidak masuk allowlist.
+4. Jangan pernah mengirim PIN/owner key ke host yang ditentukan oleh URL pengguna.
+5. Jika override diperlukan untuk development, aktifkan hanya pada environment development dan tampilkan origin tujuan sebelum mengirim data.
+6. Setelah perubahan, uji link berparameter `api` dari browser bersih dan pastikan request tetap menuju host resmi.
+
+### AUD-02 — Endpoint cron fail-open jika `CRON_SECRET` kosong
+
+<badge color="danger">High</badge> <badge color="warning">Perlu perbaikan</badge>
+
+**Lokasi:** `src/app/api/cron/sync-vip-signals/route.ts`, fungsi `isAuthorizedCron()`.
+
+Saat environment variable `CRON_SECRET` tidak diatur, fungsi mengembalikan `true`. Artinya endpoint GET/POST dapat dijalankan tanpa autentikasi ketika konfigurasi secret hilang atau salah nama.
+
+**Dampak:** pihak luar dapat memicu pembacaan data akun eksternal, sinkronisasi tracker, dan pengiriman push alert berulang. Ini juga dapat menambah biaya/kuota dan menimbulkan spam notifikasi.
+
+**Rekomendasi:**
+- Ubah perilaku menjadi fail-closed: jika secret kosong, tolak request (misalnya 503/401).
+- Gunakan hanya header `Authorization: Bearer ...`; hindari secret di query string karena URL dapat masuk log.
+- Tambahkan rate limit dan log timestamp/hasil eksekusi.
+- Pastikan konfigurasi Vercel production memiliki secret yang benar sebelum deploy.
+
+### AUD-03 — Hak akses VIP tidak konsisten terhadap masa berlaku level
+
+<badge color="danger">High</badge>
+
+**Lokasi:**
+- `src/app/api/member/realtime-signals/route.ts`
+- `src/app/api/member/push-token/route.ts`
+- `src/app/api/member/test-push/route.ts`
+- `src/app/api/member/vip-indicator/route.ts`
+- `src/lib/vipSignalEngine.ts`
+
+Helper `effectiveLevel()` di `src/lib/server/members.ts` memeriksa `levelExpiresAt`. Helper tersebut dipakai oleh `/api/member/me`, check-in, dan sebagian alur IB. Namun beberapa route VIP membaca `users.level` langsung dan tidak memanggil `effectiveLevel()`.
+
+**Dampak:** akun VIP/Verified yang sudah kedaluwarsa dapat tetap memperoleh akses pada endpoint tertentu atau tetap menerima push. Contoh: query pengiriman alert memilih user dengan `level == "vip"` dan `pushEnabled == true`, tanpa memeriksa expiry.
+
+**Rekomendasi:**
+- Jadikan `effectiveLevel()` satu-satunya sumber level otoritatif pada semua endpoint dan proses background.
+- Buat helper server `resolveAccess(uid, decoded)` untuk level, expiry, admin dan entitlement.
+- Untuk query push, jangan hanya query `level == vip`; filter expiry di server atau gunakan status entitlement yang diperbarui secara terjadwal.
+- Tambahkan test: VIP aktif, VIP expired, Verified expired, admin, user tanpa dokumen.
+
+### AUD-04 — Model admin berbeda antar-endpoint
+
+<badge color="danger">High</badge>
+
+**Lokasi:** `src/lib/auth/server.ts`, `src/app/api/admin/push-signal/route.ts`, `src/app/api/member/vip-indicator/route.ts`, `src/app/api/member/realtime-signals/route.ts`, `src/app/api/member/push-token/route.ts`, `src/app/api/member/test-push/route.ts`.
+
+Guard standar `requireAdmin()` menggunakan email terverifikasi yang terdaftar pada `ADMIN_EMAILS`. Tetapi beberapa endpoint tambahan juga menganggap `users.isAdmin === true` sebagai admin. Endpoint VIP indicator bahkan memeriksa `users.role === "admin"`, properti token `isAdmin/admin`, dan fallback `NEXT_PUBLIC_ADMIN_EMAILS`.
+
+**Dampak:** status admin dapat berbeda antarhalaman/API. Ini membuat entitlement sulit diaudit dan membuka risiko privilege escalation apabila field admin pada dokumen user dapat ditulis oleh jalur lain atau Firebase rules salah konfigurasi. Prefix `NEXT_PUBLIC_` juga berarti daftar email admin berpotensi terekspos ke browser bila digunakan pada build.
+
+**Rekomendasi:**
+- Gunakan satu fungsi otorisasi server yang sama untuk seluruh route.
+- Utamakan Firebase custom claims atau allowlist server-side terverifikasi.
+- Hapus fallback `NEXT_PUBLIC_ADMIN_EMAILS`.
+- Jangan menganggap field profil `role` atau `isAdmin` sebagai otoritas kecuali hanya dapat ditulis oleh admin melalui server.
+- Audit Firestore rules untuk memastikan user tidak dapat mengubah `level`, `isAdmin`, `role`, `credits`, `fcmTokens`, `referralCount`, dan field ekonomi miliknya secara bebas.
+
+### AUD-05 — Portfolio live sengaja tersedia melalui endpoint publik
+
+<badge color="warning">High — konfirmasi kebijakan publikasi</badge>
+
+**Lokasi:** `src/app/api/admin/live-portofolio/route.ts`; dipanggil oleh `src/components/LiveAdminPortfolio.tsx`.
+
+Route ini tidak memakai `requireUser()` atau `requireAdmin()`. Komponen homepage memanggilnya tanpa token. Ini tampaknya disengaja agar portfolio dapat ditampilkan sebagai showcase publik.
+
+Payload mencakup account ID, label, broker, leverage, balance, equity, floating P/L, profit, drawdown guard, win rate, profit factor, jumlah posisi, top pair, dan beberapa trade terbaru. Data diambil dari Firestore project eksternal `funded-journey` melalui REST API key yang tertanam pada source.
+
+**Dampak:** semua field yang dikembalikan endpoint dapat dibaca siapa pun, termasuk bot dan scraper. Data akun trading dapat bersifat sensitif meskipun halaman memang ditujukan sebagai bukti publik.
+
+**Rekomendasi:**
+- Konfirmasi secara eksplisit bahwa pemilik akun menyetujui seluruh field untuk publikasi.
+- Buat DTO publik terpisah: hilangkan account ID, nomor login, server, detail ticket, dan data yang tidak perlu.
+- Pertimbangkan agregasi/rounding nilai serta delay data.
+- Tambahkan cache-control yang tepat dan rate limiting.
+- Jika portfolio tidak dimaksudkan publik, pindahkan ke endpoint terautentikasi dan jangan dipanggil dari homepage anonim.
+- Dokumentasikan bahwa route ini bukan endpoint admin privat meskipun berada di folder `api/admin`.
+
+### AUD-06 — Session cookie Terminal tidak memeriksa revocation
+
+<badge color="warning">Medium</badge>
+
+**Lokasi:** `src/app/api/session/route.ts`, `src/app/t/[name]/route.ts`, `src/components/SessionSync.tsx`.
+
+Session cookie dibuat dengan masa berlaku lima hari. Route terminal menggunakan `verifySessionCookie(sess, false)`, sehingga tidak memeriksa apakah refresh token/session telah dicabut. Logout menghapus cookie melalui request DELETE dari browser, tetapi tidak mencabut session cookie di server. Request DELETE pada client juga bersifat fire-and-forget.
+
+**Dampak:** sesi lama masih dapat berlaku sampai cookie dihapus atau kedaluwarsa, terutama pada logout yang gagal terkirim, perangkat lain, atau akun yang aksesnya dicabut.
+
+**Rekomendasi:**
+- Pertimbangkan `verifySessionCookie(cookie, true)` untuk route yang membutuhkan pencabutan segera.
+- Saat admin mencabut akses/akun dinonaktifkan, lakukan revoke refresh tokens dan pertimbangkan denylist/session version.
+- Pastikan logout menunggu penghapusan cookie selesai sebelum navigasi.
+- Refresh session cookie secara terkontrol saat token Firebase diperbarui; saat ini `SessionSync` hanya bereaksi pada perubahan user/loading.
+- Pertimbangkan nama cookie `__Host-` bila kompatibel dan tetapkan Path=/, Secure, HttpOnly, SameSite.
+
+### AUD-07 — Chat AI Terminal memanggil route yang tidak ada di repository
+
+<badge color="warning">Medium — potensi fitur tidak berfungsi</badge>
+
+**Lokasi:** `src/terminal/pages/terminal.ts`, fungsi chat yang memanggil `fetch('/api/gemini')`.
+
+Git tree tidak memiliki `src/app/api/gemini/route.ts`, dan `next.config.mjs` hanya mengaktifkan `reactStrictMode` tanpa rewrite. Dengan konfigurasi repository saat ini, request same-origin ke `/api/gemini` tidak memiliki handler yang terlihat.
+
+**Dampak:** fitur asisten AI pada Terminal Chart berpotensi menerima 404 kecuali ada konfigurasi deployment eksternal yang tidak tersimpan di repository.
+
+**Rekomendasi:**
+- Tambahkan route proxy Gemini server-side, atau ubah client ke endpoint resmi yang memang tersedia.
+- Simpan API key hanya di environment server.
+- Validasi ukuran prompt, jumlah request, model yang diizinkan, dan user entitlement.
+- Tambahkan rate limit dan batas biaya/token.
+- Tambahkan test integrasi untuk respons sukses, unauthorized, rate limit, dan provider error.
+
+### AUD-08 — Pity gacha tidak menjamin rarity jika stok pity habis
+
+<badge color="warning">Medium</badge>
+
+**Lokasi:** `src/app/api/gacha/pull/route.ts`, `pickAtLeast()` di `src/lib/server/gacha.ts`.
+
+Saat counter pity mencapai ambang, server mencoba memilih item dengan rarity minimal. Jika semua item yang memenuhi syarat sudah habis, `pickAtLeast()` mengembalikan null dan kode jatuh kembali ke `pickEntry()`. Jika masih ada item rarity rendah, pull tetap berhasil tanpa hadiah pity yang dijanjikan.
+
+**Dampak:** klaim garansi pity tidak selalu benar ketika stok item rarity tinggi habis.
+
+**Rekomendasi:**
+- Saat pity aktif tetapi tidak ada stok rarity yang memenuhi syarat, hentikan pull dengan pesan yang jelas atau nonaktifkan paket.
+- Jangan fallback ke rarity lebih rendah saat UI/admin menyatakan garansi.
+- Validasi ketersediaan stok pity ketika paket diaktifkan dan setiap kali restock/pool berubah.
+- Tambahkan test stok pity habis, sebagian habis, dan multi-pull yang mencapai pity di tengah batch.
+
+### AUD-09 — Perhitungan kepemilikan kartu dibatasi 2.000 sesi
+
+<badge color="warning">Medium</badge>
+
+**Lokasi:** `ownedCounts()` di `src/lib/server/rewards.ts`.
+
+Fungsi membaca maksimal 2.000 dokumen `gachaSessions` per user tanpa pagination atau cursor. Semua redemption menghitung kepemilikan dari hasil query tersebut.
+
+**Dampak:** pengguna dengan riwayat lebih dari 2.000 sesi dapat memperoleh progress kartu yang tidak lengkap. Hasil query juga tidak menjamin bahwa sesi paling relevan selalu masuk ke 2.000 dokumen yang dipilih.
+
+**Rekomendasi:**
+- Simpan inventory/collection per user yang diperbarui secara atomik saat sesi dibuka.
+- Alternatif: lakukan pagination sampai seluruh sesi yang relevan terhitung.
+- Gunakan counter per `uid + packageId + entryId` dan rekonsiliasi berkala dengan sesi.
+- Tambahkan test user dengan jumlah sesi di atas batas lama.
+
+### AUD-10 — Redemption memeriksa status sebelum transaksi, bukan di dalam transaksi
+
+<badge color="warning">Medium</badge>
+
+**Lokasi:** `src/app/api/redemptions/[id]/claim/route.ts`.
+
+Dokumen redemption dibaca dan status `active` diperiksa sebelum transaction. Di dalam transaction, route membaca claim dan user, lalu membaca reward, tetapi tidak membaca ulang dokumen redemption. Jika admin mengarsipkan/menghapus redemption setelah pre-check tetapi sebelum claim transaction selesai, klaim dapat berlomba dengan perubahan status.
+
+**Dampak:** klaim dapat lolos berdasarkan status lama. Ini merupakan race condition pada operasi admin-vs-member.
+
+**Rekomendasi:**
+- Baca `redRef` di dalam transaction bersama claim/user.
+- Validasi status masih active dan ambil rewardId/requirement dari snapshot transaction.
+- Pastikan seluruh read transaction selesai sebelum write.
+- Uji klaim bersamaan dengan admin archive/delete.
+
+### AUD-11 — Batas 5 pengajuan IB pending dapat dilampaui pada request bersamaan
+
+<badge color="warning">Medium</badge>
+
+**Lokasi:** `src/app/api/member/ib/route.ts`.
+
+Jumlah pengajuan pending dihitung sebelum transaction. Dua atau lebih request bersamaan dapat membaca jumlah pending yang sama lalu masing-masing membuat pengajuan baru.
+
+**Dampak:** batas 5 pending bukan batas atomik.
+
+**Rekomendasi:**
+- Gunakan counter pending per user yang diperbarui di transaction, atau transaksi yang mengunci dokumen quota.
+- Pertahankan constraint unik untuk nomor akun melalui `ibAccounts`.
+- Tambahkan rate limit submit dan validasi ulang partner.
+- Uji 6 request simultan dari akun yang sama.
+
+### AUD-12 — Penghapusan paket gacha dapat merusak redemption yang masih aktif
+
+<badge color="warning">Medium</badge>
+
+**Lokasi:** `src/app/api/admin/gacha/route.ts`, method DELETE; `src/lib/server/rewards.ts`, `progressOf()`.
+
+Admin dapat menghapus dokumen `gachaPackages` tanpa memeriksa apakah sudah ada session atau redemption yang mengacu pada package tersebut. Redemption tipe set memerlukan pool package untuk menghitung total kartu.
+
+**Dampak:** setelah package dihapus, endpoint redemption tidak dapat menghitung pool dan progress set dapat menjadi nol/tidak eligible. Data historis juga kehilangan sumber definisi pool saat ini.
+
+**Rekomendasi:**
+- Jadikan archive sebagai default dan larang delete jika package sudah dipakai.
+- Simpan immutable pool snapshot pada dokumen redemption saat dibuat.
+- Tambahkan validasi dependency sebelum delete.
+
+### AUD-13 — Click counter partner dapat dimanipulasi dari endpoint publik
+
+<badge color="info">Low–Medium</badge>
+
+**Lokasi:** `src/app/api/member/partners/route.ts`, method POST.
+
+Endpoint menerima partner ID dan menaikkan counter klik tanpa autentikasi atau rate limit. Endpoint ini memang dapat dipakai sebagai tracking klik publik, tetapi request dapat dipalsukan berulang kali.
+
+**Rekomendasi:** gunakan signed click token, rate limit, deduplikasi per session/IP hash dengan kebijakan privasi yang sesuai, dan validasi bahwa partner masih aktif sebelum increment.
+
+### AUD-14 — Public Firebase config tertanam pada dokumen Terminal
+
+<badge color="info">Hardening</badge>
+
+**Lokasi:** `src/terminal/pages/akun.ts`, `backtest.ts`, `qdom.ts`, dan `terminal.ts`.
+
+Keempat dokumen HTML memuat konfigurasi Firebase client dan memuat Firebase compat SDK dari CDN. Firebase API key pada client config bukan service-account secret, tetapi tetap harus dibatasi dengan API restrictions/referrer restrictions dan Firestore Security Rules yang benar.
+
+**Rekomendasi:**
+- Jangan memperlakukan API key Firebase sebagai password.
+- Batasi API key berdasarkan API dan domain bila memungkinkan.
+- Pastikan Firestore rules menolak pembacaan/penulisan yang tidak berwenang.
+- Jangan menyimpan data rahasia hanya dengan mengandalkan UI hide/lock.
+- Pertimbangkan menyatukan konfigurasi client dari satu modul agar tidak ada salinan config yang berbeda.
+
+### AUD-15 — Ketergantungan terminal pada backend eksternal tidak berada di repository ini
+
+<badge color="info">Arsitektur / operasional</badge>
+
+**Lokasi utama:** `src/terminal/pages/akun.ts`, `src/terminal/pages/terminal.ts`, `src/terminal/pages/qdom.ts`.
+
+Terminal Akun memakai backend default `https://funded-journey-nu.vercel.app` untuk `/api/webhook` dan `/api/commands`. Source route backend tersebut tidak ada pada repository `mystery-gacha`.
+
+**Dampak:** perubahan di repository ini tidak otomatis mengubah perilaku webhook, MT5 command execution, secret PIN, atau schema akun pada backend eksternal. Kedua sistem harus diaudit sebagai dua deployment terpisah.
+
+**Rekomendasi:** dokumentasikan repository/backend pemilik webhook secara terpisah; tetapkan kontrak API, auth, rate limit, CORS, command allowlist, audit log, dan versioning payload.
+
+## 18.3 Alur autentikasi aktual
+
+### A. Browser login dan API
+
+1. `AuthProvider` menginisialisasi Firebase Auth client.
+2. Login menggunakan Google popup.
+3. `onAuthStateChanged` memperbarui user/loading.
+4. `apiFetch(user, path)` mengambil ID token terbaru melalui `user.getIdToken()`.
+5. Token dikirim pada header `Authorization: Bearer ...`.
+6. `requireUser()` memverifikasi token dengan Firebase Admin.
+7. `requireAdmin()` memanggil `requireUser()`, lalu memeriksa email verified dan allowlist `ADMIN_EMAILS`.
+
+### B. Session cookie dan terminal HTML
+
+1. `SessionSync` mendeteksi user login.
+2. Browser mengirim ID token ke `POST /api/session`.
+3. Server membuat cookie `gb_session` HttpOnly, Secure, SameSite=Lax dengan Max-Age lima hari.
+4. Browser membuka `/t/[name]`.
+5. Server memeriksa nama modul, `MODULES`, `PAGES`, cookie, session cookie Firebase, dan level user.
+6. HTML dikirim dengan `Cache-Control: private, no-store` dan `X-Robots-Tag: noindex`.
+
+### C. Batas otorisasi penting
+
+- Login Firebase client tidak sama dengan izin admin.
+- Menyembunyikan tombol/menu bukan otorisasi server.
+- `gb_viewas` hanya dimaksudkan untuk simulasi tampilan admin pada route terminal.
+- Jangan mempercayai `level`, `role`, atau `isAdmin` dari client payload.
+- Setiap endpoint harus memeriksa level yang berlaku pada saat request, termasuk expiry.
+
+## 18.4 Alur data dan domain
+
+### A. Member dan level
+
+- `users/{uid}` menyimpan email, displayName, level, levelExpiresAt, credits, checkin, referral, push tokens, dan status terkait.
+- `touchMember()` memastikan dokumen member tersedia dan menambahkan initial credits bila belum ada.
+- `effectiveLevel()` menurunkan level menjadi Member jika masa berlaku sudah lewat.
+- Admin mengubah level melalui `POST /api/admin/members`.
+- Verifikasi partner masuk melalui `ibSubmissions`, lalu admin approve/reject melalui `POST /api/admin/ib`.
+
+### B. Daily credits
+
+- Hari dihitung dengan offset WIB UTC+7 melalui `wibDay()`.
+- Hadiah dasar siklus 7 hari: 5, 5, 10, 10, 15, 15, 50 kredit.
+- Multiplier: Member 1x, Verified 1.5x, VIP 2x.
+- Transaction menyimpan `checkin.lastDay`, `checkin.streak`, dan balance.
+- Claim kedua pada hari WIB yang sama ditolak.
+
+### C. Promo credits
+
+- Kode disimpan di `promoCodes/{CODE}`.
+- Penggunaan dicatat pada `promoRedemptions/{uid_CODE}`.
+- Transaction memeriksa active, expiry, maxUses, duplicate claim dan saldo.
+- Percobaan gagal dibatasi 8 per hari per user berdasarkan field `promoFailDay/promoFails`.
+
+### D. Referral
+
+- Kode 7 karakter dibuat dengan `crypto.randomInt`.
+- Mapping disimpan di `referralCodes/{code}`.
+- Kode hanya bisa digunakan dalam 7 hari pertama akun.
+- Bonus 20 kredit untuk pengundang dan pengguna baru.
+- Maksimum 50 referral berhasil per pengundang.
+- `referredBy` menjadi idempotency guard agar user tidak memakai kode dua kali.
+
+### E. Partner / IB verification
+
+1. User melihat partner aktif melalui endpoint publik.
+2. Klik partner dicatat dengan counter publik.
+3. User mengirim partnerId, accountNo, serverName dan note.
+4. Account key dibuat dari partnerId + accountNo lowercase.
+5. Transaction memeriksa partner aktif dan nomor akun belum pernah dipakai.
+6. Admin review pengajuan.
+7. Approve dapat menaikkan level sesuai `grantLevel`, memberi masa berlaku dan bonus credits.
+8. Reject menghapus reservation `ibAccounts` agar nomor dapat diajukan ulang.
+9. Notifikasi personal dikirim ke user.
+
+### F. Gacha
+
+- Initial credits: 100.
+- Cooldown pull: 1.500 ms.
+- Multi pull: 10 kartu.
+- Rarity: common, rare, epic, legendary.
+- Weighted random menggunakan `crypto.randomInt`.
+- Stock finite dikurangi di transaction.
+- Pull menyimpan session pending; reveal memanggil endpoint open.
+- Riwayat hanya menampilkan session opened.
+- Pity counter disimpan per package pada dokumen user.
+
+### G. Challenge
+
+- Status challenge: draft, active, paused, ended, archived.
+- Verification: honor, code, manual.
+- Kode jawaban disimpan di `challengeSecrets`.
+- Manual evidence masuk `challengeSubmissions`.
+- Admin review mengubah status task dan membuat notifikasi.
+- Completion rule: semua task atau minimal sejumlah task.
+- Claim ID deterministik `uid_challengeId` mencegah reward ganda.
+
+### H. Reward inventory
+
+- Reward shared: satu payload dengan stok/claimed counter.
+- Reward unique: item payload disimpan pada subcollection `items`, pointer `nextIndex`.
+- Payload reward tidak dikirim ke daftar admin secara penuh; hanya preview.
+- Klaim reward memproses inventory dan klaim dalam transaction.
+- Reward type yang didukung: url, code, text, image, credits.
+
+### I. Redemption
+
+- Tipe `card`: perlu sejumlah salinan kartu tertentu.
+- Tipe `set`: perlu memiliki semua kartu di pool package.
+- Kepemilikan dihitung dari sesi gacha yang sudah opened.
+- Claim ID deterministik `uid_redemptionId`.
+- Stok reward dialokasikan melalui helper reward transaction.
+
+## 18.5 Peta Firestore yang diperluas
+
+Daftar berikut adalah collection/path yang teridentifikasi dari source yang diperiksa. Struktur aktual dapat memiliki field tambahan dari backend/console.
+
+| Path | Dibaca/ditulis oleh | Data / fungsi |
+|---|---|---|
+| `users/{uid}` | member, admin, economy, gacha, referral, push | profil, level, expiry, credits, pity, check-in, referral, token FCM |
+| `gachaPackages/{id}` | admin gacha, public package, pull, redemption | harga, status, jadwal, pool, stok, pity |
+| `gachaSessions/{id}` | pull, open, history, collection | hasil pull, reward snapshot, status pending/opened |
+| `challenges/{id}` | admin challenge, public challenge, join/task/claim | metadata challenge, task, status, limit |
+| `challengeSecrets/{id}` | admin challenge, task submit | kode jawaban privat |
+| `challengeProgress/{uid_id}` | join, task, admin review, claim | task states, overall status, accepted revision |
+| `challengeSubmissions/{id}` | task submit, admin review | jawaban manual dan status review |
+| `challengeClaims/{uid_id}` | challenge claim/detail | payload dan bukti klaim reward |
+| `rewardSecrets/{id}` | admin reward, claim helper | payload rahasia, mode, stok, claimed |
+| `rewardSecrets/{id}/items/{index}` | admin reward, claim helper | payload item unik |
+| `redemptions/{id}` | admin redemption, member redemption | syarat kartu/set, reward, status, claimedCount |
+| `redemptionClaims/{uid_id}` | member claim/list | payload reward yang dimiliki user |
+| `promoCodes/{CODE}` | admin promo, redeem promo | kredit, expiry, maxUses, used |
+| `promoRedemptions/{uid_CODE}` | redeem promo | idempotency record |
+| `referralCodes/{code}` | referral | mapping kode ke uid |
+| `ibSubmissions/{id}` | member IB, admin IB | nomor akun, partner, status review |
+| `ibAccounts/{accountKey}` | member IB, admin IB | reservasi unik nomor akun |
+| `partners/{id}` | public partner, admin partner, IB | URL, grant level, bonus, active, clicks |
+| `events/{id}` | public events, admin events | jadwal dan link event |
+| `notifications/{id}` | admin, IB, review, referral, member | broadcast/personal notification |
+| `notificationReads/{uid_id}` | member notifications | receipt status read |
+| `adminLogs/{id}` | admin endpoints | jejak tindakan admin |
+| `vipIndicatorRequests/{uid}` | member VIP indicator, admin submissions | username TradingView dan review |
+| `system/vipSignalTracker` | signal engine | posisi/order snapshot dan recent alerts |
+
+### Data eksternal Terminal Akun
+
+Terminal Akun membaca/menggunakan data dari Firebase project eksternal `funded-journey`. Source HTML dan helper engine menunjukkan path antara lain:
+- `accounts/{accountId}`
+- `accounts/{accountId}/history`
+- `accounts/{accountId}/dailyPnl`
+- `accounts/{accountId}/equityCurve`
+- `accounts/{accountId}/signals`
+- `accounts/{accountId}/commands` atau koleksi command yang terhubung pada account
+- `/api/webhook` sebagai jalur sinkronisasi backend
+- `/api/commands` sebagai jalur instruksi kontrol
+
+Schema dan rules untuk project eksternal ini tidak tersimpan di repository Mystery Gacha dan perlu diaudit terpisah.
+
+## 18.6 Audit modul Terminal per halaman
+
+### Terminal Chart — `src/terminal/pages/terminal.ts`
+
+- Dokumen HTML tunggal dengan chart/market widgets TradingView.
+- Menyediakan dashboard market, watchlist/overview, berita, heatmap, dan asisten AI.
+- Menggunakan beberapa embed TradingView untuk chart dan widgets.
+- Memuat data harga dari layanan eksternal.
+- Fitur AI mengirim `contents` ke `POST /api/gemini`; route proxy tersebut belum ditemukan dalam repository.
+
+**Dependensi:** TradingView, Binance/market data, Google Fonts/CDN, Firebase client config, route Gemini yang belum terdefinisi.
+
+### Backtest Lab — `src/terminal/pages/backtest.ts`
+
+- Mengambil OHLC historis Binance Spot.
+- Menggunakan host utama `api.binance.com` dan fallback `data-api.binance.vision`.
+- Mendukung import CSV.
+- Memiliki candle replay, rewind/step, order simulation, risk/lot sizing, SL/TP, margin, equity curve, serta aturan prop-firm.
+- Menyimpan konfigurasi/indikator tertentu di localStorage.
+
+**Batasan:** data harga berasal dari provider eksternal dan ketersediaan wilayah/rate limit. Simulasi tidak sama dengan eksekusi broker live. Data lokal browser dapat hilang saat cache/storage dibersihkan.
+
+### Dashboard Akun — `src/terminal/pages/akun.ts`
+
+- Menggunakan Firebase compat SDK untuk membaca data akun realtime.
+- Menampilkan overview, positions, pending orders, history, equity curve, calendar PnL, signals, journal, dan analitik.
+- Menggunakan `funded-journey-nu.vercel.app/api/webhook` untuk data sinkronisasi.
+- Menggunakan `/api/commands` untuk perintah kontrol yang dilindungi PIN.
+- Menyimpan sejumlah preferensi, account selection, PIN, owner key, dan konfigurasi di localStorage/sessionStorage.
+- Memiliki kalkulator biaya/ROI, wallet tracker, data harga, dan generator sertifikat.
+- Menggunakan `public/gb/theme/cert-config.js` serta `cert-engine.js` untuk visual sertifikat.
+
+**Batasan:** backend webhook/commands tidak berada di repository ini. Semua operasi sensitif harus diaudit di backend eksternal, bukan hanya dari form PIN di browser.
+
+### Quantum DOM — `src/terminal/pages/qdom.ts`
+
+- Memuat data market dari Binance Spot/Futures.
+- Menggunakan REST dan WebSocket.
+- Memiliki order-flow/DOM, depth, liquidity walls, zona, analisis multi-timeframe, signal events, parameter preset, dan Monte Carlo.
+- Menyimpan parameter/preset tertentu di localStorage.
+
+**Batasan:** Binance market depth adalah data exchange tertentu, bukan keseluruhan order flow pasar global atau order book broker MT5. Perlu tampilkan sumber market dan timestamp data secara jelas.
+
+## 18.7 Integrasi eksternal
+
+| Provider / service | Pemakaian | Risiko operasional |
+|---|---|---|
+| Firebase Auth | Google login | authorized domains, OAuth popup, token lifecycle |
+| Firebase Admin / Firestore | server data Mystery Gacha | service-account secrets, rules, indexes, backup |
+| Firebase project `funded-journey` | Terminal Akun dan signal engine | project eksternal; rules/schema perlu audit terpisah |
+| Vercel backend `funded-journey-nu` | webhook dan command API | bukan bagian repository ini; endpoint harus diaudit |
+| TradingView | chart embeds dan invite-only indicator | widget availability, terms, external scripts |
+| Binance Spot API | market OHLC/price | rate limit, CORS, regional availability |
+| Binance Futures API | market/depth data | rate limit, exchange-specific data |
+| Etherscan V2 | EVM token balance/transactions | API key milik pengguna, quota |
+| BSC RPC providers | blockchain RPC | rate limits, provider uptime |
+| Blockstream | Bitcoin address/transaction lookup | public API availability |
+| TronGrid / Tronscan | TRON wallet data | API quota and key policy |
+| Coinbase spot price | reference BTC price | external dependency |
+| gold-api.com | reference XAU price | external dependency |
+| Google Fonts / jsDelivr / CDNJS | fonts and JS libraries | availability, supply-chain, CSP/SRI |
+| Gemini API proxy | AI chat | route missing from repository snapshot |
+
+## 18.8 UI, styling, PWA, dan asset audit
+
+- Root layout memasang Playfair Display, DM Sans, JetBrains Mono.
+- Global styles berada di `globals.css`, brand styles di `brand.css`, safe-area di `src/styles/pwa-safe-area.css`.
+- `public/gb/gb.css` berukuran sekitar 397 KB; ini asset CSS besar dan perlu dipertimbangkan untuk pemecahan/minification.
+- Terminal HTML pages sangat besar: akun sekitar 614 KB, qdom sekitar 478 KB, backtest sekitar 194 KB, terminal sekitar 156 KB pada Git tree snapshot. Karena tiap file merupakan string HTML satu dokumen, review diff dan debugging lebih sulit.
+- PWA manifest dan icon tersedia.
+- Service worker menggunakan Firebase compat SDK versi 10.14.1, sedangkan halaman terminal dan client SDK lain memuat versi 10.13.0. Perbedaan versi ini perlu diseragamkan dan diuji.
+- Service worker mengambil konfigurasi Firebase dari query string URL registrasi. Pastikan tidak ada secret yang dimasukkan ke parameter tersebut.
+- Tidak ditemukan CSP, SRI manifest, atau konfigurasi security headers khusus di `next.config.mjs` pada snapshot yang diperiksa.
+
+## 18.9 Repository hygiene dan developer workflow
+
+Pada Git tree yang diperiksa:
+- Total 131 file.
+- `README.md` hanya 15 byte; belum menjadi panduan setup yang memadai.
+- `package.json` hanya memiliki script dev/build/start.
+- Tidak ditemukan script test, lint, typecheck, atau format.
+- Tidak ditemukan `firebase.json`, `firestore.rules`, `firestore.indexes.json`, atau `vercel.json`.
+- Tidak ditemukan GitHub Actions workflow dalam tree.
+- Ada file backup: `page-backup.tsx`, `member/page-backup.tsx`, `Nav-backup.tsx`, dan `route-backup.ts`.
+
+**Rekomendasi engineering:**
+1. Tambahkan `README.md` berisi setup, arsitektur, environment, deploy, dan link ke dokumentasi ini.
+2. Tambahkan ESLint, typecheck, unit test dan CI build.
+3. Tambahkan test untuk transaksi gacha, pity, promo, referral, IB, challenge, reward dan redemption.
+4. Simpan Firestore rules dan indexes di repository.
+5. Tambahkan security headers/CSP secara bertahap; karena Terminal memakai inline HTML/JS dan CDN, lakukan migrasi nonce/hash dengan hati-hati.
+6. Pecah HTML terminal menjadi modul yang lebih kecil sebelum perubahan besar.
+7. Hapus file backup hanya setelah memastikan tidak ada import/referensi dan salinan historis sudah aman.
+8. Tambahkan schema/versioning pada payload webhook dan dokumen Firestore.
+9. Tambahkan structured logging dan monitoring cron/FCM.
+10. Simpan snapshot konfigurasi package gacha dan redemption agar data historis tidak bergantung pada dokumen aktif.
+
+## 18.10 Urutan prioritas perbaikan
+
+| Prioritas | Item | Tindakan utama |
+|---|---|---|
+| P0 | AUD-01 host API arbitrer di Terminal Akun | Hapus/allowlist query override sebelum membagikan link terminal. |
+| P0 | AUD-02 cron fail-open | Wajibkan secret; tolak jika env kosong. |
+| P1 | AUD-03 expiry VIP | Terapkan `effectiveLevel()` di seluruh endpoint dan push engine. |
+| P1 | AUD-04 admin authorization | Satukan admin guard dan hapus fallback publik. |
+| P1 | AUD-05 portfolio publik | Konfirmasi consent dan minimalkan field yang terekspos. |
+| P1 | Firestore rules eksternal | Audit rules project Mystery Gacha dan funded-journey. |
+| P2 | AUD-06 session revocation | Cek revocation dan rapikan logout/session refresh. |
+| P2 | AUD-07 Gemini route | Implementasikan route atau hapus tombol AI yang tidak aktif. |
+| P2 | AUD-08 pity guarantee | Jangan fallback ke rarity lebih rendah jika pity wajib. |
+| P2 | AUD-09 inventory cap | Buat inventory counters atau pagination. |
+| P2 | AUD-10 redemption race | Validasi status di dalam transaction. |
+| P2 | AUD-11 IB pending cap | Buat quota atomik. |
+| P2 | AUD-12 package deletion | Archive-only jika sudah direferensikan. |
+| P3 | AUD-13 partner click abuse | Rate limit dan dedupe. |
+| P3 | AUD-14 Firebase config hardening | Restrict API key, rules, CSP. |
+| P3 | AUD-15 backend dependency docs | Pisahkan dokumentasi backend eksternal. |
+| P3 | CI/testing/docs | Tambahkan workflow dan automated tests. |
+
+**Catatan prioritas:** P0 pada tabel ini berarti tindakan yang sebaiknya dilakukan sebelum membagikan URL Terminal Akun secara luas atau mengandalkan cron production. Klasifikasi ini adalah prioritas mitigasi, bukan bukti bahwa serangan telah terjadi.
+
+## 18.11 Test plan minimum sebelum menyatakan production aman
+
+### Authentication / authorization
+- [ ] API privat tanpa token mengembalikan 401.
+- [ ] Token user biasa pada endpoint admin mengembalikan 403.
+- [ ] Admin allowlist dapat mengakses dashboard.
+- [ ] Email belum verified tidak dapat menjadi admin.
+- [ ] User expired turun ke Member pada seluruh endpoint.
+- [ ] Logout menghapus akses terminal; revoke session memutus sesi lama.
+- [ ] `gb_viewas` tidak pernah meningkatkan izin API.
+
+### Terminal / webhook
+- [ ] URL `/t/akun?api=https://attacker.example` tidak mengalihkan request.
+- [ ] PIN dan owner key tidak pernah dikirim ke origin selain backend resmi.
+- [ ] Command endpoint menolak PIN salah, command tak dikenal, dan request tanpa auth.
+- [ ] CORS, rate limit, replay protection, dan audit log backend diverifikasi.
+- [ ] `/api/gemini` memberikan respons valid atau fitur dinonaktifkan.
+
+### Gacha / economy
+- [ ] Request ID sama tidak membuat pull kedua.
+- [ ] Pending session dapat dilanjutkan setelah refresh/browser close.
+- [ ] Session user lain tidak dapat dibaca atau dibuka.
+- [ ] Stock 0 tidak pernah terpilih.
+- [ ] Pity guarantee benar ketika stock rarity target habis.
+- [ ] Multi-pull atomic; saldo dan stock tidak pernah negatif.
+- [ ] Promo maxUses tidak dapat terlampaui oleh request paralel.
+- [ ] Check-in tidak dapat diklaim dua kali pada hari WIB sama.
+- [ ] Referral self-referral, double-referral, dan max referral ditolak.
+
+### Challenge / reward / redemption
+- [ ] Code secret tidak pernah keluar pada API publik.
+- [ ] Honor task diberi label jelas sebagai self-attestation.
+- [ ] Manual submission hanya dapat direview sekali.
+- [ ] Claim challenge tidak dapat memberikan reward dua kali.
+- [ ] Unique reward item tidak pernah diberikan dua kali.
+- [ ] Shared stock tidak oversell pada request paralel.
+- [ ] Redemption status dicek di transaction.
+- [ ] Set/card ownership akurat pada user dengan riwayat lebih dari 2.000 sesi.
+- [ ] Package yang direferensikan tidak dapat dihapus secara tidak aman.
+
+### Realtime / PWA
+- [ ] User expired tidak lagi menerima VIP push.
+- [ ] User Verified hanya menerima data yang memang termasuk entitlement Verified.
+- [ ] Invalid FCM token dibersihkan.
+- [ ] Cron tanpa secret ditolak.
+- [ ] Cron paralel tidak menggandakan alert.
+- [ ] PWA push diuji di Chrome desktop, Android, dan iOS Home Screen.
+
+### Production deployment
+- [ ] Commit Vercel cocok dengan commit GitHub yang diaudit.
+- [ ] Semua environment variables tersedia dan tidak kosong.
+- [ ] Firebase project ID production cocok dengan target.
+- [ ] Firestore rules/indexes sudah deploy.
+- [ ] Build production berhasil.
+- [ ] Semua route publik dan privat diuji.
+- [ ] Tidak ada error browser console/network yang belum dijelaskan.
+
+## 18.12 Batas audit dan item yang masih dibutuhkan
+
+Audit ini tidak dapat menyimpulkan keamanan penuh tanpa:
+1. Source repository backend `funded-journey-nu.vercel.app` yang menyediakan `/api/webhook` dan `/api/commands`.
+2. Firestore Security Rules dan indexes untuk project Mystery Gacha.
+3. Firestore Security Rules dan schema project `funded-journey`.
+4. Environment variable names/configuration Vercel (nilai secret tidak perlu dibagikan).
+5. Konfirmasi commit production Vercel.
+6. Hasil build dan runtime logs.
+7. Pengujian browser untuk user Member, Verified, VIP, dan admin.
+
+Jangan mengirim private key, service account JSON, PIN, owner key, Gemini API key, atau secret cron ke chat/dokumentasi.
+
+---
+
+# 19. Catatan perubahan dokumentasi
+
+Bagian 18–19 ditambahkan setelah pemeriksaan source code branch `main`. Bagian sebelumnya tetap dipertahankan sebagai peta awal repository dan aplikasi. Jika temuan diperbaiki, update status AUD terkait dengan commit perbaikannya; jangan menghapus riwayat temuan tanpa catatan.
+
+**Dokumen ini bukan pengganti pengujian production atau audit backend eksternal.**
