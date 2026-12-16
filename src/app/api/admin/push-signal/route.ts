@@ -74,8 +74,8 @@ export async function POST(req: Request) {
       },
       webpush: {
         notification: {
-          icon: "/icons/icon-192.svg",
-          badge: "/icons/icon-192.svg",
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
         },
         fcmOptions: {
           link: url,
