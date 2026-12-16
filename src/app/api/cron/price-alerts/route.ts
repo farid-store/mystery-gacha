@@ -70,7 +70,7 @@ export async function GET(req: Request) {
         const tokens = [...tokenMap.keys()];
         for (let i = 0; i < tokens.length; i += 500) {
           const batch = tokens.slice(i, i + 500);
-          const sent = await messaging.sendEachForMulticast({ tokens: batch, data: { title, body, url: "/notifications", tag: `price-${symbol}-${direction}-${now}` }, webpush: { headers: { Urgency: "high" }, fcmOptions: { link: "/notifications" } } });
+          const sent = await messaging.sendEachForMulticast({ tokens: batch, data: { title, body, url: "/notifications", tag: `price-${symbol}-${direction}-${now}` }, webpush: { headers: { Urgency: "high" } } });
           const dead: string[] = [];
           sent.responses.forEach((r, idx) => { if (!r.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(r.error?.code ?? "")) dead.push(batch[idx]); });
           if (dead.length) await Promise.all(users.docs.map(d => db.collection("users").doc(d.id).set({ fcmTokens: FieldValue.arrayRemove(...dead) }, { merge: true })));
