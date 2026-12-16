@@ -444,22 +444,67 @@ async function fetchTodayTradeActivity(
   });
 
   try {
-    const historySnap = await adminDb()
-      .collection("accounts")
-      .doc(accountId)
-      .collection("history")
-      .where("closeTime", ">=", startSec)
-      .where("closeTime", "<", endSec)
-      .orderBy("closeTime", "desc")
-      .limit(4000)
-      .get();
+    // History harus dibaca dari project funded-journey yang sama dengan Live Portfolio.
+    // Gunakan Firestore REST runQuery agar tidak bergantung pada FIREBASE_PROJECT_ID
+    // milik Admin SDK website yang dapat menunjuk ke project berbeda.
+    const historyRes = await fetch(
+      `${FIRESTORE_BASE}/accounts/${encodeURIComponent(accountId)}:runQuery?key=${FJ_API_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: "history" }],
+            where: {
+              compositeFilter: {
+                op: "AND",
+                filters: [
+                  {
+                    fieldFilter: {
+                      field: { fieldPath: "closeTime" },
+                      op: "GREATER_THAN_OR_EQUAL",
+                      value: { integerValue: String(startSec) },
+                    },
+                  },
+                  {
+                    fieldFilter: {
+                      field: { fieldPath: "closeTime" },
+                      op: "LESS_THAN",
+                      value: { integerValue: String(endSec) },
+                    },
+                  },
+                ],
+              },
+            },
+            orderBy: [
+              {
+                field: { fieldPath: "closeTime" },
+                direction: "DESCENDING",
+              },
+            ],
+            limit: 4000,
+          },
+        }),
+      }
+    );
 
-    historySnap.docs.forEach((doc) => {
-      const h = doc.data() as Record<string, unknown>;
+    if (!historyRes.ok) {
+      const detail = await historyRes.text();
+      throw new Error(`Firestore funded-journey History ${historyRes.status}: ${detail.slice(0, 300)}`);
+    }
+
+    const historyRows = (await historyRes.json()) as Array<{
+      document?: Record<string, unknown>;
+    }>;
+
+    historyRows.forEach((row) => {
+      if (!row.document) return;
+      const { id: historyId, data: h } = parseFsDoc(row.document);
       const symbol = String(h.symbol || "XAUUSD");
       const rawType = String(h.type || "");
       const dir = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
-      const ticket = String(h.ticket ?? h.positionId ?? doc.id);
+      const ticket = String(h.ticket ?? h.positionId ?? historyId);
       const entry = num(h.openPrice ?? h.priceOpen, 0);
       const close = num(h.closePrice ?? h.priceClose, 0);
       const volume = num(h.volume, 0);
@@ -467,7 +512,7 @@ async function fetchTodayTradeActivity(
       const reason = String(h.exitReason ?? h.reason ?? h.closeReason ?? "");
       addEntry(
         {
-          id: `history-${doc.id}`,
+          id: `history-${historyId}`,
           source: "History",
           title: `Trade ditutup · ${dir} ${symbol}`,
           symbol,
@@ -477,7 +522,7 @@ async function fetchTodayTradeActivity(
       );
     });
   } catch (error) {
-    console.error("Gagal membaca riwayat trading hari ini:", error);
+    console.error("Gagal membaca riwayat trading hari ini dari funded-journey:", error);
   }
 
   return entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4000);
