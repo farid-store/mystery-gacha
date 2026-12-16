@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { adminDb, adminMessaging } from "@/lib/firebase/admin";
+import { getMessaging } from "firebase-admin/messaging";
+import { adminDb } from "@/lib/firebase/admin";
 import { requireAdmin, handleError } from "@/lib/auth/server";
 import { readJson, str, bad } from "@/lib/validate";
 
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
       });
     }
 
-    const res = await adminMessaging().sendEachForMulticast({
+    const res = await getMessaging().sendEachForMulticast({
       tokens: tokenList,
       notification: {
         title,
