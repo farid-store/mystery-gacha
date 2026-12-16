@@ -94,17 +94,30 @@ function buildSignalShareText(item: SignalItem): string {
       : "Belum dipasang";
 
   return [
-    `GOLDEN BREAK CAPITAL · VIP SIGNAL`,
+    "GOLDEN BREAK CAPITAL · VIP SIGNAL",
     `${item.symbol} · ${item.orderType}`,
     `Entry: ${formatPrice(item.entry)}`,
     `SL: ${slText}`,
     `TP: ${tpText}`,
     item.rr ? `R:R Ratio: ${item.rr}` : null,
     item.riskPct !== null ? `Risk: ${item.riskPct.toFixed(2)}%` : null,
-    `Gunakan selalu manajemen risiko.`,
+    "Gunakan selalu manajemen risiko.",
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+async function shareOrWhatsappText(title: string, text: string): Promise<void> {
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title, text });
+      return;
+    } catch {
+      // Lanjut fallback WhatsApp jika dibatalkan atau tidak didukung
+    }
+  }
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(waUrl, "_blank", "noopener,noreferrer");
 }
 
 function SignalOhlcMiniChart({
@@ -375,25 +388,16 @@ function SignalBucketColumn({
       setCopiedId(item.id);
       window.setTimeout(() => setCopiedId(null), 2200);
     } catch {
-      // Fallback
+      // Fallback jika clipboard diblokir browser
     }
   }
 
   async function handleShareSetup(item: SignalItem) {
     const text = buildSignalShareText(item);
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: `${item.symbol} ${item.orderType} · Golden Break Capital`,
-          text,
-        });
-        return;
-      } catch {
-        // Fallback ke WhatsApp
-      }
-    }
-    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    await shareOrWhatsappText(
+      `${item.symbol} ${item.orderType} · Golden Break Capital`,
+      text
+    );
   }
 
   return (
@@ -920,6 +924,33 @@ export function RealtimeSignalsSection({
     }
   }
 
+  async function handleShareRadar() {
+    const activeSignals = [...(running ?? []), ...(pending ?? [])];
+    let text: string;
+    if (activeSignals.length > 0) {
+      text = activeSignals.map(buildSignalShareText).join("\n\n---\n\n");
+    } else if (recentAlerts.length > 0) {
+      const latest = recentAlerts[0];
+      text = [
+        "GOLDEN BREAK CAPITAL · VIP ALERT TERAKHIR",
+        `${accountLabel}${sessionNow ? ` · Sesi ${sessionNow}` : ""}`,
+        latest.title,
+        latest.body,
+      ].join("\n");
+    } else {
+      text = [
+        "GOLDEN BREAK CAPITAL · REALTIME SIGNAL RADAR",
+        `${accountLabel}${sessionNow ? ` · Sesi ${sessionNow}` : ""}`,
+        "Belum ada posisi aktif maupun pending order saat ini.",
+      ].join("\n");
+    }
+
+    await shareOrWhatsappText(
+      `Realtime Signal · ${accountLabel}`,
+      text
+    );
+  }
+
   return (
     <section
       className="gb-section"
@@ -998,6 +1029,15 @@ export function RealtimeSignalsSection({
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={handleShareRadar}
+                className="btn btn-outline"
+                style={{ flexShrink: 0, fontSize: 12 }}
+              >
+                Share Signal
+              </button>
+
               {canUsePush ? (
                 <>
                   <button
@@ -1170,3 +1210,6 @@ export function RealtimeSignalsSection({
     </section>
   );
 }
+```[cite: 1]
+
+Setelah ditimpa dan di-push ke `main`, silakan cek kembali tampilan di PWA maupun browser—dan jika `.gb-tabbar` masih belum terkunci statis di bawah, kita bisa langsung cek aturan CSS asli `.gb-tabbar` di stylesheet utama Anda.
