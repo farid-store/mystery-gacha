@@ -19,6 +19,7 @@ interface SignalItem {
   orderType: string;
   tf: string;
   entry: number;
+  currentPrice: number | null;
   sl: number;
   tp: number;
   rr: string | null;
@@ -31,7 +32,16 @@ interface SignalItem {
   isOpenPosition: boolean;
 }
 
-const TF_OPTIONS = ["M1", "M15", "M30", "H1", "H4"] as const;
+const TF_OPTIONS = ["M1", "M3", "M5", "M15", "M30", "H1", "H4"] as const;
+
+function formatPrice(val: number): string {
+  if (!Number.isFinite(val) || val <= 0) return "—";
+  const decimals = val >= 1000 ? 2 : val >= 10 ? 3 : 5;
+  return val.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
 
 function formatHoldingDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return "Baru saja";
@@ -103,7 +113,7 @@ function SignalOhlcMiniChart({
   const W = 440;
   const H = 190;
   const plotLeft = 10;
-  const plotRight = 362;
+  const plotRight = 358;
   const plotTop = 14;
   const plotBottom = 172;
   const plotW = plotRight - plotLeft;
@@ -223,7 +233,7 @@ function SignalOhlcMiniChart({
               <rect
                 x={plotRight + 2}
                 y={y - 8}
-                width="74"
+                width="78"
                 height="16"
                 rx="3"
                 fill="#1C2024"
@@ -231,15 +241,15 @@ function SignalOhlcMiniChart({
                 strokeWidth="0.7"
               />
               <text
-                x={plotRight + 39}
+                x={plotRight + 41}
                 y={y + 3}
                 textAnchor="middle"
                 fill={ln.color}
-                fontSize="8"
+                fontSize="7.5"
                 fontFamily="monospace"
                 fontWeight="700"
               >
-                {ln.label} {ln.val.toFixed(2)}
+                {ln.label} {formatPrice(ln.val)}
               </text>
             </g>
           );
@@ -322,7 +332,6 @@ function SignalBucketColumn({
         gap: 10,
       }}
     >
-      {/* Header Kolom */}
       <div
         style={{
           display: "flex",
@@ -354,7 +363,6 @@ function SignalBucketColumn({
         </span>
       </div>
 
-      {/* Dropdown Pemilih Layer / Posisi jika > 1 */}
       {list.length > 1 && (
         <div>
           <label
@@ -369,7 +377,10 @@ function SignalBucketColumn({
           </label>
           <select
             value={safeIdx}
-            onChange={(e) => setSelectedIdx(Number(e.target.value))}
+            onChange={(e) => {
+              setSelectedIdx(Number(e.target.value));
+              setChartOpen(false);
+            }}
             style={{
               width: "100%",
               padding: "7px 10px",
@@ -388,7 +399,7 @@ function SignalBucketColumn({
                   : "";
               return (
                 <option key={item.id} value={idx}>
-                  Layer #{idx + 1} · {item.symbol} {item.orderType} @ {item.entry || "—"}
+                  Layer #{idx + 1} · {item.symbol} {item.orderType} @ {formatPrice(item.entry)}
                   {pnlText}
                 </option>
               );
@@ -397,7 +408,6 @@ function SignalBucketColumn({
         </div>
       )}
 
-      {/* Isi Kartu */}
       {!active ? (
         <div
           style={{
@@ -420,7 +430,6 @@ function SignalBucketColumn({
             padding: 12,
           }}
         >
-          {/* Baris Pair, Tipe Order & Durasi */}
           <div
             style={{
               display: "flex",
@@ -477,7 +486,6 @@ function SignalBucketColumn({
             </span>
           </div>
 
-          {/* Grid 1: Entry / SL / TP */}
           <div
             style={{
               display: "grid",
@@ -493,7 +501,7 @@ function SignalBucketColumn({
                 Entry
               </span>
               <b style={{ color: "#F2EFE8", fontFamily: "var(--font-mono, monospace)" }}>
-                {active.entry || "—"}
+                {formatPrice(active.entry)}
               </b>
             </div>
             <div>
@@ -501,7 +509,7 @@ function SignalBucketColumn({
                 SL
               </span>
               <b style={{ color: "#FF5A73", fontFamily: "var(--font-mono, monospace)" }}>
-                {active.sl || "—"}
+                {formatPrice(active.sl)}
               </b>
             </div>
             <div>
@@ -509,12 +517,11 @@ function SignalBucketColumn({
                 TP
               </span>
               <b style={{ color: "#2DF5A3", fontFamily: "var(--font-mono, monospace)" }}>
-                {active.tp || "—"}
+                {formatPrice(active.tp)}
               </b>
             </div>
           </div>
 
-          {/* Grid 2: R:R / Risk % / Floating % */}
           <div
             style={{
               display: "grid",
@@ -560,7 +567,6 @@ function SignalBucketColumn({
             </div>
           </div>
 
-          {/* Footer: Lot / P&L USD + Toggle Chart */}
           <div
             style={{
               marginTop: 10,
@@ -587,7 +593,7 @@ function SignalBucketColumn({
               ) : (
                 <span>
                   {active.volume > 0 ? `${active.volume.toFixed(2)} lot · ` : ""}
-                  Limit / Setup Order
+                  #{active.ticket}
                 </span>
               )}
             </div>
@@ -736,7 +742,7 @@ export function RealtimeSignalsSection({
         <span className="gb-eyebrow">
           <Icon name="trending-up" size={14} /> Realtime Signal
         </span>
-        <h2>Eksekusi & Radar Sinyal Langsung</h2>
+        <h2>Eksekusi &amp; Radar Sinyal Langsung</h2>
         <p>
           Terbuka mulai level Verified. Member VIP mendapatkan notifikasi push otomatis
           setiap sinyal dieksekusi.
@@ -863,7 +869,7 @@ export function RealtimeSignalsSection({
 
               <SignalBucketColumn
                 title="Pending Order"
-                subtitle="Limit / Stop order & radar setup yang menunggu harga"
+                subtitle="Limit / Stop order yang masih aktif menunggu harga"
                 badgeText="Order"
                 badgeTone="pending"
                 emptyText="Belum ada pending limit / stop order aktif saat ini."
