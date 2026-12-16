@@ -2,33 +2,37 @@ import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { adminDb } from "@/lib/firebase/admin";
-import { requireAdmin, handleError } from "@/lib/auth/server";
+import { requireUser, isSuperAdmin, handleError } from "@/lib/auth/server";
 import { readJson, str, bad } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-function sanitizeInternalUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
-    return "/";
-  }
-  return trimmed;
+function sanitizeInternalPath(rawUrl: unknown): string {
+  const s = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  if (!s.startsWith("/") || s.startsWith("//")) return "/";
+  return s;
 }
 
 export async function POST(req: Request) {
   try {
-    await requireAdmin(req);
+    const decoded = await requireUser(req);
     const db = adminDb();
-    const body = await readJson(req);
 
-    const title = str(body.title, 120, "Judul Notifikasi").trim();
-    const message = str(body.body, 280, "Isi Notifikasi").trim();
-    const rawUrl = str(body.url || "/", 200, "Target URL");
-    const url = sanitizeInternalUrl(rawUrl);
-
-    if (!title || !message) {
-      bad("Judul dan isi notifikasi wajib diisi.");
+    const adminSnap = await db.collection("users").doc(decoded.uid).get();
+    const adminData = (adminSnap.data() ?? {}) as { isAdmin?: boolean };
+    if (!isSuperAdmin(decoded) && adminData.isAdmin !== true) {
+      return NextResponse.json(
+        { error: "Akses khusus admin." },
+        { status: 403 }
+      );
     }
+
+    const body = await readJson(req);
+    const title = str(body.title, 120, "Judul Push").trim();
+    const messageBody = str(body.body, 300, "Isi Push").trim();
+    const targetUrl = sanitizeInternalPath(body.url);
+    if (!title) bad("Judul push wajib diisi.");
+    if (!messageBody) bad("Isi push wajib diisi.");
 
     const vipSnap = await db
       .collection("users")
@@ -38,13 +42,12 @@ export async function POST(req: Request) {
       .get();
 
     const tokenToUids = new Map<string, Set<string>>();
-
     vipSnap.forEach((doc) => {
       const d = doc.data() as { fcmTokens?: unknown };
       if (!Array.isArray(d.fcmTokens)) return;
-      for (const rawToken of d.fcmTokens) {
-        if (typeof rawToken !== "string") continue;
-        const t = rawToken.trim();
+      for (const rawTok of d.fcmTokens) {
+        if (typeof rawTok !== "string") continue;
+        const t = rawTok.trim();
         if (!t) continue;
         const set = tokenToUids.get(t) ?? new Set<string>();
         set.add(doc.id);
@@ -52,38 +55,45 @@ export async function POST(req: Request) {
       }
     });
 
-    const tokenList = Array.from(tokenToUids.keys());
-    if (tokenList.length === 0) {
+    const tokens = Array.from(tokenToUids.keys());
+    if (tokens.length === 0) {
       return NextResponse.json({
         ok: true,
         sentCount: 0,
-        failureCount: 0,
-        message: "Tidak ada token VIP aktif.",
+        failedCount: 0,
+        cleanedTokens: 0,
+        message: "Tidak ada token FCM VIP aktif.",
       });
     }
 
     const messaging = getMessaging();
+    const tag = `admin-push-${Date.now()}`;
     const res = await messaging.sendEachForMulticast({
-      tokens: tokenList,
-      notification: {
-        title,
-        body: message,
-      },
+      tokens,
       data: {
-        url,
+        title,
+        body: messageBody,
+        url: targetUrl,
+        tag,
       },
       webpush: {
-        notification: {
-          icon: "/icons/icon-192.png",
-          badge: "/icons/icon-192.png",
-        },
-        fcmOptions: {
-          link: url,
+        headers: { Urgency: "high" },
+        fcmOptions: { link: targetUrl },
+      },
+      apns: {
+        headers: { "apns-priority": "10" },
+        payload: {
+          aps: {
+            alert: { title, body: messageBody },
+            sound: "default",
+          },
         },
       },
     });
 
     const staleByUid = new Map<string, string[]>();
+    let cleanedTokens = 0;
+
     res.responses.forEach((item, idx) => {
       if (item.success) return;
       const code = item.error?.code || "";
@@ -91,12 +101,11 @@ export async function POST(req: Request) {
         code === "messaging/registration-token-not-registered" ||
         code === "messaging/invalid-registration-token"
       ) {
-        const deadToken = tokenList[idx];
-        const uids = tokenToUids.get(deadToken);
-        if (!uids) return;
-        uids.forEach((uid) => {
+        const dead = tokens[idx];
+        cleanedTokens += 1;
+        tokenToUids.get(dead)?.forEach((uid) => {
           const arr = staleByUid.get(uid) ?? [];
-          arr.push(deadToken);
+          arr.push(dead);
           staleByUid.set(uid, arr);
         });
       }
@@ -108,10 +117,7 @@ export async function POST(req: Request) {
           db
             .collection("users")
             .doc(uid)
-            .set(
-              { fcmTokens: FieldValue.arrayRemove(...deadTokens) },
-              { merge: true }
-            )
+            .set({ fcmTokens: FieldValue.arrayRemove(...deadTokens) }, { merge: true })
         )
       );
     }
@@ -119,8 +125,8 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       sentCount: res.successCount,
-      failureCount: res.failureCount,
-      cleanedTokens: staleByUid.size,
+      failedCount: res.failureCount,
+      cleanedTokens,
     });
   } catch (e) {
     return handleError(e);
