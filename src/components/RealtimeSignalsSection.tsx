@@ -12,21 +12,41 @@ type OhlcTuple = [number, number, number, number, number, number];
 
 interface SignalItem {
   id: string;
+  ticket: string;
+  layerIndex: number;
   symbol: string;
   dir: "BUY" | "SELL";
-  status: string;
-  statusKind: "fresh" | "running" | "pending";
+  orderType: string;
   tf: string;
   entry: number;
   sl: number;
   tp: number;
+  rr: string | null;
+  riskPct: number | null;
   profitUsd: number | null;
-  volume: number | null;
+  floatingPct: number | null;
+  volume: number;
   timeSec: number;
+  holdingSec: number;
   isOpenPosition: boolean;
 }
 
 const TF_OPTIONS = ["M1", "M15", "M30", "H1", "H4"] as const;
+
+function formatHoldingDuration(sec: number): string {
+  if (!Number.isFinite(sec) || sec <= 0) return "Baru saja";
+  const mins = Math.floor(sec / 60);
+  if (mins < 1) return `${sec}d`;
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (hours < 1) return `${mins}m`;
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  if (days >= 1) {
+    return remHours > 0 ? `${days}h ${remHours}j` : `${days}h`;
+  }
+  return remMins > 0 ? `${hours}j ${remMins}m` : `${hours}j`;
+}
 
 function SignalOhlcMiniChart({
   barsMap,
@@ -75,9 +95,7 @@ function SignalOhlcMiniChart({
   const levels = [entry, sl, tp].filter((v) => Number.isFinite(v) && v > 0);
   let minP = Math.min(...candles.map((c) => c[3]), ...levels);
   let maxP = Math.max(...candles.map((c) => c[2]), ...levels);
-  if (maxP <= minP) {
-    maxP = minP + 1;
-  }
+  if (maxP <= minP) maxP = minP + 1;
   const pad = (maxP - minP) * 0.08;
   minP -= pad;
   maxP += pad;
@@ -85,7 +103,7 @@ function SignalOhlcMiniChart({
   const W = 440;
   const H = 190;
   const plotLeft = 10;
-  const plotRight = 376;
+  const plotRight = 362;
   const plotTop = 14;
   const plotBottom = 172;
   const plotW = plotRight - plotLeft;
@@ -205,7 +223,7 @@ function SignalOhlcMiniChart({
               <rect
                 x={plotRight + 2}
                 y={y - 8}
-                width="60"
+                width="74"
                 height="16"
                 rx="3"
                 fill="#1C2024"
@@ -213,15 +231,15 @@ function SignalOhlcMiniChart({
                 strokeWidth="0.7"
               />
               <text
-                x={plotRight + 32}
+                x={plotRight + 39}
                 y={y + 3}
                 textAnchor="middle"
                 fill={ln.color}
-                fontSize="8.5"
+                fontSize="8"
                 fontFamily="monospace"
                 fontWeight="700"
               >
-                {ln.val.toFixed(2)}
+                {ln.label} {ln.val.toFixed(2)}
               </text>
             </g>
           );
@@ -267,6 +285,354 @@ function SignalOhlcMiniChart({
   );
 }
 
+function SignalBucketColumn({
+  title,
+  subtitle,
+  badgeText,
+  badgeTone,
+  emptyText,
+  list,
+  barsMap,
+}: {
+  title: string;
+  subtitle: string;
+  badgeText: string;
+  badgeTone: "live" | "pending";
+  emptyText: string;
+  list: SignalItem[];
+  barsMap: Record<string, OhlcTuple[]>;
+}) {
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [chartOpen, setChartOpen] = useState(false);
+
+  const safeIdx = list.length > 0 ? Math.min(selectedIdx, list.length - 1) : 0;
+  const active = list[safeIdx] ?? null;
+
+  return (
+    <div
+      style={{
+        boxSizing: "border-box",
+        minWidth: 0,
+        background: "#1C2024",
+        border: "1px solid rgba(197, 164, 109, 0.2)",
+        borderRadius: 14,
+        padding: 14,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+      }}
+    >
+      {/* Header Kolom */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 8,
+          flexWrap: "wrap",
+        }}
+      >
+        <div>
+          <b style={{ color: "#F2EFE8", fontSize: 14, display: "block" }}>{title}</b>
+          <span style={{ fontSize: 11.5, color: "#A5A7A8" }}>{subtitle}</span>
+        </div>
+
+        <span
+          style={{
+            fontSize: 10.5,
+            fontWeight: 700,
+            padding: "3px 9px",
+            borderRadius: 99,
+            background:
+              badgeTone === "live"
+                ? "rgba(45, 245, 163, 0.14)"
+                : "rgba(197, 164, 109, 0.16)",
+            color: badgeTone === "live" ? "#2DF5A3" : "#C5A46D",
+          }}
+        >
+          {list.length} {badgeText}
+        </span>
+      </div>
+
+      {/* Dropdown Pemilih Layer / Posisi jika > 1 */}
+      {list.length > 1 && (
+        <div>
+          <label
+            style={{
+              display: "block",
+              fontSize: 11,
+              color: "#A5A7A8",
+              marginBottom: 4,
+            }}
+          >
+            Pilih Layer / Posisi ({list.length} aktif):
+          </label>
+          <select
+            value={safeIdx}
+            onChange={(e) => setSelectedIdx(Number(e.target.value))}
+            style={{
+              width: "100%",
+              padding: "7px 10px",
+              borderRadius: 8,
+              background: "#101214",
+              color: "#F2EFE8",
+              border: "1px solid rgba(197, 164, 109, 0.35)",
+              fontSize: 12,
+              fontFamily: "var(--font-mono, monospace)",
+            }}
+          >
+            {list.map((item, idx) => {
+              const pnlText =
+                item.floatingPct !== null
+                  ? ` · ${item.floatingPct >= 0 ? "+" : ""}${item.floatingPct.toFixed(2)}%`
+                  : "";
+              return (
+                <option key={item.id} value={idx}>
+                  Layer #{idx + 1} · {item.symbol} {item.orderType} @ {item.entry || "—"}
+                  {pnlText}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      )}
+
+      {/* Isi Kartu */}
+      {!active ? (
+        <div
+          style={{
+            padding: 16,
+            borderRadius: 10,
+            background: "#101214",
+            border: "1px solid rgba(255,255,255,0.05)",
+            fontSize: 12.5,
+            color: "#A5A7A8",
+          }}
+        >
+          {emptyText}
+        </div>
+      ) : (
+        <div
+          style={{
+            background: "#14171A",
+            border: "1px solid rgba(255,255,255,0.06)",
+            borderRadius: 12,
+            padding: 12,
+          }}
+        >
+          {/* Baris Pair, Tipe Order & Durasi */}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 8,
+              marginBottom: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <b style={{ color: "#F2EFE8", fontSize: 14.5 }}>{active.symbol}</b>
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  padding: "2px 7px",
+                  borderRadius: 6,
+                  background:
+                    active.dir === "BUY"
+                      ? "rgba(45, 245, 163, 0.14)"
+                      : "rgba(255, 90, 115, 0.14)",
+                  color: active.dir === "BUY" ? "#2DF5A3" : "#FF5A73",
+                }}
+              >
+                {active.orderType}
+              </span>
+              {list.length > 1 && (
+                <span
+                  style={{
+                    fontSize: 10,
+                    padding: "2px 6px",
+                    borderRadius: 5,
+                    background: "rgba(197, 164, 109, 0.14)",
+                    color: "#C5A46D",
+                  }}
+                >
+                  Layer #{active.layerIndex}
+                </span>
+              )}
+            </div>
+
+            <span
+              style={{
+                fontSize: 11,
+                color: "#A5A7A8",
+                fontFamily: "var(--font-mono, monospace)",
+              }}
+            >
+              {active.isOpenPosition ? "Hold: " : "Menunggu: "}
+              <b style={{ color: "#F2EFE8" }}>
+                {formatHoldingDuration(active.holdingSec)}
+              </b>
+            </span>
+          </div>
+
+          {/* Grid 1: Entry / SL / TP */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+              gap: 6,
+              fontSize: 12,
+              paddingBottom: 10,
+              borderBottom: "1px solid rgba(255,255,255,0.06)",
+            }}
+          >
+            <div>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
+                Entry
+              </span>
+              <b style={{ color: "#F2EFE8", fontFamily: "var(--font-mono, monospace)" }}>
+                {active.entry || "—"}
+              </b>
+            </div>
+            <div>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
+                SL
+              </span>
+              <b style={{ color: "#FF5A73", fontFamily: "var(--font-mono, monospace)" }}>
+                {active.sl || "—"}
+              </b>
+            </div>
+            <div>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
+                TP
+              </span>
+              <b style={{ color: "#2DF5A3", fontFamily: "var(--font-mono, monospace)" }}>
+                {active.tp || "—"}
+              </b>
+            </div>
+          </div>
+
+          {/* Grid 2: R:R / Risk % / Floating % */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+              gap: 6,
+              fontSize: 12,
+              paddingTop: 10,
+            }}
+          >
+            <div>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
+                R:R Ratio
+              </span>
+              <b style={{ color: "#C5A46D", fontFamily: "var(--font-mono, monospace)" }}>
+                {active.rr ?? "—"}
+              </b>
+            </div>
+            <div>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
+                Risk (%)
+              </span>
+              <b style={{ color: "#F2EFE8", fontFamily: "var(--font-mono, monospace)" }}>
+                {active.riskPct !== null ? `${active.riskPct.toFixed(2)}%` : "—"}
+              </b>
+            </div>
+            <div>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
+                {active.isOpenPosition ? "Floating (%)" : "Status Order"}
+              </span>
+              {active.isOpenPosition && active.floatingPct !== null ? (
+                <b
+                  style={{
+                    color: active.floatingPct >= 0 ? "#2DF5A3" : "#FF5A73",
+                    fontFamily: "var(--font-mono, monospace)",
+                  }}
+                >
+                  {active.floatingPct >= 0 ? "+" : ""}
+                  {active.floatingPct.toFixed(2)}%
+                </b>
+              ) : (
+                <b style={{ color: "#C5A46D", fontSize: 11.5 }}>Menunggu Trigger</b>
+              )}
+            </div>
+          </div>
+
+          {/* Footer: Lot / P&L USD + Toggle Chart */}
+          <div
+            style={{
+              marginTop: 10,
+              paddingTop: 8,
+              borderTop: "1px solid rgba(255,255,255,0.06)",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 8,
+              fontSize: 11.5,
+              color: "#A5A7A8",
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              {active.isOpenPosition && active.profitUsd !== null ? (
+                <span>
+                  {active.volume > 0 ? `${active.volume.toFixed(2)} lot · ` : ""}
+                  <b style={{ color: active.profitUsd >= 0 ? "#2DF5A3" : "#FF5A73" }}>
+                    {active.profitUsd >= 0 ? "+" : "-"}$
+                    {Math.abs(active.profitUsd).toFixed(2)}
+                  </b>
+                </span>
+              ) : (
+                <span>
+                  {active.volume > 0 ? `${active.volume.toFixed(2)} lot · ` : ""}
+                  Limit / Setup Order
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setChartOpen((v) => !v)}
+              style={{
+                padding: "4px 10px",
+                borderRadius: 7,
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: "pointer",
+                border: "1px solid rgba(197, 164, 109, 0.35)",
+                background: chartOpen
+                  ? "rgba(197, 164, 109, 0.18)"
+                  : "rgba(255,255,255,0.04)",
+                color: "#C5A46D",
+              }}
+            >
+              {chartOpen
+                ? "Sembunyikan Chart"
+                : active.isOpenPosition
+                  ? "Live Chart (M1)"
+                  : "Tampilkan Chart"}
+            </button>
+          </div>
+
+          {chartOpen && (
+            <SignalOhlcMiniChart
+              barsMap={barsMap}
+              defaultTf={active.tf}
+              entry={active.entry}
+              sl={active.sl}
+              tp={active.tp}
+              openTimeSec={active.timeSec}
+              dir={active.dir}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function RealtimeSignalsSection({
   effectiveRank,
 }: {
@@ -276,9 +642,9 @@ export function RealtimeSignalsSection({
   const canViewSignals = Boolean(user) && effectiveRank >= LEVEL_RANK.verified;
   const canUsePush = Boolean(user) && effectiveRank >= LEVEL_RANK.vip;
 
-  const [items, setItems] = useState<SignalItem[] | null>(null);
+  const [running, setRunning] = useState<SignalItem[] | null>(null);
+  const [pending, setPending] = useState<SignalItem[] | null>(null);
   const [barsMap, setBarsMap] = useState<Record<string, OhlcTuple[]>>({});
-  const [openCharts, setOpenCharts] = useState<Record<string, boolean>>({});
   const [accountLabel, setAccountLabel] = useState("MT5 Live");
   const [sessionNow, setSessionNow] = useState("");
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -287,7 +653,8 @@ export function RealtimeSignalsSection({
 
   useEffect(() => {
     if (!user || !canViewSignals) {
-      setItems(null);
+      setRunning(null);
+      setPending(null);
       setBarsMap({});
       return;
     }
@@ -302,16 +669,21 @@ export function RealtimeSignalsSection({
           sessionNow: string;
           pushEnabled: boolean;
           bars: Record<string, OhlcTuple[]>;
-          items: SignalItem[];
+          running: SignalItem[];
+          pending: SignalItem[];
         }>(user, "/api/member/realtime-signals");
         if (!active) return;
         setAccountLabel(res.accountLabel);
         setSessionNow(res.sessionNow);
         setPushEnabled(res.pushEnabled);
         setBarsMap(res.bars ?? {});
-        setItems(res.items);
+        setRunning(res.running ?? []);
+        setPending(res.pending ?? []);
       } catch {
-        if (active) setItems([]);
+        if (active) {
+          setRunning([]);
+          setPending([]);
+        }
       }
     }
 
@@ -328,10 +700,6 @@ export function RealtimeSignalsSection({
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [user, canViewSignals]);
-
-  function toggleChart(id: string) {
-    setOpenCharts((prev) => ({ ...prev, [id]: !prev[id] }));
-  }
 
   async function handleEnablePush() {
     if (!user || !canUsePush || pushBusy) return;
@@ -472,183 +840,36 @@ export function RealtimeSignalsSection({
             </div>
           )}
 
-          {items === null ? (
-            <div className="skeleton" style={{ height: 110, borderRadius: 12, marginTop: 14 }} />
-          ) : items.length === 0 ? (
-            <div
-              style={{
-                marginTop: 14,
-                padding: 18,
-                borderRadius: 12,
-                background: "#1C2024",
-                fontSize: 13,
-                color: "#A5A7A8",
-              }}
-            >
-              Belum ada posisi aktif atau radar sinyal baru yang sedang dieksekusi saat ini.
-            </div>
+          {running === null || pending === null ? (
+            <div className="skeleton" style={{ height: 140, borderRadius: 12, marginTop: 14 }} />
           ) : (
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))",
-                gap: 10,
+                gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+                gap: 12,
                 marginTop: 14,
               }}
             >
-              {items.map((sig) => {
-                const isBuy = sig.dir === "BUY";
-                const chartShown = Boolean(openCharts[sig.id]);
+              <SignalBucketColumn
+                title="Sedang Berjalan"
+                subtitle="Posisi aktif yang sedang tereksekusi di MT5"
+                badgeText="Posisi"
+                badgeTone="live"
+                emptyText="Belum ada posisi aktif yang sedang berjalan saat ini."
+                list={running}
+                barsMap={barsMap}
+              />
 
-                return (
-                  <div
-                    key={sig.id}
-                    style={{
-                      boxSizing: "border-box",
-                      minWidth: 0,
-                      background: "#1C2024",
-                      border: "1px solid rgba(197, 164, 109, 0.18)",
-                      borderRadius: 12,
-                      padding: "12px 14px",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 8,
-                        marginBottom: 8,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <b style={{ color: "#F2EFE8", fontSize: 14 }}>{sig.symbol}</b>
-                        <span
-                          style={{
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                            padding: "2px 7px",
-                            borderRadius: 6,
-                            background: isBuy
-                              ? "rgba(45, 245, 163, 0.14)"
-                              : "rgba(255, 90, 115, 0.14)",
-                            color: isBuy ? "#2DF5A3" : "#FF5A73",
-                          }}
-                        >
-                          {sig.dir} · {sig.isOpenPosition ? "LIVE" : sig.tf}
-                        </span>
-                      </div>
-
-                      <span
-                        style={{
-                          fontSize: 10.5,
-                          fontWeight: 700,
-                          padding: "2px 8px",
-                          borderRadius: 99,
-                          background:
-                            sig.statusKind === "fresh"
-                              ? "rgba(45, 245, 163, 0.16)"
-                              : "rgba(197, 164, 109, 0.16)",
-                          color: sig.statusKind === "fresh" ? "#2DF5A3" : "#C5A46D",
-                        }}
-                      >
-                        {sig.status}
-                      </span>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-                        gap: 6,
-                        fontSize: 12,
-                      }}
-                    >
-                      <div>
-                        <span style={{ color: "#A5A7A8", display: "block", fontSize: 11 }}>
-                          Entry
-                        </span>
-                        <b style={{ color: "#F2EFE8" }}>{sig.entry || "—"}</b>
-                      </div>
-                      <div>
-                        <span style={{ color: "#A5A7A8", display: "block", fontSize: 11 }}>
-                          SL
-                        </span>
-                        <b style={{ color: "#FF5A73" }}>{sig.sl || "—"}</b>
-                      </div>
-                      <div>
-                        <span style={{ color: "#A5A7A8", display: "block", fontSize: 11 }}>
-                          TP
-                        </span>
-                        <b style={{ color: "#2DF5A3" }}>{sig.tp || "—"}</b>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        marginTop: 10,
-                        paddingTop: 8,
-                        borderTop: "1px solid rgba(255,255,255,0.06)",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 8,
-                        fontSize: 11.5,
-                        color: "#A5A7A8",
-                      }}
-                    >
-                      <div>
-                        {sig.profitUsd !== null ? (
-                          <span>
-                            {sig.volume ? `${sig.volume.toFixed(2)} lot · ` : ""}
-                            <b style={{ color: sig.profitUsd >= 0 ? "#2DF5A3" : "#FF5A73" }}>
-                              {sig.profitUsd >= 0 ? "+" : "-"}${Math.abs(sig.profitUsd).toFixed(2)}
-                            </b>
-                          </span>
-                        ) : (
-                          <span>Radar Setup EA</span>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => toggleChart(sig.id)}
-                        style={{
-                          padding: "4px 9px",
-                          borderRadius: 7,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          border: "1px solid rgba(197, 164, 109, 0.35)",
-                          background: chartShown
-                            ? "rgba(197, 164, 109, 0.18)"
-                            : "rgba(255,255,255,0.04)",
-                          color: "#C5A46D",
-                        }}
-                      >
-                        {chartShown
-                          ? "Sembunyikan Chart"
-                          : sig.isOpenPosition
-                            ? "Live Chart (M1)"
-                            : "Tampilkan Chart"}
-                      </button>
-                    </div>
-
-                    {chartShown && (
-                      <SignalOhlcMiniChart
-                        barsMap={barsMap}
-                        defaultTf="M1"
-                        entry={sig.entry}
-                        sl={sig.sl}
-                        tp={sig.tp}
-                        openTimeSec={sig.timeSec}
-                        dir={sig.dir}
-                      />
-                    )}
-                  </div>
-                );
-              })}
+              <SignalBucketColumn
+                title="Pending Order"
+                subtitle="Limit / Stop order & radar setup yang menunggu harga"
+                badgeText="Order"
+                badgeTone="pending"
+                emptyText="Belum ada pending limit / stop order aktif saat ini."
+                list={pending}
+                barsMap={barsMap}
+              />
             </div>
           )}
         </div>
