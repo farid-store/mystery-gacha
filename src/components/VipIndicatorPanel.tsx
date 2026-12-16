@@ -31,49 +31,49 @@ const ADVANTAGES = [
 ];
 
 const PREVIEW_CANDLES = [
-  { x: 96, o: 162, c: 108, h: 102, l: 170, bull: true },
-  { x: 116, o: 110, c: 204, h: 106, l: 214, bull: false },
-  { x: 136, o: 204, c: 314, h: 200, l: 326, bull: false },
-  { x: 156, o: 314, c: 260, h: 254, l: 320, bull: true },
-  { x: 176, o: 260, c: 302, h: 256, l: 312, bull: false },
-  { x: 196, o: 302, c: 244, h: 238, l: 308, bull: true },
-  { x: 216, o: 244, c: 228, h: 222, l: 250, bull: true },
-  { x: 236, o: 228, c: 248, h: 224, l: 256, bull: false },
-  { x: 256, o: 248, c: 238, h: 232, l: 254, bull: true },
-  { x: 276, o: 238, c: 252, h: 234, l: 262, bull: false },
-  { x: 296, o: 252, c: 244, h: 238, l: 258, bull: true },
-  { x: 316, o: 244, c: 184, h: 178, l: 250, bull: true },
-  { x: 336, o: 184, c: 248, h: 180, l: 258, bull: false },
-  { x: 356, o: 248, c: 266, h: 242, l: 274, bull: false },
-  { x: 376, o: 266, c: 288, h: 260, l: 296, bull: false },
-  { x: 396, o: 288, c: 322, h: 282, l: 330, bull: false },
-  { x: 416, o: 322, c: 356, h: 316, l: 364, bull: false },
-  { x: 436, o: 356, c: 374, h: 350, l: 382, bull: false },
-  { x: 456, o: 374, c: 378, h: 370, l: 388, bull: false },
-  { x: 476, o: 378, c: 472, h: 374, l: 482, bull: false },
-  { x: 496, o: 472, c: 494, h: 468, l: 504, bull: false },
-  { x: 516, o: 494, c: 448, h: 442, l: 500, bull: true },
-  { x: 536, o: 448, c: 428, h: 422, l: 436, bull: true },
-  { x: 556, o: 428, c: 412, h: 406, l: 418, bull: true },
-  { x: 576, o: 412, c: 338, h: 332, l: 418, bull: true },
+  { x: 112, o: 188, c: 122, h: 116, l: 198, bull: true },
+  { x: 133, o: 124, c: 238, h: 120, l: 252, bull: false },
+  { x: 154, o: 238, c: 368, h: 234, l: 382, bull: false },
+  { x: 175, o: 368, c: 304, h: 298, l: 378, bull: true },
+  { x: 196, o: 304, c: 356, h: 300, l: 368, bull: false },
+  { x: 217, o: 356, c: 284, h: 278, l: 362, bull: true },
+  { x: 238, o: 284, c: 266, h: 260, l: 292, bull: true },
+  { x: 259, o: 266, c: 290, h: 262, l: 300, bull: false },
+  { x: 280, o: 290, c: 280, h: 274, l: 296, bull: true },
+  { x: 301, o: 280, c: 292, h: 276, l: 304, bull: false },
+  { x: 322, o: 292, c: 286, h: 280, l: 300, bull: true },
+  { x: 343, o: 286, c: 206, h: 200, l: 292, bull: true },
+  { x: 364, o: 206, c: 288, h: 202, l: 300, bull: false },
+  { x: 385, o: 288, c: 308, h: 282, l: 318, bull: false },
+  { x: 406, o: 308, c: 332, h: 302, l: 342, bull: false },
+  { x: 427, o: 332, c: 372, h: 326, l: 382, bull: false },
+  { x: 448, o: 372, c: 414, h: 366, l: 424, bull: false },
+  { x: 469, o: 414, c: 434, h: 408, l: 444, bull: false },
+  { x: 490, o: 434, c: 438, h: 430, l: 452, bull: false },
+  { x: 511, o: 438, c: 554, h: 434, l: 566, bull: false },
+  { x: 532, o: 554, c: 580, h: 550, l: 590, bull: false },
+  { x: 553, o: 580, c: 524, h: 518, l: 586, bull: true },
+  { x: 574, o: 524, c: 502, h: 496, l: 530, bull: true },
+  { x: 595, o: 502, c: 484, h: 478, l: 490, bull: true },
+  { x: 616, o: 484, c: 394, h: 388, l: 492, bull: true },
 ];
 
 const PRICE_TICKS = [
-  { y: 74, label: "2435.00" },
-  { y: 136, label: "2425.00" },
-  { y: 198, label: "2415.00" },
-  { y: 260, label: "2405.00" },
-  { y: 322, label: "2395.00" },
-  { y: 384, label: "2385.00" },
-  { y: 446, label: "2375.00" },
-  { y: 508, label: "2365.00" },
+  { y: 86, label: "2435.00" },
+  { y: 158, label: "2425.00" },
+  { y: 230, label: "2415.00" },
+  { y: 302, label: "2405.00" },
+  { y: 374, label: "2395.00" },
+  { y: 446, label: "2385.00" },
+  { y: 518, label: "2375.00" },
+  { y: 590, label: "2365.00" },
 ];
 
 const CHECKLIST_ROWS = [
-  { name: "1. Trend H1", status: "BULLISH", color: "#2DD4BF" },
+  { name: "1. Trend H1", status: "BULLISH", color: "#34D399" },
   { name: "2. Liq Sweep", status: "PENDING", color: "#C5A46D" },
   { name: "3. CISD Struct", status: "BEARISH", color: "#F2EFE8" },
-  { name: "4. FVG Mitig", status: "UNMITIGATED", color: "#2DD4BF" },
+  { name: "4. FVG Mitig", status: "UNMITIGATED", color: "#34D399" },
   { name: "5. Price in OTE", status: "WAITING", color: "#60A5FA" },
 ];
 
@@ -109,7 +109,7 @@ function IndicatorSvgPreview() {
       </div>
 
       <svg
-        viewBox="0 0 1120 560"
+        viewBox="0 0 1280 680"
         width="100%"
         role="img"
         aria-label="Preview indikator Golden Zone Confluence [SMC · OTE · FVG]"
@@ -117,209 +117,195 @@ function IndicatorSvgPreview() {
       >
         {/* Chart Plot Frame */}
         <rect
-          x="24"
-          y="20"
-          width="796"
-          height="516"
+          x="32"
+          y="24"
+          width="1128"
+          height="604"
           rx="10"
           fill="#16191D"
-          stroke="#2A2F35"
+          stroke="#2E343B"
         />
 
         {/* Grid Lines */}
-        {[140, 260, 380, 500, 620, 740].map((gx) => (
+        {[150, 270, 390, 510, 630, 750, 870, 990, 1110].map((gx) => (
           <line
             key={`gx-${gx}`}
             x1={gx}
-            y1="21"
+            y1="25"
             x2={gx}
-            y2="535"
+            y2="627"
             stroke="#22272C"
             strokeWidth="1"
           />
         ))}
-        {[80, 140, 200, 260, 320, 380, 440, 500].map((gy) => (
+        {[82, 154, 226, 298, 370, 442, 514, 586].map((gy) => (
           <line
             key={`gy-${gy}`}
-            x1="25"
+            x1="33"
             y1={gy}
-            x2="819"
+            x2="1159"
             y2={gy}
             stroke="#22272C"
             strokeWidth="1"
           />
         ))}
 
-        {/* Top Indicator Pill */}
+        {/* Top Indicator Header Pill */}
         <rect
-          x="40"
-          y="34"
-          width="368"
+          x="48"
+          y="38"
+          width="390"
           height="26"
           rx="6"
           fill="#1C2024"
           stroke="#C5A46D"
           strokeWidth="1"
         />
-        <text x="52" y="51" fill="#F2EFE8" fontSize="12" fontFamily="sans-serif">
+        <text x="60" y="55" fill="#F2EFE8" fontSize="12" fontFamily="sans-serif">
           CISD + OTE Confluence [v3.2] · XAUUSD · 15m
         </text>
 
-        {/* BSL Swept Line */}
+        {/* BSL Swept Line & Label */}
         <line
-          x1="100"
-          y1="104"
-          x2="620"
-          y2="104"
+          x1="118"
+          y1="122"
+          x2="710"
+          y2="122"
           stroke="#A5A7A8"
           strokeWidth="1"
           strokeDasharray="4 4"
         />
-        <text x="155" y="92" fill="#2DD4BF" fontSize="12" fontWeight="600" fontFamily="sans-serif">
+        <text x="182" y="106" fill="#34D399" fontSize="12" fontWeight="600" fontFamily="sans-serif">
           BSL Swept
         </text>
 
-        {/* FVG & OTE Zones */}
+        {/* Bearish FVG & OTE Zones */}
         <rect
-          x="325"
-          y="198"
-          width="335"
-          height="38"
+          x="365"
+          y="222"
+          width="370"
+          height="44"
           fill="rgba(217, 70, 239, 0.16)"
           stroke="#D946EF"
           strokeWidth="1"
         />
-        <text x="505" y="221" fill="#F0ABFC" fontSize="11.5" fontFamily="sans-serif">
-          FVG Zone
+        <text x="550" y="248" fill="#F0ABFC" fontSize="12" fontFamily="sans-serif">
+          Bearish FVG
         </text>
 
         <rect
-          x="325"
-          y="236"
-          width="335"
-          height="48"
-          fill="rgba(197, 164, 109, 0.16)"
+          x="365"
+          y="266"
+          width="370"
+          height="56"
+          fill="rgba(234, 179, 8, 0.14)"
           stroke="#C5A46D"
           strokeWidth="1"
         />
-        <text x="505" y="264" fill="#C5A46D" fontSize="11.5" fontFamily="sans-serif">
-          OTE Zone (0.618 - 0.705)
+        <text x="550" y="294" fill="#FFD700" fontSize="12" fontFamily="sans-serif">
+          OTE (0.618 - 0.705)
         </text>
 
         {/* Eq 0.50 Line */}
         <line
-          x1="325"
-          y1="330"
-          x2="685"
-          y2="330"
+          x1="365"
+          y1="376"
+          x2="785"
+          y2="376"
           stroke="#FFD700"
           strokeWidth="2"
         />
-        <text x="334" y="320" fill="#FFD700" fontSize="11.5" fontWeight="600" fontFamily="sans-serif">
+        <text x="374" y="362" fill="#FFD700" fontSize="12" fontWeight="600" fontFamily="sans-serif">
           Eq 0.50
         </text>
 
-        {/* CISD Break Line & SELL NOW Badge */}
+        {/* CISD Line & SELL NOW (FVG Retest) Badge */}
         <line
-          x1="280"
-          y1="252"
-          x2="342"
-          y2="252"
+          x1="308"
+          y1="286"
+          x2="382"
+          y2="286"
           stroke="#9333EA"
           strokeWidth="3"
         />
-        <rect x="338" y="204" width="84" height="34" rx="5" fill="#9333EA" />
-        <text x="346" y="218" fill="#F2EFE8" fontSize="11" fontWeight="700" fontFamily="sans-serif">
+        <rect x="376" y="236" width="88" height="38" rx="5" fill="#9333EA" />
+        <text x="384" y="252" fill="#F2EFE8" fontSize="11" fontWeight="700" fontFamily="sans-serif">
           SELL NOW
         </text>
-        <text x="346" y="232" fill="#F2EFE8" fontSize="10" fontFamily="sans-serif">
+        <text x="384" y="267" fill="#F2EFE8" fontSize="10" fontFamily="sans-serif">
           (FVG Retest)
         </text>
 
         {/* Candlesticks */}
         {PREVIEW_CANDLES.map((cd) => {
-          const color = cd.bull ? "#2DD4BF" : "#F43F5E";
+          const color = cd.bull ? "#26A69A" : "#EF5350";
           const top = Math.min(cd.o, cd.c);
           const height = Math.max(4, Math.abs(cd.c - cd.o));
           return (
             <g key={`c-${cd.x}`}>
-              <line x1={cd.x} y1={cd.h} x2={cd.x} y2={cd.l} stroke={color} strokeWidth="1.8" />
-              <rect x={cd.x - 4.5} y={top} width="9" height={height} fill={color} />
+              <line x1={cd.x} y1={cd.h} x2={cd.x} y2={cd.l} stroke={color} strokeWidth="2" />
+              <rect x={cd.x - 5} y={top} width="10" height={height} fill={color} />
             </g>
           );
         })}
 
         {/* Floating Action Labels inside Chart */}
         <rect
-          x="586"
-          y="336"
-          width="222"
+          x="636"
+          y="388"
+          width="274"
           height="24"
           rx="5"
           fill="#0E7490"
-          stroke="#2DD4BF"
+          stroke="#22D3EE"
           strokeWidth="1"
         />
-        <text x="596" y="352" fill="#F2EFE8" fontSize="11" fontWeight="600" fontFamily="sans-serif">
+        <text x="646" y="404" fill="#F2EFE8" fontSize="11" fontWeight="600" fontFamily="sans-serif">
           Structure Bearish · Menunggu Retest
         </text>
 
         <rect
-          x="686"
-          y="416"
-          width="122"
+          x="786"
+          y="476"
+          width="124"
           height="24"
           rx="5"
           fill="#1E40AF"
           stroke="#60A5FA"
           strokeWidth="1"
         />
-        <text x="696" y="432" fill="#F2EFE8" fontSize="11" fontWeight="600" fontFamily="sans-serif">
+        <text x="796" y="492" fill="#F2EFE8" fontSize="11" fontWeight="600" fontFamily="sans-serif">
           COUNTER BUY : NOW
         </text>
 
-        {/* Price Axis Column */}
-        {PRICE_TICKS.map((pt) => (
-          <text
-            key={`pt-${pt.label}`}
-            x="834"
-            y={pt.y}
-            fill="#A5A7A8"
-            fontSize="11.5"
-            fontFamily="monospace"
-          >
-            {pt.label}
-          </text>
-        ))}
-
-        {/* Confluence Checklist Panel (Right) */}
+        {/* Top-Right Confluence Checklist Inside Chart (matching screenshot position) */}
         <rect
-          x="906"
-          y="20"
-          width="190"
-          height="218"
-          rx="10"
+          x="924"
+          y="38"
+          width="222"
+          height="214"
+          rx="8"
           fill="#1C2024"
           stroke="#C5A46D"
           strokeWidth="1"
         />
-        <text x="918" y="40" fill="#C5A46D" fontSize="11.5" fontWeight="700" fontFamily="sans-serif">
+        <text x="936" y="58" fill="#C5A46D" fontSize="11.5" fontWeight="700" fontFamily="sans-serif">
           CHECKLIST
         </text>
-        <text x="1044" y="40" fill="#C5A46D" fontSize="11.5" fontWeight="700" fontFamily="sans-serif">
+        <text x="1088" y="58" fill="#C5A46D" fontSize="11.5" fontWeight="700" fontFamily="sans-serif">
           STATUS
         </text>
-        <line x1="916" y1="48" x2="1086" y2="48" stroke="#2D3238" strokeWidth="1" />
+        <line x1="934" y1="67" x2="1136" y2="67" stroke="#2D3238" strokeWidth="1" />
 
         {CHECKLIST_ROWS.map((row, i) => {
-          const ry = 68 + i * 24;
+          const ry = 88 + i * 26;
           return (
             <g key={`r-${row.name}`}>
-              <text x="918" y={ry} fill="#F2EFE8" fontSize="11" fontFamily="sans-serif">
+              <text x="936" y={ry} fill="#F2EFE8" fontSize="11" fontFamily="sans-serif">
                 {row.name}
               </text>
               <text
-                x="1084"
+                x="1134"
                 y={ry}
                 textAnchor="end"
                 fill={row.color}
@@ -334,21 +320,21 @@ function IndicatorSvgPreview() {
         })}
 
         <rect
-          x="916"
-          y="194"
-          width="170"
+          x="934"
+          y="210"
+          width="202"
           height="30"
           rx="6"
           fill="#2C2516"
           stroke="#C5A46D"
           strokeWidth="1"
         />
-        <text x="924" y="213" fill="#C5A46D" fontSize="10.5" fontWeight="700" fontFamily="sans-serif">
+        <text x="942" y="229" fill="#C5A46D" fontSize="10.5" fontWeight="700" fontFamily="sans-serif">
           ACTION
         </text>
         <text
-          x="1078"
-          y="213"
+          x="1128"
+          y="229"
           textAnchor="end"
           fill="#F2EFE8"
           fontSize="10.5"
@@ -358,23 +344,33 @@ function IndicatorSvgPreview() {
           MENUNGGU RETEST
         </text>
 
-        {/* Bottom Caption */}
-        <rect
-          x="906"
-          y="252"
-          width="190"
-          height="64"
-          rx="10"
-          fill="#16191D"
-          stroke="#2A2F35"
-          strokeWidth="1"
-        />
-        <text x="918" y="274" fill="#F2EFE8" fontSize="11" fontWeight="600" fontFamily="sans-serif">
-          Golden Zone Confluence
-        </text>
-        <text x="918" y="292" fill="#A5A7A8" fontSize="10.5" fontFamily="sans-serif">
-          SMC · OTE · FVG · v3.2
-        </text>
+        {/* Right Price Axis Column */}
+        {PRICE_TICKS.map((pt) => (
+          <text
+            key={`pt-${pt.label}`}
+            x="1174"
+            y={pt.y}
+            fill="#A5A7A8"
+            fontSize="12"
+            fontFamily="monospace"
+          >
+            {pt.label}
+          </text>
+        ))}
+
+        {/* Bottom Time Axis */}
+        {["04:00", "05:00", "06:00", "07:00", "08:00", "09:00"].map((tm, idx) => (
+          <text
+            key={`tm-${tm}`}
+            x={104 + idx * 145}
+            y="650"
+            fill="#A5A7A8"
+            fontSize="11.5"
+            fontFamily="sans-serif"
+          >
+            {tm}
+          </text>
+        ))}
       </svg>
     </div>
   );
