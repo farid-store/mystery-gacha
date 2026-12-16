@@ -1,4 +1,6 @@
 import { adminDb } from "@/lib/firebase/admin";
+import { getMessaging } from "firebase-admin/messaging";
+import { FieldValue } from "firebase-admin/firestore";
 import { requireAdmin, handleError } from "@/lib/auth/server";
 import { readJson, str, oneOf, internalLink, bad, NOTIF_CATEGORIES } from "@/lib/validate";
 
@@ -35,11 +37,15 @@ export async function GET(req: Request) {
   }
 }
 
-// Kirim ke inbox semua pengguna (belum push; push di Phase 3)
+// Simpan ke inbox dan kirim browser push jika diminta.
 export async function POST(req: Request) {
   try {
     const admin = await requireAdmin(req);
     const b = await readJson(req);
+    const settingsSnap = await adminDb().collection("notificationSettings").doc("global").get();
+    const settings = settingsSnap.data();
+    const enabled = settings?.categories?.[String(b.category)] !== false;
+    if (!enabled) bad("Kategori notifikasi sedang dinonaktifkan admin.");
     const data = {
       audience: "all",
       userId: null,
@@ -51,8 +57,26 @@ export async function POST(req: Request) {
       createdAt: new Date().toISOString(),
     };
     const ref = await adminDb().collection("notifications").add(data);
+    let sentCount = 0;
+    let failedCount = 0;
+    if (b.sendPush === true) {
+      const users = await adminDb().collection("users").where("pushEnabled", "==", true).limit(500).get();
+      const tokens = [...new Set(users.docs.flatMap(d => Array.isArray(d.data().fcmTokens) ? d.data().fcmTokens.filter((t): t is string => typeof t === "string" && !!t.trim()) : []))];
+      for (let i = 0; i < tokens.length; i += 500) {
+        const batch = tokens.slice(i, i + 500);
+        const result = await getMessaging().sendEachForMulticast({
+          tokens: batch,
+          data: { title: data.title, body: data.body, url: data.deepLink || "/notifications", tag: `admin-notif-${ref.id}` },
+          webpush: { headers: { Urgency: "high" }, fcmOptions: { link: data.deepLink || "/notifications" } },
+        });
+        sentCount += result.successCount;
+        failedCount += result.failureCount;
+        const dead = result.responses.flatMap((r, idx) => !r.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(r.error?.code ?? "") ? [batch[idx]] : []);
+        if (dead.length) await Promise.all(users.docs.map(d => adminDb().collection("users").doc(d.id).set({ fcmTokens: FieldValue.arrayRemove(...dead) }, { merge: true })));
+      }
+    }
     await log(admin.uid, "notification.create", ref.id);
-    return Response.json({ id: ref.id });
+    return Response.json({ id: ref.id, sentCount, failedCount });
   } catch (e) {
     return handleError(e);
   }
