@@ -193,7 +193,7 @@ export default function HomePage() {
         <div className="gb-hero-top">
           <div className="gb-hero-copy">
             <span className="gb-eyebrow gb-home-kicker">
-              <Icon name="activity" size={15} /> Trading membership ecosystem
+              <Icon name="trending-up" size={15} /> Trading membership ecosystem
             </span>
             <h1
               className="gb-h1"
