@@ -86,6 +86,7 @@ export async function GET(req: Request) {
       running: payload?.running ?? [],
       pending: payload?.pending ?? [],
       recentAlerts,
+      dailyHistory: payload?.dailyHistory ?? [],
     });
   } catch (e) {
     return handleError(e);

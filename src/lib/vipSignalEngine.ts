@@ -46,6 +46,15 @@ export interface AlertFeedEntry {
   at: string;
 }
 
+export interface DailyActivityEntry {
+  id: string;
+  source: "Posisi" | "Order" | "History";
+  title: string;
+  body: string;
+  symbol: string;
+  at: string;
+}
+
 export interface RealtimeSignalsPayload {
   accountId: string;
   accountLabel: string;
@@ -55,6 +64,7 @@ export interface RealtimeSignalsPayload {
   bars: Record<string, OhlcTuple[]>;
   running: SignalItem[];
   pending: SignalItem[];
+  dailyHistory: DailyActivityEntry[];
 }
 
 interface TrackedPosSnapshot {
@@ -358,6 +368,121 @@ function getLatestSymbolPrice(
   return fallbackPrice;
 }
 
+
+function getWibDayStartSec(nowMs: number): number {
+  const wib = new Date(nowMs + 7 * 60 * 60 * 1000);
+  return Math.floor(
+    (Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate()) -
+      7 * 60 * 60 * 1000) / 1000
+  );
+}
+
+async function fetchTodayTradeActivity(
+  accountId: string,
+  accountData: Record<string, unknown>,
+  nowMs: number
+): Promise<DailyActivityEntry[]> {
+  const startSec = getWibDayStartSec(nowMs);
+  const endSec = startSec + 24 * 60 * 60;
+  const entries: DailyActivityEntry[] = [];
+
+  const addEntry = (
+    item: Omit<DailyActivityEntry, "at">,
+    timestamp: unknown
+  ) => {
+    const timeSec = toSec(timestamp);
+    if (timeSec < startSec || timeSec >= endSec) return;
+    entries.push({ ...item, at: new Date(timeSec * 1000).toISOString() });
+  };
+
+  const positions = Array.isArray(accountData.positions)
+    ? accountData.positions
+    : [];
+  positions.forEach((raw, index) => {
+    if (!raw || typeof raw !== "object") return;
+    const p = raw as Record<string, unknown>;
+    const symbol = String(p.symbol || accountData.priceSymbol || accountData.symbol || "XAUUSD");
+    const rawType = String(p.type || "");
+    const dir = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
+    const ticket = String(p.ticket ?? index + 1);
+    const entry = num(p.priceOpen ?? p.openPrice, 0);
+    const sl = num(p.sl, 0);
+    const tp = num(p.tp, 0);
+    const volume = num(p.volume, 0);
+    addEntry(
+      {
+        id: `position-${ticket}`,
+        source: "Posisi",
+        title: `Posisi ${dir} ${symbol}`,
+        symbol,
+        body: `Ticket #${ticket} · Entry ${entry || "—"} · Lot ${volume || "—"} · SL ${sl || "—"} · TP ${tp || "—"}`,
+      },
+      p.openTime ?? p.timeOpen ?? p.time
+    );
+  });
+
+  extractPendingOrders(accountData).forEach((o, index) => {
+    const symbol = String(o.symbol || accountData.priceSymbol || accountData.symbol || "XAUUSD");
+    const rawType = String(o.type ?? o.orderType ?? "");
+    const dir = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
+    const orderType = formatOrderType(rawType, dir);
+    const ticket = String(o.ticket ?? index + 1);
+    const entry = num(o.price ?? o.priceOpen ?? o.openPrice, 0);
+    const sl = num(o.sl, 0);
+    const tp = num(o.tp, 0);
+    const volume = num(o.volume, 0);
+    addEntry(
+      {
+        id: `order-${ticket}`,
+        source: "Order",
+        title: `Order ${orderType} ${symbol}`,
+        symbol,
+        body: `Ticket #${ticket} · Entry ${entry || "—"} · Lot ${volume || "—"} · SL ${sl || "—"} · TP ${tp || "—"}`,
+      },
+      o.timeSetup ?? o.openTime ?? o.time ?? o.ts
+    );
+  });
+
+  try {
+    const historySnap = await adminDb()
+      .collection("accounts")
+      .doc(accountId)
+      .collection("history")
+      .where("closeTime", ">=", startSec)
+      .where("closeTime", "<", endSec)
+      .orderBy("closeTime", "desc")
+      .limit(4000)
+      .get();
+
+    historySnap.docs.forEach((doc) => {
+      const h = doc.data() as Record<string, unknown>;
+      const symbol = String(h.symbol || "XAUUSD");
+      const rawType = String(h.type || "");
+      const dir = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
+      const ticket = String(h.ticket ?? h.positionId ?? doc.id);
+      const entry = num(h.openPrice ?? h.priceOpen, 0);
+      const close = num(h.closePrice ?? h.priceClose, 0);
+      const volume = num(h.volume, 0);
+      const netProfit = num(h.netProfit ?? h.profit, 0);
+      const reason = String(h.exitReason ?? h.reason ?? h.closeReason ?? "");
+      addEntry(
+        {
+          id: `history-${doc.id}`,
+          source: "History",
+          title: `Trade ditutup · ${dir} ${symbol}`,
+          symbol,
+          body: `Ticket #${ticket} · ${entry || "—"} → ${close || "—"} · Lot ${volume || "—"} · P/L ${netProfit >= 0 ? "+" : "-"}${Math.abs(netProfit).toFixed(2)}${reason ? ` · ${reason}` : ""}`,
+        },
+        h.closeTime
+      );
+    });
+  } catch (error) {
+    console.error("Gagal membaca riwayat trading hari ini:", error);
+  }
+
+  return entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4000);
+}
+
 export async function fetchRealtimeSignalsFromFj(
   nowMs: number
 ): Promise<{
@@ -455,6 +580,8 @@ export async function fetchRealtimeSignalsFromFj(
     };
   });
 
+  const dailyHistory = await fetchTodayTradeActivity(id, data, nowMs);
+
   const pending: SignalItem[] = rawPending.map((o, idx) => {
     const setupSec = toSec(o.timeSetup ?? o.openTime ?? o.time ?? o.ts ?? 0);
     const holdingSec = setupSec > 0 ? Math.max(0, nowSec - setupSec) : 0;
@@ -510,6 +637,7 @@ export async function fetchRealtimeSignalsFromFj(
       bars,
       running,
       pending,
+      dailyHistory,
     },
     rawAccountData: data,
   };

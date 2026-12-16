@@ -46,6 +46,15 @@ interface AlertFeedEntry {
   at: string;
 }
 
+interface DailyActivityEntry {
+  id: string;
+  source: "Posisi" | "Order" | "History";
+  title: string;
+  body: string;
+  symbol: string;
+  at: string;
+}
+
 interface RealtimeSignalsApiResponse {
   accountLabel: string;
   sessionNow: string;
@@ -56,6 +65,7 @@ interface RealtimeSignalsApiResponse {
   running: SignalItem[];
   pending: SignalItem[];
   recentAlerts?: AlertFeedEntry[];
+  dailyHistory?: DailyActivityEntry[];
 }
 
 const TF_OPTIONS = ["M1", "M3", "M5", "M15", "M30", "H1", "H4"] as const;
@@ -84,16 +94,14 @@ function formatHoldingDuration(sec: number): string {
   return remMins > 0 ? `${hours}j ${remMins}m` : `${hours}j`;
 }
 
-function formatRelativeTime(iso: string): string {
+function formatWibTime(iso: string): string {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return "";
-  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-  if (diffSec < 60) return `${diffSec}d lalu`;
-  const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m lalu`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}j lalu`;
-  return `${Math.floor(hrs / 24)}h lalu`;
+  return new Date(ms).toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }) + " WIB";
 }
 
 function formatUpdatedAt(ms: number | null): string {
@@ -136,58 +144,6 @@ function getConnectionBadgeStyle(status: ConnectionStatus): {
     border: "rgba(255, 90, 115, 0.35)",
     color: "#FF5A73",
     dot: "#FF5A73",
-  };
-}
-
-function getAlertAccent(type: string): {
-  borderLeft: string;
-  badgeBg: string;
-  badgeColor: string;
-  label: string;
-} {
-  const t = type.toUpperCase();
-  if (t === "HIT_TP" || t === "BREAK_EVEN" || t === "HALF_TP") {
-    return {
-      borderLeft: "#2DF5A3",
-      badgeBg: "rgba(45, 245, 163, 0.14)",
-      badgeColor: "#2DF5A3",
-      label: t === "HIT_TP" ? "TP" : t === "BREAK_EVEN" ? "BE" : "50% TP",
-    };
-  }
-  if (t === "HIT_SL" || t === "ORDER_DELETED") {
-    return {
-      borderLeft: "#FF5A73",
-      badgeBg: "rgba(255, 90, 115, 0.14)",
-      badgeColor: "#FF5A73",
-      label: t === "HIT_SL" ? "SL" : "BATAL",
-    };
-  }
-  if (
-    t === "PENDING_NEW" ||
-    t === "PENDING_EDITED" ||
-    t === "PENDING_NEAR" ||
-    t === "SL_TP_EDITED"
-  ) {
-    return {
-      borderLeft: "#C5A46D",
-      badgeBg: "rgba(197, 164, 109, 0.16)",
-      badgeColor: "#C5A46D",
-      label: t.includes("PENDING") ? "PENDING" : "UPDATE",
-    };
-  }
-  if (t === "SIGNAL_OPEN") {
-    return {
-      borderLeft: "#4DA3FF",
-      badgeBg: "rgba(77, 163, 255, 0.14)",
-      badgeColor: "#7AB8FF",
-      label: "ENTRY",
-    };
-  }
-  return {
-    borderLeft: "rgba(255,255,255,0.22)",
-    badgeBg: "rgba(255,255,255,0.08)",
-    badgeColor: "#A5A7A8",
-    label: "INFO",
   };
 }
 
@@ -965,6 +921,7 @@ export function RealtimeSignalsSection({
   const [pending, setPending] = useState<SignalItem[] | null>(null);
   const [barsMap, setBarsMap] = useState<Record<string, OhlcTuple[]>>({});
   const [recentAlerts, setRecentAlerts] = useState<AlertFeedEntry[]>([]);
+  const [dailyHistory, setDailyHistory] = useState<DailyActivityEntry[]>([]);
   const [feedOpen, setFeedOpen] = useState(true);
   const [accountLabel, setAccountLabel] = useState("MT5 Live");
   const [sessionNow, setSessionNow] = useState("");
@@ -999,6 +956,7 @@ export function RealtimeSignalsSection({
         setRunning(res.running ?? []);
         setPending(res.pending ?? []);
         setRecentAlerts(res.recentAlerts ?? []);
+        setDailyHistory(res.dailyHistory ?? []);
         setLoadError(null);
       } catch (err) {
         setLoadError(
@@ -1019,6 +977,7 @@ export function RealtimeSignalsSection({
       setPending(null);
       setBarsMap({});
       setRecentAlerts([]);
+      setDailyHistory([]);
       setConnectionStatus(null);
       setUpdatedAt(null);
       setLoadError(null);
@@ -1525,9 +1484,14 @@ export function RealtimeSignalsSection({
                 gap: 8,
               }}
             >
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: "#F2EFE8" }}>
-                Riwayat Signal &amp; Notif ({recentAlerts.length})
-              </span>
+              <div>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: "#F2EFE8" }}>
+                  Riwayat Signal Hari Ini ({dailyHistory.length})
+                </span>
+                <span style={{ display: "block", marginTop: 2, fontSize: 10.5, color: "#A5A7A8" }}>
+                  Sumber: Posisi · Order · History — pergantian hari 00.00 WIB
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setFeedOpen((v) => !v)}
@@ -1542,12 +1506,12 @@ export function RealtimeSignalsSection({
                   color: "#C5A46D",
                 }}
               >
-                {feedOpen ? "Sembunyikan Riwayat" : "Lihat Riwayat Alert"}
+                {feedOpen ? "Sembunyikan Riwayat" : "Lihat Riwayat"}
               </button>
             </div>
 
             {feedOpen && (
-              recentAlerts.length === 0 ? (
+              dailyHistory.length === 0 ? (
                 <div
                   style={{
                     marginTop: 10,
@@ -1559,7 +1523,7 @@ export function RealtimeSignalsSection({
                     color: "#A5A7A8",
                   }}
                 >
-                  Belum ada riwayat sinyal atau notifikasi tercatat.
+                  Belum ada aktivitas trading hari ini dari tab Posisi, Order, atau History.
                 </div>
               ) : (
                 <div
@@ -1572,8 +1536,12 @@ export function RealtimeSignalsSection({
                     overflowY: "auto",
                   }}
                 >
-                  {recentAlerts.map((item) => {
-                    const accent = getAlertAccent(item.type);
+                  {dailyHistory.map((item) => {
+                    const accent = item.source === "Posisi"
+                      ? { borderLeft: "#4DA3FF", badgeBg: "rgba(77, 163, 255, 0.14)", badgeColor: "#7AB8FF" }
+                      : item.source === "Order"
+                        ? { borderLeft: "#C5A46D", badgeBg: "rgba(197, 164, 109, 0.16)", badgeColor: "#C5A46D" }
+                        : { borderLeft: "#2DF5A3", badgeBg: "rgba(45, 245, 163, 0.14)", badgeColor: "#2DF5A3" };
                     return (
                       <div
                         key={item.id}
@@ -1601,7 +1569,7 @@ export function RealtimeSignalsSection({
                                 color: accent.badgeColor,
                               }}
                             >
-                              {accent.label}
+                              {item.source}
                             </span>
                             <b style={{ color: "#F2EFE8", fontSize: 12 }}>
                               {item.title}
@@ -1626,7 +1594,7 @@ export function RealtimeSignalsSection({
                             fontFamily: "var(--font-mono, monospace)",
                           }}
                         >
-                          {formatRelativeTime(item.at)}
+                          {formatWibTime(item.at)}
                         </span>
                       </div>
                     );
