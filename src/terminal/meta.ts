@@ -1,14 +1,6 @@
 import type { LevelKey } from "@/lib/brand";
 import type { IconName } from "@/components/Icon";
 
-// Daftar modul terminal di Member Hub.
-// ready=false  -> tampil sebagai "Segera" (belum dipindahkan).
-// minLevel     -> level minimal untuk membuka modul (dicek di SERVER, bukan hanya tampilan).
-//
-// Pembagian level:
-//   Member   : alat dasar yang menarik pendaftar (chart dan backtest)
-//   Verified : data live akun dan sinyal EA (hadiah untuk yang membuka akun lewat partner)
-//   VIP      : alat order flow tingkat lanjut & indikator eksklusif TradingView
 export type TerminalModule = {
   key: string;
   title: string;
@@ -16,6 +8,7 @@ export type TerminalModule = {
   desc: string;
   minLevel: LevelKey;
   ready: boolean;
+  href?: string;
 };
 
 export const MODULES: TerminalModule[] = [
@@ -58,5 +51,10 @@ export const MODULES: TerminalModule[] = [
     desc: "Indikator eksklusif TradingView (SMC · OTE · FVG) untuk memetakan zona konfluensi probabilitas tinggi.",
     minLevel: "vip",
     ready: true,
+    href: "/vip-indicator",
   },
 ];
+
+export function getModuleHref(mod: Pick<TerminalModule, "key" | "href">): string {
+  return mod.href ?? `/t/${mod.key}`;
+}
