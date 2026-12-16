@@ -878,10 +878,12 @@ function SignalBucketColumn({
                 type="button"
                 onClick={() => handleCopySetup(active)}
                 style={{
-                  padding: "4px 9px",
-                  borderRadius: 7,
-                  fontSize: 11,
+                  padding: "4px 8px",
+                  borderRadius: 6,
+                  fontSize: 10.5,
+                  lineHeight: 1.2,
                   fontWeight: 600,
+                  whiteSpace: "nowrap",
                   cursor: "pointer",
                   border: "1px solid rgba(255,255,255,0.12)",
                   background: "rgba(255,255,255,0.04)",
@@ -895,10 +897,12 @@ function SignalBucketColumn({
                 type="button"
                 onClick={() => handleShareSetup(active)}
                 style={{
-                  padding: "4px 9px",
-                  borderRadius: 7,
-                  fontSize: 11,
+                  padding: "4px 8px",
+                  borderRadius: 6,
+                  fontSize: 10.5,
+                  lineHeight: 1.2,
                   fontWeight: 600,
+                  whiteSpace: "nowrap",
                   cursor: "pointer",
                   border: "1px solid rgba(45, 245, 163, 0.35)",
                   background: "rgba(45, 245, 163, 0.1)",
@@ -912,10 +916,12 @@ function SignalBucketColumn({
                 type="button"
                 onClick={() => setChartOpen((v) => !v)}
                 style={{
-                  padding: "4px 9px",
-                  borderRadius: 7,
-                  fontSize: 11,
+                  padding: "4px 8px",
+                  borderRadius: 6,
+                  fontSize: 10.5,
+                  lineHeight: 1.2,
                   fontWeight: 600,
+                  whiteSpace: "nowrap",
                   cursor: "pointer",
                   border: "1px solid rgba(197, 164, 109, 0.35)",
                   background: chartOpen
@@ -924,11 +930,7 @@ function SignalBucketColumn({
                   color: "#C5A46D",
                 }}
               >
-                {chartOpen
-                  ? "Tutup Chart"
-                  : active.isOpenPosition
-                    ? "Chart (M1)"
-                    : "Chart"}
+                {chartOpen ? "Tutup" : "Chart"}
               </button>
             </div>
           </div>
@@ -1257,13 +1259,31 @@ export function RealtimeSignalsSection({
               </span>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                flexWrap: "wrap",
+              }}
+            >
               <button
                 type="button"
                 onClick={() => loadSignals(true)}
                 disabled={refreshing}
-                className="btn btn-outline"
-                style={{ flexShrink: 0, fontSize: 12 }}
+                style={{
+                  padding: "5px 9px",
+                  borderRadius: 7,
+                  fontSize: 11,
+                  lineHeight: 1.2,
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  cursor: refreshing ? "not-allowed" : "pointer",
+                  border: "1px solid rgba(255,255,255,0.14)",
+                  background: "rgba(255,255,255,0.04)",
+                  color: "#F2EFE8",
+                  opacity: refreshing ? 0.65 : 1,
+                }}
               >
                 {refreshing ? "Memuat..." : "Refresh"}
               </button>
@@ -1271,8 +1291,18 @@ export function RealtimeSignalsSection({
               <button
                 type="button"
                 onClick={handleCopyAllSignals}
-                className="btn btn-outline"
-                style={{ flexShrink: 0, fontSize: 12 }}
+                style={{
+                  padding: "5px 9px",
+                  borderRadius: 7,
+                  fontSize: 11,
+                  lineHeight: 1.2,
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                  border: "1px solid rgba(255,255,255,0.14)",
+                  background: "rgba(255,255,255,0.04)",
+                  color: headerCopied ? "#2DF5A3" : "#F2EFE8",
+                }}
               >
                 {headerCopied ? "Tersalin" : "Salin"}
               </button>
@@ -1280,8 +1310,18 @@ export function RealtimeSignalsSection({
               <button
                 type="button"
                 onClick={handleShareAllSignals}
-                className="btn btn-outline"
-                style={{ flexShrink: 0, fontSize: 12 }}
+                style={{
+                  padding: "5px 9px",
+                  borderRadius: 7,
+                  fontSize: 11,
+                  lineHeight: 1.2,
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                  border: "1px solid rgba(45, 245, 163, 0.35)",
+                  background: "rgba(45, 245, 163, 0.1)",
+                  color: "#2DF5A3",
+                }}
               >
                 Share
               </button>
@@ -1292,14 +1332,28 @@ export function RealtimeSignalsSection({
                     type="button"
                     onClick={handleEnablePush}
                     disabled={pushBusy}
-                    className={pushEnabled ? "btn btn-outline" : "btn btn-primary"}
-                    style={{ flexShrink: 0 }}
+                    style={{
+                      padding: "5px 9px",
+                      borderRadius: 7,
+                      fontSize: 11,
+                      lineHeight: 1.2,
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                      cursor: pushBusy ? "not-allowed" : "pointer",
+                      border: pushEnabled
+                        ? "1px solid rgba(45, 245, 163, 0.35)"
+                        : "1px solid rgba(197, 164, 109, 0.5)",
+                      background: pushEnabled
+                        ? "rgba(45, 245, 163, 0.12)"
+                        : "rgba(197, 164, 109, 0.18)",
+                      color: pushEnabled ? "#2DF5A3" : "#C5A46D",
+                    }}
                   >
                     {pushBusy
-                      ? "Mengaktifkan..."
+                      ? "Aktifkan..."
                       : pushEnabled
-                        ? "Push Notif VIP Aktif"
-                        : "Aktifkan Push Notif VIP"}
+                        ? "Notif Aktif"
+                        : "Aktifkan Notif"}
                   </button>
 
                   {pushEnabled && (
@@ -1307,15 +1361,20 @@ export function RealtimeSignalsSection({
                       type="button"
                       onClick={handleDisablePush}
                       disabled={disablePushBusy}
-                      className="btn btn-outline"
                       style={{
-                        flexShrink: 0,
-                        fontSize: 12,
-                        borderColor: "rgba(255, 90, 115, 0.35)",
+                        padding: "5px 9px",
+                        borderRadius: 7,
+                        fontSize: 11,
+                        lineHeight: 1.2,
+                        fontWeight: 600,
+                        whiteSpace: "nowrap",
+                        cursor: disablePushBusy ? "not-allowed" : "pointer",
+                        border: "1px solid rgba(255, 90, 115, 0.35)",
+                        background: "rgba(255, 90, 115, 0.08)",
                         color: "#FF8A9B",
                       }}
                     >
-                      {disablePushBusy ? "Menonaktifkan..." : "Matikan Notif"}
+                      {disablePushBusy ? "Matikan..." : "Matikan"}
                     </button>
                   )}
 
@@ -1323,15 +1382,42 @@ export function RealtimeSignalsSection({
                     type="button"
                     onClick={handleTestPush}
                     disabled={testBusy}
-                    className="btn btn-outline"
-                    style={{ flexShrink: 0, fontSize: 12 }}
+                    style={{
+                      padding: "5px 9px",
+                      borderRadius: 7,
+                      fontSize: 11,
+                      lineHeight: 1.2,
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                      cursor: testBusy ? "not-allowed" : "pointer",
+                      border: "1px solid rgba(197, 164, 109, 0.28)",
+                      background: "rgba(255,255,255,0.04)",
+                      color: "#F2EFE8",
+                    }}
                   >
-                    {testBusy ? "Mengirim..." : "Kirim Tes Notif"}
+                    {testBusy ? "Tes..." : "Tes Notif"}
                   </button>
                 </>
               ) : (
-                <Link href="/member" className="btn btn-outline" style={{ flexShrink: 0 }}>
-                  <Icon name="lock" size={14} /> Push Notif (VIP)
+                <Link
+                  href="/member"
+                  style={{
+                    padding: "5px 9px",
+                    borderRadius: 7,
+                    fontSize: 11,
+                    lineHeight: 1.2,
+                    fontWeight: 600,
+                    whiteSpace: "nowrap",
+                    textDecoration: "none",
+                    border: "1px solid rgba(197, 164, 109, 0.28)",
+                    background: "rgba(255,255,255,0.04)",
+                    color: "#C5A46D",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <Icon name="lock" size={12} /> VIP Notif
                 </Link>
               )}
             </div>
@@ -1397,7 +1483,7 @@ export function RealtimeSignalsSection({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
                 gap: 12,
                 marginTop: 14,
               }}
