@@ -1,4 +1,4 @@
-/* Safe-Area Notch & Dynamic Island Fix untuk PWA iPhone / iPad */
+/* Safe-Area Notch & Home Indicator Fix untuk PWA iPhone / iPad */
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sar: env(safe-area-inset-right, 0px);
@@ -9,47 +9,56 @@
 html,
 body {
   background-color: #101214;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+.gb-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-@supports (padding-top: env(safe-area-inset-top)) {
-  header,
-  nav,
-  .gb-navbar,
-  .gb-header,
-  .gb-topbar,
-  [data-navbar="true"] {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
-  }
-
-  body::before {
-    content: "";
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: env(safe-area-inset-top, 0px);
-    background: #101214;
-    z-index: 9999;
-    pointer-events: none;
-  }
+/* Ruang aman untuk navbar atas agar tidak tertutup notch / status bar */
+.gb-shell > header,
+.gb-shell > nav,
+.gb-navbar,
+.gb-topbar {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
 }
 
-@media all and (display-mode: standalone) {
-  body {
-    padding-top: env(safe-area-inset-top, 0px);
+/* Pastikan konten utama selalu terlihat dan punya ruang di atas & bawah */
+.gb-main {
+  flex: 1 0 auto;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 72px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+}
+
+/* Ruang aman untuk footer / bottom navigation di iPhone tanpa tombol Home */
+.gb-shell > footer,
+.gb-footer,
+.gb-bottom-nav {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+
+/* Jika navbar atas berada di dalam flow (sticky/relative, bukan fixed), kurangi padding-top berlebih */
+@supports (position: sticky) {
+  .gb-shell > header:not([style*="fixed"]),
+  .gb-shell > nav:not([style*="fixed"]) {
+    position: sticky;
+    top: 0;
+    z-index: 50;
   }
 
-  header,
-  nav,
-  .gb-navbar,
-  .gb-header,
-  .gb-topbar,
-  [data-navbar="true"] {
-    top: 0;
-    padding-top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
-    min-height: calc(56px + env(safe-area-inset-top, 0px));
+  .gb-shell > header:not([style*="fixed"]) + .gb-main,
+  .gb-shell > nav:not([style*="fixed"]) + .gb-main {
+    padding-top: 16px;
   }
 }
