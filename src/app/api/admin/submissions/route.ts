@@ -8,34 +8,126 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     await requireAdmin(req);
-    const snap = await adminDb()
-      .collection("challengeSubmissions")
-      .where("status", "==", "pending")
-      .limit(100)
-      .get();
-    const items = snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
-      .sort((a, b) =>
-        String((a as { createdAt?: string }).createdAt ?? "").localeCompare(
-          String((b as { createdAt?: string }).createdAt ?? "")
-        )
-      );
+    const db = adminDb();
+
+    const [chSnap, vipSnap] = await Promise.all([
+      db
+        .collection("challengeSubmissions")
+        .where("status", "==", "pending")
+        .limit(100)
+        .get(),
+      db
+        .collection("vipIndicatorRequests")
+        .where("status", "==", "pending")
+        .limit(50)
+        .get(),
+    ]);
+
+    const challengeItems = chSnap.docs.map((d) => ({
+      id: d.id,
+      source: "challenge" as const,
+      ...d.data(),
+    }));
+
+    const vipItems = vipSnap.docs.map((d) => {
+      const v = d.data() as {
+        userId?: string;
+        userEmail?: string | null;
+        scriptTitle?: string;
+        tvUsername?: string;
+        createdAt?: string;
+      };
+      return {
+        id: d.id,
+        source: "vip_indicator" as const,
+        userId: v.userId ?? d.id,
+        userEmail: v.userEmail ?? null,
+        challengeTitle: "VIP Indicator · TradingView",
+        taskTitle: v.scriptTitle ?? "Golden Zone Confluence [SMC · OTE · FVG]",
+        tvUsername: v.tvUsername ?? "",
+        answer: v.tvUsername ?? "",
+        createdAt: v.createdAt ?? "",
+      };
+    });
+
+    const items = [...challengeItems, ...vipItems].sort((a, b) =>
+      String((a as { createdAt?: string }).createdAt ?? "").localeCompare(
+        String((b as { createdAt?: string }).createdAt ?? "")
+      )
+    );
+
     return Response.json({ items });
   } catch (e) {
     return handleError(e);
   }
 }
 
-// { id, decision: "approve" | "reject", reason? }
+// { id, source?: "challenge" | "vip_indicator", decision: "approve" | "reject", reason? }
 export async function POST(req: Request) {
   try {
     const admin = await requireAdmin(req);
     const db = adminDb();
     const b = await readJson(req);
-    const id = str(b.id, 100, "id");
+    const id = str(b.id, 128, "id");
     if (id.includes("/")) bad("id tidak valid.");
+    const source = oneOf(
+      b.source ?? "challenge",
+      ["challenge", "vip_indicator"] as const,
+      "Sumber"
+    );
     const decision = oneOf(b.decision, ["approve", "reject"] as const, "Keputusan");
     const reason = str(b.reason, 300, "Alasan", false);
+
+    if (source === "vip_indicator") {
+      const res = await db.runTransaction(async (tx): Promise<TxResult> => {
+        const vipRef = db.collection("vipIndicatorRequests").doc(id);
+        const snap = await tx.get(vipRef);
+        if (!snap.exists) return { error: "Permintaan VIP tidak ditemukan.", code: 404 };
+        const v = snap.data()!;
+        if (v.status !== "pending") return { error: "Permintaan sudah direview.", code: 409 };
+
+        const now = new Date().toISOString();
+        tx.update(vipRef, {
+          status: decision === "approve" ? "approved" : "rejected",
+          reviewedBy: admin.uid,
+          reviewedAt: now,
+          reviewReason: reason,
+          updatedAt: now,
+        });
+
+        if (v.userId) {
+          tx.set(db.collection("notifications").doc(), {
+            audience: "user",
+            userId: v.userId,
+            category: "vip_indicator",
+            title:
+              decision === "approve"
+                ? "Akses VIP Indicator disetujui"
+                : "Akses VIP Indicator ditolak",
+            body:
+              decision === "approve"
+                ? `Username TradingView "${v.tvUsername}" untuk Golden Zone Confluence [SMC · OTE · FVG] sudah disetujui. Cek tab Invite-only scripts di TradingView.`
+                : `Pengajuan username TradingView "${v.tvUsername}" ditolak.${reason ? " Alasan: " + reason : ""}`,
+            deepLink: "/vip-indicator",
+            createdAt: now,
+          });
+        }
+
+        return { ok: true };
+      });
+
+      failIf(res);
+
+      await db.collection("adminLogs").add({
+        actorUid: admin.uid,
+        action: `vip_indicator.${decision}`,
+        targetType: "vip_indicator_request",
+        targetId: id,
+        createdAt: new Date().toISOString(),
+      });
+
+      return Response.json({ ok: true });
+    }
 
     const res = await db.runTransaction(async (tx): Promise<TxResult> => {
       const subRef = db.collection("challengeSubmissions").doc(id);
@@ -77,7 +169,6 @@ export async function POST(req: Request) {
         }
       }
 
-      // Kabari pengguna lewat inbox
       tx.set(db.collection("notifications").doc(), {
         audience: "user",
         userId: s.userId,
