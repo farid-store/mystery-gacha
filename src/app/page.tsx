@@ -182,7 +182,7 @@ export default function HomePage() {
 
   return (
     <div
-      className="gb-page"
+      className="gb-page gb-home"
       style={{
         backgroundColor: "#101214",
         color: "#F2EFE8",
@@ -192,31 +192,34 @@ export default function HomePage() {
       <section className="gb-hero">
         <div className="gb-hero-top">
           <div className="gb-hero-copy">
-            <span className="gb-eyebrow" style={{ color: "#C5A46D" }}>
-              <Icon name="trending-up" size={15} /> Komunitas trader emas
+            <span className="gb-eyebrow gb-home-kicker">
+              <Icon name="activity" size={15} /> Trading membership ecosystem
             </span>
             <h1
               className="gb-h1"
               style={{ fontFamily: "var(--font-serif, 'Playfair Display', serif)" }}
             >
-              Trading lebih terukur dengan{" "}
-              <span style={{ color: "#C5A46D" }}>alat profesional</span>
+              Bangun proses trading yang lebih{" "}
+              <span>terukur.</span>
             </h1>
-            <p className="gb-lead" style={{ color: "#A5A7A8" }}>
-              {BRAND.tagline}
+            <p className="gb-lead">
+              Akses alat analisis, backtest, pemantauan akun, dan fitur eksklusif
+              dalam satu ekosistem Golden Break. Mulai sebagai Member, lalu buka
+              akses yang sesuai dengan kebutuhan Anda.
             </p>
             <div className="gb-cta-row">
-              <Link
-                href="/partner"
-                className="btn btn-primary btn-lg"
-                style={{ backgroundColor: "#C5A46D", color: "#101214" }}
-              >
-                Buka akun lewat partner <Icon name="arrow-right" size={18} />
+              <Link href="/terminal" className="btn btn-primary btn-lg gb-home-primary">
+                {!loading && user ? "Buka alat trading" : "Mulai Gratis"}
+                <Icon name="arrow-right" size={18} />
               </Link>
-              <Link href="/terminal" className="btn btn-outline btn-lg">
-                {!loading && user ? "Buka alat trading" : "Lihat alat trading"}
+              <Link href="/partner" className="btn btn-outline btn-lg gb-home-secondary">
+                Lihat jalur Verified
               </Link>
             </div>
+            <p className="gb-home-cta-note">
+              Mulai tanpa biaya sebagai Member <span aria-hidden="true">·</span>{" "}
+              Upgrade akses melalui jalur yang tersedia
+            </p>
           </div>
 
           <ul className="gb-facts">
@@ -241,7 +244,16 @@ export default function HomePage() {
           </ul>
         </div>
 
-        <div className="gb-charts-grid">
+        <div className="gb-home-market">
+          <div className="gb-home-market-head">
+            <div>
+              <span className="gb-eyebrow">Market overview</span>
+              <h2>Awali analisis dari kondisi pasar.</h2>
+              <p>Pratinjau XAU/USD dan US100 langsung dari TradingView.</p>
+            </div>
+            <span className="gb-home-market-note">Pilih timeframe M15 · H1 · H4</span>
+          </div>
+          <div className="gb-charts-grid">
           {HERO_MARKETS.map((m) => (
             <MarketChartCard
               key={m.key}
@@ -250,12 +262,17 @@ export default function HomePage() {
               tvSymbol={m.tvSymbol}
             />
           ))}
+          </div>
         </div>
       </section>
 
-      <LiveAdminPortfolio />
+      <div className="gb-home-live">
+        <LiveAdminPortfolio />
+      </div>
 
-      <RealtimeSignalsSection effectiveRank={effectiveRank} />
+      <div className="gb-home-signals">
+        <RealtimeSignalsSection effectiveRank={effectiveRank} />
+      </div>
 
       <Link
         href={BRAND.promo.href}
@@ -275,16 +292,16 @@ export default function HomePage() {
         </span>
       </Link>
 
-      <section className="gb-section">
+      <section className="gb-section gb-home-section gb-home-tools">
         <div className="gb-section-head">
-          <span className="gb-eyebrow" style={{ color: "#C5A46D" }}>
-            Alat Trading
-          </span>
+          <span className="gb-eyebrow">Your trading toolkit</span>
           <h2 style={{ fontFamily: "var(--font-serif, 'Playfair Display', serif)" }}>
-            Semua yang Anda butuhkan untuk menganalisis pasar
+            Alat yang mendukung setiap tahap analisis.
           </h2>
-          <p style={{ color: "#A5A7A8" }}>
-            Dipindahkan dari terminal Golden Break. Akses diatur menurut level Anda.
+          <p>
+            Jelajahi tools Golden Break. Setiap fitur menampilkan level akses
+            yang dibutuhkan, sehingga Anda tahu apa yang bisa digunakan sekarang
+            dan apa yang terbuka di level berikutnya.
           </p>
         </div>
         <div className="gb-grid-tools">
@@ -338,17 +355,16 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="gb-section">
+      <section className="gb-section gb-home-section gb-home-partners">
         <div className="gb-section-head">
-          <span className="gb-eyebrow" style={{ color: "#C5A46D" }}>
-            Partner
-          </span>
+          <span className="gb-eyebrow">Partner network</span>
           <h2 style={{ fontFamily: "var(--font-serif, 'Playfair Display', serif)" }}>
-            Broker dan prop firm rekomendasi
+            Jalur partner untuk membuka akses Verified.
           </h2>
-          <p style={{ color: "#A5A7A8" }}>
-            Daftar lewat link partner kami. Anda tidak membayar lebih, dan akun
-            yang terverifikasi menaikkan level Anda.
+          <p>
+            Lihat broker dan prop firm yang tersedia. Anda tidak membayar lebih
+            mahal melalui link partner kami; akun yang memenuhi ketentuan dapat
+            diajukan untuk verifikasi.
           </p>
         </div>
         {partners === null && (
@@ -380,14 +396,16 @@ export default function HomePage() {
         )}
       </section>
 
-      <section className="gb-section">
+      <section className="gb-section gb-home-section gb-home-steps">
         <div className="gb-section-head">
-          <span className="gb-eyebrow" style={{ color: "#C5A46D" }}>
-            Cara bergabung
-          </span>
+          <span className="gb-eyebrow">How to get started</span>
           <h2 style={{ fontFamily: "var(--font-serif, 'Playfair Display', serif)" }}>
-            Empat langkah menuju akses penuh
+            Mulai sederhana. Buka akses secara bertahap.
           </h2>
+          <p>
+            Alur keanggotaan tetap transparan dari pendaftaran hingga verifikasi
+            dan akses tools berdasarkan level.
+          </p>
         </div>
         <ol className="gb-steps">
           {STEPS.map((s, i) => (
@@ -417,14 +435,16 @@ export default function HomePage() {
         </ol>
       </section>
 
-      <section className="gb-section">
+      <section className="gb-section gb-home-section gb-home-membership" id="membership">
         <div className="gb-section-head">
-          <span className="gb-eyebrow" style={{ color: "#C5A46D" }}>
-            Level member
-          </span>
+          <span className="gb-eyebrow">Membership access</span>
           <h2 style={{ fontFamily: "var(--font-serif, 'Playfair Display', serif)" }}>
-            Apa yang terbuka di setiap level
+            Pilih level akses yang sesuai dengan perjalanan Anda.
           </h2>
+          <p>
+            Semua orang dapat memulai sebagai Member. Verified dan VIP membuka
+            akses tambahan berdasarkan ketentuan keanggotaan yang berlaku.
+          </p>
         </div>
         <div className="gb-table-wrap gb-matrix-desktop">
           <table className="gb-matrix">
@@ -521,7 +541,7 @@ export default function HomePage() {
       </section>
 
       <section
-        className="gb-rewards-strip"
+        className="gb-rewards-strip gb-home-rewards"
         style={{
           backgroundColor: "#1C2024",
           borderColor: "rgba(197, 164, 109, 0.24)",
