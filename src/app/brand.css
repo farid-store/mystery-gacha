@@ -1788,7 +1788,7 @@ a.gb-feature:hover .gb-feature-arrow {
 .gb-home .gb-facts b { color: #e6e0d5; font-size: clamp(18px,2vw,23px); font-weight: 600; }
 .gb-home .gb-facts span { color: #92969a; line-height: 1.45; }
 .gb-home-market { display: grid; gap: 18px; }
-.gb-home-market-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+.gb-home-market-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
 .gb-home-market-head > div { display: grid; gap: 7px; }
 .gb-home-market-head h2 { margin: 0; color: #e7e3db; font-family: var(--font-serif,Georgia,serif); font-size: clamp(23px,2.7vw,31px); font-weight: 600; line-height: 1.2; }
 .gb-home-market-head p { margin: 0; color: #92969a; font-size: 13.5px; line-height: 1.6; }
