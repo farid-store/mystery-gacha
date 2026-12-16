@@ -54,15 +54,20 @@ export async function GET(req: Request) {
         deepLink: "/notifications", createdAt: new Date().toISOString(), source: "binance_price_alert", symbol, changePercent: change,
       });
       await stateRef.set({ lastSentAtMs: now, notificationId: notif.id, changePercent: change }, { merge: true });
-      const users = await db.collection("users").where("pushEnabled", "==", true).limit(500).get();
-      const tokenMap = new Map<string, string>();
-      users.docs.forEach(d => {
-        const tokens = d.data().fcmTokens;
-        if (Array.isArray(tokens)) tokens.forEach((t: unknown) => { if (typeof t === "string" && t.trim()) tokenMap.set(t, d.id); });
-      });
-      const tokens = [...tokenMap.keys()];
-      if (tokens.length) {
-        const messaging = getMessaging();
+      const messaging = getMessaging();
+      let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+      while (true) {
+        let query = db.collection("users").where("pushEnabled", "==", true).orderBy("__name__").limit(500);
+        if (cursor) query = query.startAfter(cursor);
+        const users = await query.get();
+        if (users.empty) break;
+        cursor = users.docs[users.docs.length - 1];
+        const tokenMap = new Map<string, string>();
+        users.docs.forEach(d => {
+          const userTokens = d.data().fcmTokens;
+          if (Array.isArray(userTokens)) userTokens.forEach((t: unknown) => { if (typeof t === "string" && t.trim()) tokenMap.set(t, d.id); });
+        });
+        const tokens = [...tokenMap.keys()];
         for (let i = 0; i < tokens.length; i += 500) {
           const batch = tokens.slice(i, i + 500);
           const sent = await messaging.sendEachForMulticast({ tokens: batch, data: { title, body, url: "/notifications", tag: `price-${symbol}-${direction}-${now}` }, webpush: { headers: { Urgency: "high" }, fcmOptions: { link: "/notifications" } } });
@@ -70,6 +75,7 @@ export async function GET(req: Request) {
           sent.responses.forEach((r, idx) => { if (!r.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(r.error?.code ?? "")) dead.push(batch[idx]); });
           if (dead.length) await Promise.all(users.docs.map(d => db.collection("users").doc(d.id).set({ fcmTokens: FieldValue.arrayRemove(...dead) }, { merge: true })));
         }
+        if (users.size < 500) break;
       }
       alerts++;
     }
