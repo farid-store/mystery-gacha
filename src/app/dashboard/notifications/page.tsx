@@ -27,6 +27,7 @@ export default function AdminNotificationsPage() {
   const [items, setItems] = useState<N[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testBusy, setTestBusy] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -71,6 +72,25 @@ export default function AdminNotificationsPage() {
     }
   }
 
+  async function testPush(cat: string, label: string) {
+    if (!user || testBusy) return;
+    if (!window.confirm(`Kirim PUSH TEST kategori "${label}" ke semua user yang mengaktifkan push? Pesan akan diberi label [SYSTEM TEST] dan tidak masuk inbox.`)) return;
+    setTestBusy(cat);
+    setMsg(null);
+    try {
+      const result = await apiFetch<{ sentCount: number; failedCount: number; tokenCount: number }>(
+        user,
+        "/api/admin/notifications/test",
+        { method: "POST", body: JSON.stringify({ category: cat }) }
+      );
+      setMsg(`Test ${label} selesai: ${result.sentCount} berhasil, ${result.failedCount} gagal dari ${result.tokenCount} token.`);
+    } catch (err) {
+      setMsg((err as Error).message);
+    } finally {
+      setTestBusy(null);
+    }
+  }
+
   async function remove(id: string) {
     if (!user || !window.confirm("Hapus notifikasi ini dari semua inbox?")) return;
     try {
@@ -93,6 +113,25 @@ export default function AdminNotificationsPage() {
         <Link href="/dashboard/notification-settings" className="btn">Pengaturan Notifikasi</Link>
         <Link href="/dashboard" className="btn">← Dashboard</Link>
       </div>
+
+      <section className="card stack">
+        <div>
+          <h3>Test Push Notification</h3>
+          <p className="small muted">Kirim notifikasi percobaan untuk tiap kategori ke semua user yang mengaktifkan browser push. Test tidak disimpan ke inbox.</p>
+        </div>
+        <div className="stack">
+          {CATS.map(([v, label]) => (
+            <div className="row space" key={v}>
+              <span>{label}</span>
+              <button type="button" className="btn" disabled={!!testBusy || busy} onClick={() => testPush(v, label)}>
+                {testBusy === v ? "Mengirim test..." : "Test"}
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="small"><strong>[SYSTEM TEST]</strong> Ini hanya test sistem. Bukan pengumuman atau notifikasi resmi.</p>
+        {msg && <p className="small muted">{msg}</p>}
+      </section>
 
       <form className="card stack" onSubmit={send}>
         <h3>Notifikasi baru (inbox semua pengguna)</h3>
