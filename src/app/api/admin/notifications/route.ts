@@ -60,19 +60,27 @@ export async function POST(req: Request) {
     let sentCount = 0;
     let failedCount = 0;
     if (b.sendPush === true) {
-      const users = await adminDb().collection("users").where("pushEnabled", "==", true).limit(500).get();
-      const tokens = [...new Set(users.docs.flatMap(d => Array.isArray(d.data().fcmTokens) ? d.data().fcmTokens.filter((t): t is string => typeof t === "string" && !!t.trim()) : []))];
-      for (let i = 0; i < tokens.length; i += 500) {
-        const batch = tokens.slice(i, i + 500);
-        const result = await getMessaging().sendEachForMulticast({
-          tokens: batch,
-          data: { title: data.title, body: data.body, url: data.deepLink || "/notifications", tag: `admin-notif-${ref.id}` },
-          webpush: { headers: { Urgency: "high" }, fcmOptions: { link: data.deepLink || "/notifications" } },
-        });
-        sentCount += result.successCount;
-        failedCount += result.failureCount;
-        const dead = result.responses.flatMap((r, idx) => !r.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(r.error?.code ?? "") ? [batch[idx]] : []);
-        if (dead.length) await Promise.all(users.docs.map(d => adminDb().collection("users").doc(d.id).set({ fcmTokens: FieldValue.arrayRemove(...dead) }, { merge: true })));
+      let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+      while (true) {
+        let query = adminDb().collection("users").where("pushEnabled", "==", true).orderBy("__name__").limit(500);
+        if (cursor) query = query.startAfter(cursor);
+        const users = await query.get();
+        if (users.empty) break;
+        cursor = users.docs[users.docs.length - 1];
+        const tokens = [...new Set(users.docs.flatMap(d => Array.isArray(d.data().fcmTokens) ? d.data().fcmTokens.filter((t): t is string => typeof t === "string" && !!t.trim()) : []))];
+        for (let i = 0; i < tokens.length; i += 500) {
+          const batch = tokens.slice(i, i + 500);
+          const result = await getMessaging().sendEachForMulticast({
+            tokens: batch,
+            data: { title: data.title, body: data.body, url: data.deepLink || "/notifications", tag: `admin-notif-${ref.id}` },
+            webpush: { headers: { Urgency: "high" }, fcmOptions: { link: data.deepLink || "/notifications" } },
+          });
+          sentCount += result.successCount;
+          failedCount += result.failureCount;
+          const dead = result.responses.flatMap((r, idx) => !r.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(r.error?.code ?? "") ? [batch[idx]] : []);
+          if (dead.length) await Promise.all(users.docs.map(d => adminDb().collection("users").doc(d.id).set({ fcmTokens: FieldValue.arrayRemove(...dead) }, { merge: true })));
+        }
+        if (users.size < 500) break;
       }
     }
     await log(admin.uid, "notification.create", ref.id);
