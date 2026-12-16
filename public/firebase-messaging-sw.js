@@ -18,8 +18,8 @@ messaging.onBackgroundMessage((payload) => {
   const title = payload.notification?.title || payload.data?.title || "Golden Break VIP Signal";
   const options = {
     body: payload.notification?.body || payload.data?.body || "Ada pembaruan sinyal trading VIP.",
-    icon: "/icons/icon-192.svg",
-    badge: "/icons/icon-192.svg",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
     data: {
       url: payload.data?.url || "/",
     },
