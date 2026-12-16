@@ -518,7 +518,7 @@ export async function fetchRealtimeSignalsFromFj(
 async function fetchClosedHistoryMap(
   accountId: string,
   rawAccountData: Record<string, unknown> | null
-): Promise> {
+) {
   const map = new Map<string, ClosedHistoryRecord>();
 
   const inlineHistory = Array.isArray(rawAccountData?.recentHistory)
@@ -546,6 +546,7 @@ async function fetchClosedHistoryMap(
       closeTimeSec: toSec(hd.closeTime ?? 0),
     });
   }
+
 
   try {
     const histRes = await fetch(
