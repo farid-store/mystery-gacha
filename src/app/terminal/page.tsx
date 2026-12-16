@@ -19,7 +19,7 @@ export default function TerminalHubPage() {
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    setView(getViewAs());
+    setViewAs(getViewAs());
   }, []);
 
   useEffect(() => {
