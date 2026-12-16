@@ -110,6 +110,33 @@ function buildSignalShareText(item: SignalItem): string {
   return lines.join("\n");
 }
 
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Lanjut ke fallback textarea
+    }
+  }
+  if (typeof document !== "undefined") {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
 
 async function shareOrWhatsappText(title: string, text: string): Promise<void> {
   if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
@@ -117,10 +144,10 @@ async function shareOrWhatsappText(title: string, text: string): Promise<void> {
       await navigator.share({ title, text });
       return;
     } catch {
-      // Fallback ke WhatsApp jika dibatalkan atau tidak tersedia
+      // Fallback ke WhatsApp jika dibatalkan atau tidak didukung
     }
   }
-  const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  const waUrl = `[https://wa.me/?text=$](https://wa.me/?text=$){encodeURIComponent(text)}`;
   window.open(waUrl, "_blank", "noopener,noreferrer");
 }
 
@@ -386,21 +413,17 @@ function SignalBucketColumn({
   const active = list[safeIdx] ?? null;
 
   async function handleCopySetup(item: SignalItem) {
-    const text = buildSignalShareText(item);
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyTextToClipboard(buildSignalShareText(item));
+    if (ok) {
       setCopiedId(item.id);
       window.setTimeout(() => setCopiedId(null), 2200);
-    } catch {
-      // Fallback jika clipboard diblokir browser
     }
   }
 
   async function handleShareSetup(item: SignalItem) {
-    const text = buildSignalShareText(item);
     await shareOrWhatsappText(
-      `${item.symbol} ${item.orderType} · Golden Break Capital`,
-      text
+      `${item.symbol} ${item.orderType} — Golden Break Capital`,
+      buildSignalShareText(item)
     );
   }
 
@@ -780,15 +803,7 @@ function SignalBucketColumn({
           </div>
 
           {chartOpen && (
-            <SignalOhlcMiniChart
-              barsMap={barsMap}
-              defaultTf={active.tf}
-              entry={active.entry}
-              sl={active.sl}
-              tp={active.tp}
-              openTimeSec={active.timeSec}
-              dir={active.dir}
-            />
+            <SignalOhlcMiniChart barsMap="{barsMap}" defaultTf="{active.tf}" dir="{active.dir}" entry="{active.entry}" openTimeSec="{active.timeSec}" sl="{active.sl}" tp="{active.tp}"/>
           )}
         </div>
       )}
@@ -816,6 +831,7 @@ export function RealtimeSignalsSection({
   const [currentFcmToken, setCurrentFcmToken] = useState<string | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [testBusy, setTestBusy] = useState(false);
+  const [headerCopied, setHeaderCopied] = useState(false);
   const [pushMsg, setPushMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -923,28 +939,42 @@ export function RealtimeSignalsSection({
     }
   }
 
-  async function handleShareRadar() {
+  function buildRadarText(): string {
     const activeSignals = [...(running ?? []), ...(pending ?? [])];
-    let text: string;
     if (activeSignals.length > 0) {
-      text = activeSignals.map(buildSignalShareText).join("\n\n---\n\n");
-    } else if (recentAlerts.length > 0) {
+      return activeSignals.map(buildSignalShareText).join("\n\n---\n\n");
+    }
+    if (recentAlerts.length > 0) {
       const latest = recentAlerts[0];
-      text = [
-        "GOLDEN BREAK CAPITAL · VIP ALERT TERAKHIR",
-        `${accountLabel}${sessionNow ? ` · Sesi ${sessionNow}` : ""}`,
-        latest.title,
-        latest.body,
-      ].join("\n");
-    } else {
-      text = [
-        "GOLDEN BREAK CAPITAL · REALTIME SIGNAL RADAR",
-        `${accountLabel}${sessionNow ? ` · Sesi ${sessionNow}` : ""}`,
-        "Belum ada posisi aktif maupun pending order saat ini.",
+      return [
+        `*GOLDEN BREAK CAPITAL*`,
+        `*Update Terakhir (${accountLabel})*`,
+        ``,
+        `${latest.title}`,
+        `${latest.body}`,
       ].join("\n");
     }
+    return [
+      `*GOLDEN BREAK CAPITAL*`,
+      `*Radar Sinyal (${accountLabel})*`,
+      ``,
+      `Belum ada posisi aktif maupun pending order saat ini.`,
+    ].join("\n");
+  }
 
-    await shareOrWhatsappText(`Realtime Signal · ${accountLabel}`, text);
+  async function handleCopyRadar() {
+    const ok = await copyTextToClipboard(buildRadarText());
+    if (ok) {
+      setHeaderCopied(true);
+      window.setTimeout(() => setHeaderCopied(false), 2200);
+    }
+  }
+
+  async function handleShareRadar() {
+    await shareOrWhatsappText(
+      `Realtime Signal — ${accountLabel}`,
+      buildRadarText()
+    );
   }
 
   return (
@@ -955,7 +985,7 @@ export function RealtimeSignalsSection({
     >
       <div className="gb-section-head">
         <span className="gb-eyebrow">
-          <Icon name="trending-up" size={14} /> Realtime Signal
+          <Icon name="trending-up" size="{14}"/> Realtime Signal
         </span>
         <h2>Eksekusi &amp; Radar Sinyal Langsung</h2>
         <p>
@@ -976,8 +1006,8 @@ export function RealtimeSignalsSection({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <LevelBadge level="verified" size={15} />
-            <LevelBadge level="vip" size={15} />
+            <LevelBadge level="verified" size="{15}"/>
+            <LevelBadge level="vip" size="{15}"/>
             <b style={{ color: "#F2EFE8", fontSize: 14 }}>
               Signal Realtime Terkunci untuk Level Member
             </b>
@@ -986,9 +1016,9 @@ export function RealtimeSignalsSection({
             Daftar melalui broker/prop firm partner dan verifikasi nomor akun Anda untuk
             membuka akses sinyal real-time (Level Verified) atau Push Notification (Level VIP).
           </p>
-          <Link href={!user ? "/terminal" : "/partner"} className="btn btn-primary btn-sm">
+          <Link "/partner"} "/terminal" : ? className="btn btn-primary btn-sm" href="{!user">
             {!user ? "Masuk untuk Akses" : "Verifikasi Akun Partner"}{" "}
-            <Icon name="arrow-right" size={15} />
+            <Icon name="arrow-right" size="{15}"/>
           </Link>
         </div>
       ) : (
@@ -1005,7 +1035,6 @@ export function RealtimeSignalsSection({
             gap: 12,
           }}
         >
-          {/* Header Akun & Tombol Aksi Proporsional */}
           <div
             style={{
               display: "flex",
@@ -1033,9 +1062,28 @@ export function RealtimeSignalsSection({
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
-                flexShrink: 0,
+                flexWrap: "wrap",
               }}
             >
+              <button
+                type="button"
+                onClick={handleCopyRadar}
+                style={{
+                  padding: "6px 10px",
+                  borderRadius: 8,
+                  fontSize: 11,
+                  lineHeight: 1.2,
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                  border: "1px solid rgba(255,255,255,0.14)",
+                  background: "rgba(255,255,255,0.04)",
+                  color: headerCopied ? "#2DF5A3" : "#F2EFE8",
+                }}
+              >
+                {headerCopied ? "Tersalin" : "Salin"}
+              </button>
+
               <button
                 type="button"
                 onClick={handleShareRadar}
@@ -1047,9 +1095,9 @@ export function RealtimeSignalsSection({
                   fontWeight: 600,
                   whiteSpace: "nowrap",
                   cursor: "pointer",
-                  border: "1px solid rgba(255,255,255,0.14)",
-                  background: "rgba(255,255,255,0.04)",
-                  color: "#F2EFE8",
+                  border: "1px solid rgba(45, 245, 163, 0.35)",
+                  background: "rgba(45, 245, 163, 0.1)",
+                  color: "#2DF5A3",
                 }}
               >
                 Share
@@ -1106,25 +1154,8 @@ export function RealtimeSignalsSection({
                   </button>
                 </>
               ) : (
-                <Link
-                  href="/member"
-                  style={{
-                    padding: "6px 10px",
-                    borderRadius: 8,
-                    fontSize: 11,
-                    lineHeight: 1.2,
-                    fontWeight: 600,
-                    whiteSpace: "nowrap",
-                    textDecoration: "none",
-                    border: "1px solid rgba(197, 164, 109, 0.28)",
-                    background: "rgba(255,255,255,0.04)",
-                    color: "#C5A46D",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}
-                >
-                  <Icon name="lock" size={12} /> VIP Notif
+                <Link "#C5A46D", "1px "6px "center", "inline-flex", "none", "nowrap", "rgba(255,255,255,0.04)", 0.28)", 1.2, 109, 10px", 11, 164, 4, 600, 8, alignItems: background: border: borderRadius: color: display: fontSize: fontWeight: gap: href="/member" lineHeight: padding: rgba(197, solid style="{{" textDecoration: whiteSpace: }}>
+                  <Icon name="lock" size="{12}"/> VIP Notif
                 </Link>
               )}
             </div>
@@ -1146,7 +1177,6 @@ export function RealtimeSignalsSection({
             </div>
           )}
 
-          {/* Grid Sinyal Aktif & Pending */}
           {running === null || pending === null ? (
             <div className="skeleton" style={{ height: 120, borderRadius: 10 }} />
           ) : (
@@ -1157,29 +1187,12 @@ export function RealtimeSignalsSection({
                 gap: 10,
               }}
             >
-              <SignalBucketColumn
-                title="Sedang Berjalan"
-                subtitle="Posisi aktif yang sedang tereksekusi di MT5"
-                badgeText="Posisi"
-                badgeTone="live"
-                emptyText="Belum ada posisi aktif yang sedang berjalan saat ini."
-                list={running}
-                barsMap={barsMap}
-              />
+              <SignalBucketColumn badgeText="Posisi" badgeTone="live" barsMap="{barsMap}" emptyText="Belum ada posisi aktif yang sedang berjalan saat ini." list="{running}" subtitle="Posisi aktif yang sedang tereksekusi di MT5" title="Sedang Berjalan"/>
 
-              <SignalBucketColumn
-                title="Pending Order"
-                subtitle="Limit / Stop order yang masih aktif menunggu harga"
-                badgeText="Order"
-                badgeTone="pending"
-                emptyText="Belum ada pending limit / stop order aktif saat ini."
-                list={pending}
-                barsMap={barsMap}
-              />
+              <SignalBucketColumn badgeText="Order" badgeTone="pending" barsMap="{barsMap}" emptyText="Belum ada pending limit / stop order aktif saat ini." list="{pending}" subtitle="Limit / Stop order yang masih aktif menunggu harga" title="Pending Order"/>
             </div>
           )}
 
-          {/* Kolom Riwayat Signal & Notif */}
           <div
             style={{
               boxSizing: "border-box",
