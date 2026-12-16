@@ -62,20 +62,9 @@ function formatHoldingDuration(sec: number): string {
   if (mins < 1) return `${sec}d`;
   const hours = Math.floor(mins / 60);
   const remMins = mins % 60;
-  if (hours < 1) return `${mins}m`;
-  const days = Math.floor(hours / 24);
-  const remHours = hours % 24;
-  if (days >= 1) {
-    return remHours > 0 ? `${days}h ${remHours}j` : `${days}h`;
+  if (hours < 1) return `${mins}m`; const days = Math.floor(hours / 24); const remHours = hours \% 24; if (days >= 1) { return remHours > 0 ? `${days}h ${remHours}j` : `${days}h`;
   }
-  return remMins > 0 ? `${hours}j ${remMins}m` : `${hours}j`;
-}
-
-function formatRelativeTime(iso: string): string {
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return "";
-  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-  if (diffSec < 60) return `${diffSec}d lalu`;
+  return remMins > 0 ? `${hours}j${remMins}m` : `${hours}j`; }  function formatRelativeTime(iso: string): string { const ms = Date.parse(iso); if (!Number.isFinite(ms)) return ""; const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000)); if (diffSec < 60) return `${diffSec}d lalu`;
   const mins = Math.floor(diffSec / 60);
   if (mins < 60) return `${mins}m lalu`;
   const hrs = Math.floor(mins / 60);
@@ -95,15 +84,11 @@ function buildSignalShareText(item: SignalItem): string {
 
   const lines = [
     `*GOLDEN BREAK CAPITAL*`,
-    `*${item.symbol} — ${item.orderType}*`,
-    ``,
-    `Entry : ${formatPrice(item.entry)}`,
-    `SL : ${slText}`,
-    `TP : ${tpText}`,
+    `*${item.symbol} — ${item.orderType}*`, ``, `Entry : ${formatPrice(item.entry)}`,
+    `SL : ${slText}`, `TP : ${tpText}`,
   ];
 
-  if (item.rr) lines.push(`R:R : ${item.rr}`);
-  if (item.riskPct !== null) lines.push(`Risk : ${item.riskPct.toFixed(2)}%`);
+  if (item.rr) lines.push(`R:R : ${item.rr}`); if (item.riskPct !== null) lines.push(`Risk : ${item.riskPct.toFixed(2)}%`);
 
   lines.push(``, `Tetap jaga risk masing-masing.`);
 
@@ -147,7 +132,7 @@ async function shareOrWhatsappText(title: string, text: string): Promise<void> {
       // Fallback ke WhatsApp jika dibatalkan atau tidak didukung
     }
   }
-  const waUrl = `[https://wa.me/?text=$](https://wa.me/?text=$){encodeURIComponent(text)}`;
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
   window.open(waUrl, "_blank", "noopener,noreferrer");
 }
 
@@ -291,7 +276,7 @@ function SignalOhlcMiniChart({
       </div>
 
       <svg
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${W}${H}`}
         width="100%"
         style={{ display: "block", width: "100%", height: "auto" }}
       >
@@ -422,7 +407,7 @@ function SignalBucketColumn({
 
   async function handleShareSetup(item: SignalItem) {
     await shareOrWhatsappText(
-      `${item.symbol} ${item.orderType} — Golden Break Capital`,
+      `${item.symbol}${item.orderType} — Golden Break Capital`,
       buildSignalShareText(item)
     );
   }
@@ -509,187 +494,7 @@ function SignalBucketColumn({
             {list.map((item, idx) => {
               const pnlText =
                 item.floatingPct !== null
-                  ? ` · ${item.floatingPct >= 0 ? "+" : ""}${item.floatingPct.toFixed(2)}%`
-                  : "";
-              return (
-                <option key={item.id} value={idx}>
-                  #{idx + 1} · {item.symbol} {item.orderType} @ {formatPrice(item.entry)}
-                  {pnlText}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-      )}
-
-      {!active ? (
-        <div
-          style={{
-            padding: "12px 10px",
-            borderRadius: 8,
-            background: "#101214",
-            border: "1px solid rgba(255,255,255,0.05)",
-            fontSize: 11.5,
-            lineHeight: 1.45,
-            color: "#A5A7A8",
-          }}
-        >
-          {emptyText}
-        </div>
-      ) : (
-        <div
-          style={{
-            background: "#14171A",
-            border: "1px solid rgba(255,255,255,0.06)",
-            borderRadius: 10,
-            padding: 10,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 6,
-              marginBottom: 8,
-              flexWrap: "wrap",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-              <b style={{ color: "#F2EFE8", fontSize: 13.5 }}>{active.symbol}</b>
-              <span
-                style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  padding: "2px 6px",
-                  borderRadius: 5,
-                  lineHeight: 1.2,
-                  background:
-                    active.dir === "BUY"
-                      ? "rgba(45, 245, 163, 0.14)"
-                      : "rgba(255, 90, 115, 0.14)",
-                  color: active.dir === "BUY" ? "#2DF5A3" : "#FF5A73",
-                }}
-              >
-                {active.orderType}
-              </span>
-              {list.length > 1 && (
-                <span
-                  style={{
-                    fontSize: 10,
-                    padding: "2px 6px",
-                    borderRadius: 5,
-                    lineHeight: 1.2,
-                    background: "rgba(197, 164, 109, 0.14)",
-                    color: "#C5A46D",
-                  }}
-                >
-                  L#{active.layerIndex}
-                </span>
-              )}
-            </div>
-
-            <span
-              style={{
-                fontSize: 10.5,
-                color: "#A5A7A8",
-                fontFamily: "var(--font-mono, monospace)",
-              }}
-            >
-              {active.isOpenPosition ? "Hold " : "Wait "}
-              <b style={{ color: "#F2EFE8" }}>{formatHoldingDuration(active.holdingSec)}</b>
-            </span>
-          </div>
-
-          {active.missingSlTp && (
-            <div
-              style={{
-                marginBottom: 8,
-                padding: "6px 8px",
-                borderRadius: 7,
-                fontSize: 11,
-                background: "rgba(255, 90, 115, 0.12)",
-                border: "1px solid rgba(255, 90, 115, 0.35)",
-                color: "#FF8A9B",
-              }}
-            >
-              SL/TP Belum Dipasang — Gunakan Risk Management
-            </div>
-          )}
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-              gap: 6,
-              fontSize: 11.5,
-              paddingBottom: 8,
-              borderBottom: "1px solid rgba(255,255,255,0.06)",
-            }}
-          >
-            <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>Entry</span>
-              <b style={{ color: "#F2EFE8", fontFamily: "var(--font-mono, monospace)" }}>
-                {formatPrice(active.entry)}
-              </b>
-            </div>
-            <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>SL</span>
-              <b style={{ color: "#FF5A73", fontFamily: "var(--font-mono, monospace)" }}>
-                {formatPrice(active.sl)}
-              </b>
-              {active.slDistance !== null && (
-                <span
-                  style={{
-                    display: "block",
-                    fontSize: 9.5,
-                    color: "#A5A7A8",
-                    fontFamily: "var(--font-mono, monospace)",
-                  }}
-                >
-                  {active.slDistance} {active.distanceUnit}
-                </span>
-              )}
-            </div>
-            <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>TP</span>
-              <b style={{ color: "#2DF5A3", fontFamily: "var(--font-mono, monospace)" }}>
-                {formatPrice(active.tp)}
-              </b>
-              {active.tpDistance !== null && (
-                <span
-                  style={{
-                    display: "block",
-                    fontSize: 9.5,
-                    color: "#A5A7A8",
-                    fontFamily: "var(--font-mono, monospace)",
-                  }}
-                >
-                  {active.tpDistance} {active.distanceUnit}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-              gap: 6,
-              fontSize: 11.5,
-              paddingTop: 8,
-            }}
-          >
-            <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>R:R</span>
-              <b style={{ color: "#C5A46D", fontFamily: "var(--font-mono, monospace)" }}>
-                {active.rr ?? "—"}
-              </b>
-            </div>
-            <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>Risk</span>
-              <b style={{ color: "#F2EFE8", fontFamily: "var(--font-mono, monospace)" }}>
-                {active.riskPct !== null ? `${active.riskPct.toFixed(2)}%` : "—"}
+                  ? ` · ${item.floatingPct >= 0 ? "+" : ""}${item.floatingPct.toFixed(2)}\%` : ""; return ( <option key={item.id} value={idx}> #{idx + 1} · {item.symbol} {item.orderType} @ {formatPrice(item.entry)} {pnlText} </option> ); })} </select> </div> )}  {!active ? ( <div style={{ padding: "12px 10px", borderRadius: 8, background: "#101214", border: "1px solid rgba(255,255,255,0.05)", fontSize: 11.5, lineHeight: 1.45, color: "#A5A7A8", }} > {emptyText} </div> ) : ( <div style={{ background: "#14171A", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10, padding: 10, }} > <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 8, flexWrap: "wrap", }} > <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}> <b style={{ color: "#F2EFE8", fontSize: 13.5 }}>{active.symbol}</b> <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 6px", borderRadius: 5, lineHeight: 1.2, background: active.dir === "BUY" ? "rgba(45, 245, 163, 0.14)" : "rgba(255, 90, 115, 0.14)", color: active.dir === "BUY" ? "#2DF5A3" : "#FF5A73", }} > {active.orderType} </span> {list.length > 1 && ( <span style={{ fontSize: 10, padding: "2px 6px", borderRadius: 5, lineHeight: 1.2, background: "rgba(197, 164, 109, 0.14)", color: "#C5A46D", }} > L#{active.layerIndex} </span> )} </div>  <span style={{ fontSize: 10.5, color: "#A5A7A8", fontFamily: "var(--font-mono, monospace)", }} > {active.isOpenPosition ? "Hold " : "Wait "} <b style={{ color: "#F2EFE8" }}>{formatHoldingDuration(active.holdingSec)}</b> </span> </div>  {active.missingSlTp && ( <div style={{ marginBottom: 8, padding: "6px 8px", borderRadius: 7, fontSize: 11, background: "rgba(255, 90, 115, 0.12)", border: "1px solid rgba(255, 90, 115, 0.35)", color: "#FF8A9B", }} > SL/TP Belum Dipasang — Gunakan Risk Management </div> )}  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6, fontSize: 11.5, paddingBottom: 8, borderBottom: "1px solid rgba(255,255,255,0.06)", }} > <div> <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>Entry</span> <b style={{ color: "#F2EFE8", fontFamily: "var(--font-mono, monospace)" }}> {formatPrice(active.entry)} </b> </div> <div> <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>SL</span> <b style={{ color: "#FF5A73", fontFamily: "var(--font-mono, monospace)" }}> {formatPrice(active.sl)} </b> {active.slDistance !== null && ( <span style={{ display: "block", fontSize: 9.5, color: "#A5A7A8", fontFamily: "var(--font-mono, monospace)", }} > {active.slDistance} {active.distanceUnit} </span> )} </div> <div> <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>TP</span> <b style={{ color: "#2DF5A3", fontFamily: "var(--font-mono, monospace)" }}> {formatPrice(active.tp)} </b> {active.tpDistance !== null && ( <span style={{ display: "block", fontSize: 9.5, color: "#A5A7A8", fontFamily: "var(--font-mono, monospace)", }} > {active.tpDistance} {active.distanceUnit} </span> )} </div> </div>  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6, fontSize: 11.5, paddingTop: 8, }} > <div> <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>R:R</span> <b style={{ color: "#C5A46D", fontFamily: "var(--font-mono, monospace)" }}> {active.rr ?? "—"} </b> </div> <div> <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>Risk</span> <b style={{ color: "#F2EFE8", fontFamily: "var(--font-mono, monospace)" }}> {active.riskPct !== null ? `${active.riskPct.toFixed(2)}%` : "—"}
               </b>
             </div>
             <div>
@@ -729,15 +534,7 @@ function SignalBucketColumn({
             <div>
               {active.isOpenPosition && active.profitUsd !== null ? (
                 <span>
-                  {active.volume > 0 ? `${active.volume.toFixed(2)} lot · ` : ""}
-                  <b style={{ color: active.profitUsd >= 0 ? "#2DF5A3" : "#FF5A73" }}>
-                    {active.profitUsd >= 0 ? "+" : "-"}$
-                    {Math.abs(active.profitUsd).toFixed(2)}
-                  </b>
-                </span>
-              ) : (
-                <span>
-                  {active.volume > 0 ? `${active.volume.toFixed(2)} lot · ` : ""}#
+                  {active.volume > 0 ? `${active.volume.toFixed(2)} lot · ` : ""} <b style={{ color: active.profitUsd >= 0 ? "#2DF5A3" : "#FF5A73" }}> {active.profitUsd >= 0 ? "+" : "-"}$ {Math.abs(active.profitUsd).toFixed(2)} </b> </span> ) : ( <span> {active.volume > 0 ? `${active.volume.toFixed(2)} lot · ` : ""}#
                   {active.ticket}
                 </span>
               )}
@@ -803,7 +600,15 @@ function SignalBucketColumn({
           </div>
 
           {chartOpen && (
-            <SignalOhlcMiniChart barsMap="{barsMap}" defaultTf="{active.tf}" dir="{active.dir}" entry="{active.entry}" openTimeSec="{active.timeSec}" sl="{active.sl}" tp="{active.tp}"/>
+            <SignalOhlcMiniChart
+              barsMap={barsMap}
+              defaultTf={active.tf}
+              entry={active.entry}
+              sl={active.sl}
+              tp={active.tp}
+              openTimeSec={active.timeSec}
+              dir={active.dir}
+            />
           )}
         </div>
       )}
@@ -950,8 +755,7 @@ export function RealtimeSignalsSection({
         `*GOLDEN BREAK CAPITAL*`,
         `*Update Terakhir (${accountLabel})*`,
         ``,
-        `${latest.title}`,
-        `${latest.body}`,
+        `${latest.title}`, `${latest.body}`,
       ].join("\n");
     }
     return [
@@ -972,83 +776,7 @@ export function RealtimeSignalsSection({
 
   async function handleShareRadar() {
     await shareOrWhatsappText(
-      `Realtime Signal — ${accountLabel}`,
-      buildRadarText()
-    );
-  }
-
-  return (
-    <section
-      className="gb-section"
-      aria-label="Realtime Signal"
-      style={{ minWidth: 0, maxWidth: "100%" }}
-    >
-      <div className="gb-section-head">
-        <span className="gb-eyebrow">
-          <Icon name="trending-up" size="{14}"/> Realtime Signal
-        </span>
-        <h2>Eksekusi &amp; Radar Sinyal Langsung</h2>
-        <p>
-          Terbuka mulai level Verified. Member VIP mendapatkan notifikasi push otomatis
-          setiap sinyal dieksekusi.
-        </p>
-      </div>
-
-      {!canViewSignals ? (
-        <div
-          style={{
-            boxSizing: "border-box",
-            width: "100%",
-            padding: 16,
-            borderRadius: 14,
-            background: "linear-gradient(180deg, #1C2024 0%, #101214 100%)",
-            border: "1px solid rgba(197, 164, 109, 0.25)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <LevelBadge level="verified" size="{15}"/>
-            <LevelBadge level="vip" size="{15}"/>
-            <b style={{ color: "#F2EFE8", fontSize: 14 }}>
-              Signal Realtime Terkunci untuk Level Member
-            </b>
-          </div>
-          <p style={{ margin: "8px 0 12px", fontSize: 12.5, color: "#A5A7A8", lineHeight: 1.5 }}>
-            Daftar melalui broker/prop firm partner dan verifikasi nomor akun Anda untuk
-            membuka akses sinyal real-time (Level Verified) atau Push Notification (Level VIP).
-          </p>
-          <Link "/partner"} "/terminal" : ? className="btn btn-primary btn-sm" href="{!user">
-            {!user ? "Masuk untuk Akses" : "Verifikasi Akun Partner"}{" "}
-            <Icon name="arrow-right" size="{15}"/>
-          </Link>
-        </div>
-      ) : (
-        <div
-          style={{
-            boxSizing: "border-box",
-            width: "100%",
-            background: "linear-gradient(180deg, #16191D 0%, #101214 100%)",
-            border: "1px solid rgba(197, 164, 109, 0.24)",
-            borderRadius: 14,
-            padding: 14,
-            display: "flex",
-            flexDirection: "column",
-            gap: 12,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              flexWrap: "wrap",
-              paddingBottom: 10,
-              borderBottom: "1px solid rgba(255,255,255,0.08)",
-            }}
-          >
-            <div style={{ minWidth: 0 }}>
-              <b style={{ color: "#F2EFE8", fontSize: 13.5, lineHeight: 1.3, display: "block" }}>
-                {accountLabel} {sessionNow ? `· ${sessionNow}` : ""}
+      `Realtime Signal — ${accountLabel}`, buildRadarText() ); }  return ( <section className="gb-section" aria-label="Realtime Signal" style={{ minWidth: 0, maxWidth: "100\%" }} > <div className="gb-section-head"> <span className="gb-eyebrow"> <Icon name="trending-up" size={14} /> Realtime Signal </span> <h2>Eksekusi &amp; Radar Sinyal Langsung</h2> <p> Terbuka mulai level Verified. Member VIP mendapatkan notifikasi push otomatis setiap sinyal dieksekusi. </p> </div>  {!canViewSignals ? ( <div style={{ boxSizing: "border-box", width: "100\%", padding: 16, borderRadius: 14, background: "linear-gradient(180deg, #1C2024 0\%, #101214 100\%)", border: "1px solid rgba(197, 164, 109, 0.25)", }} > <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}> <LevelBadge level="verified" size={15} /> <LevelBadge level="vip" size={15} /> <b style={{ color: "#F2EFE8", fontSize: 14 }}> Signal Realtime Terkunci untuk Level Member </b> </div> <p style={{ margin: "8px 0 12px", fontSize: 12.5, color: "#A5A7A8", lineHeight: 1.5 }}> Daftar melalui broker/prop firm partner dan verifikasi nomor akun Anda untuk membuka akses sinyal real-time (Level Verified) atau Push Notification (Level VIP). </p> <Link href={!user ? "/terminal" : "/partner"} className="btn btn-primary btn-sm"> {!user ? "Masuk untuk Akses" : "Verifikasi Akun Partner"}{" "} <Icon name="arrow-right" size={15} /> </Link> </div> ) : ( <div style={{ boxSizing: "border-box", width: "100\%", background: "linear-gradient(180deg, #16191D 0\%, #101214 100\%)", border: "1px solid rgba(197, 164, 109, 0.24)", borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 12, }} > <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", paddingBottom: 10, borderBottom: "1px solid rgba(255,255,255,0.08)", }} > <div style={{ minWidth: 0 }}> <b style={{ color: "#F2EFE8", fontSize: 13.5, lineHeight: 1.3, display: "block" }}> {accountLabel} {sessionNow ? `· ${sessionNow}` : ""}
               </b>
               <span style={{ fontSize: 11, color: "#A5A7A8", lineHeight: 1.35, display: "block" }}>
                 {canUsePush
@@ -1154,8 +882,25 @@ export function RealtimeSignalsSection({
                   </button>
                 </>
               ) : (
-                <Link "#C5A46D", "1px "6px "center", "inline-flex", "none", "nowrap", "rgba(255,255,255,0.04)", 0.28)", 1.2, 109, 10px", 11, 164, 4, 600, 8, alignItems: background: border: borderRadius: color: display: fontSize: fontWeight: gap: href="/member" lineHeight: padding: rgba(197, solid style="{{" textDecoration: whiteSpace: }}>
-                  <Icon name="lock" size="{12}"/> VIP Notif
+                <Link
+                  href="/member"
+                  style={{
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    fontSize: 11,
+                    lineHeight: 1.2,
+                    fontWeight: 600,
+                    whiteSpace: "nowrap",
+                    textDecoration: "none",
+                    border: "1px solid rgba(197, 164, 109, 0.28)",
+                    background: "rgba(255,255,255,0.04)",
+                    color: "#C5A46D",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <Icon name="lock" size={12} /> VIP Notif
                 </Link>
               )}
             </div>
@@ -1187,9 +932,25 @@ export function RealtimeSignalsSection({
                 gap: 10,
               }}
             >
-              <SignalBucketColumn badgeText="Posisi" badgeTone="live" barsMap="{barsMap}" emptyText="Belum ada posisi aktif yang sedang berjalan saat ini." list="{running}" subtitle="Posisi aktif yang sedang tereksekusi di MT5" title="Sedang Berjalan"/>
+              <SignalBucketColumn
+                title="Sedang Berjalan"
+                subtitle="Posisi aktif yang sedang tereksekusi di MT5"
+                badgeText="Posisi"
+                badgeTone="live"
+                emptyText="Belum ada posisi aktif yang sedang berjalan saat ini."
+                list={running}
+                barsMap={barsMap}
+              />
 
-              <SignalBucketColumn badgeText="Order" badgeTone="pending" barsMap="{barsMap}" emptyText="Belum ada pending limit / stop order aktif saat ini." list="{pending}" subtitle="Limit / Stop order yang masih aktif menunggu harga" title="Pending Order"/>
+              <SignalBucketColumn
+                title="Pending Order"
+                subtitle="Limit / Stop order yang masih aktif menunggu harga"
+                badgeText="Order"
+                badgeTone="pending"
+                emptyText="Belum ada pending limit / stop order aktif saat ini."
+                list={pending}
+                barsMap={barsMap}
+              />
             </div>
           )}
 
