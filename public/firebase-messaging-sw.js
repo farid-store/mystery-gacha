@@ -15,16 +15,26 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || payload.data?.title || "Golden Break VIP Signal";
-  const options = {
-    body: payload.notification?.body || payload.data?.body || "Ada pembaruan sinyal trading VIP.",
+  if (payload?.notification) {
+    return;
+  }
+
+  const data = payload?.data || {};
+  const title = data.title || "Golden Break VIP Signal";
+  const body = data.body || "Ada pembaruan sinyal trading VIP.";
+  const targetUrl = data.url || "/";
+  const tag = data.tag || `gb-vip-${Date.now()}`;
+
+  return self.registration.showNotification(title, {
+    body,
+    tag,
+    renotify: true,
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-192.png",
     data: {
-      url: payload.data?.url || "/",
+      url: targetUrl,
     },
-  };
-  self.registration.showNotification(title, options);
+  });
 });
 
 self.addEventListener("notificationclick", (event) => {
