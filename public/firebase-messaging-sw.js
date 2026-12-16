@@ -22,7 +22,7 @@ messaging.onBackgroundMessage((payload) => {
   const data = payload?.data || {};
   const title = data.title || "Golden Break VIP Signal";
   const body = data.body || "Ada pembaruan sinyal trading VIP.";
-  const targetUrl = data.url || "/";
+  const targetUrl = new URL(data.url || "/", self.location.origin).href;
   const tag = data.tag || `gb-vip-${Date.now()}`;
 
   return self.registration.showNotification(title, {
@@ -39,7 +39,7 @@ messaging.onBackgroundMessage((payload) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = event.notification?.data?.url || "/";
+  const targetUrl = new URL(event.notification?.data?.url || "/", self.location.origin).href;
 
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
