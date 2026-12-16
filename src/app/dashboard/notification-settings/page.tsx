@@ -46,6 +46,7 @@ export default function NotificationSettingsPage() {
       {Object.entries(LABELS).map(([key,label])=><label className="row space" key={key}><span>{label}</span><input type="checkbox" checked={settings.categories[key]===true} onChange={e=>setSettings(s=>s?{...s,categories:{...s.categories,[key]:e.target.checked}}:s)}/></label>)}
     </section>
     <section className="card stack"><h2>Price Alert · Binance USDⓈ-M Perpetual</h2>
+      <p className="small">Otomatisasi belum dijadwalkan. Pengaturan ini hanya disimpan dan tidak akan mengirim alert otomatis sampai mekanisme pemicu diaktifkan di kemudian hari.</p>
       <label className="row space">Aktifkan price alert<input type="checkbox" checked={settings.priceAlerts.enabled} onChange={e=>setSettings(s=>s?{...s,priceAlerts:{...s.priceAlerts,enabled:e.target.checked}}:s)}/></label>
       <div className="grid">
         <label className="field">Periode pemantauan (menit)<select value={settings.priceAlerts.intervalMinutes} onChange={e=>setSettings(s=>s?{...s,priceAlerts:{...s.priceAlerts,intervalMinutes:Number(e.target.value)}}:s)}>{[1,5,15,30,60].map(n=><option key={n} value={n}>{n} menit</option>)}</select></label>
