@@ -59,6 +59,62 @@ function normalizeBarsMap(raw: unknown): Record<string, OhlcTuple[]> {
   return out;
 }
 
+function calcRrRatio(entry: number, sl: number, tp: number): string | null {
+  if (entry <= 0 || sl <= 0 || tp <= 0) return null;
+  const riskDist = Math.abs(entry - sl);
+  const rewardDist = Math.abs(tp - entry);
+  if (riskDist <= 0 || rewardDist <= 0) return null;
+  const ratio = rewardDist / riskDist;
+  return `1 : ${ratio.toFixed(2)}`;
+}
+
+function estimateContractSize(symbol: string): number {
+  const s = symbol.toUpperCase();
+  if (s.includes("XAU") || s.includes("GOLD")) return 100;
+  if (s.includes("XAG") || s.includes("SILVER")) return 5000;
+  if (s.includes("US100") || s.includes("NAS") || s.includes("US30") || s.includes("SPX")) return 1;
+  if (s.includes("BTC") || s.includes("ETH")) return 1;
+  return 100000;
+}
+
+function calcRiskPercent(
+  item: Record<string, unknown>,
+  symbol: string,
+  entry: number,
+  sl: number,
+  volume: number,
+  accountBase: number
+): number | null {
+  const explicit = Number(item.riskPct ?? item.riskPercent ?? NaN);
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+
+  if (accountBase <= 0 || entry <= 0 || sl <= 0 || volume <= 0) return null;
+  const riskMoney = Number(item.riskUsd ?? item.slMoney ?? NaN);
+  if (Number.isFinite(riskMoney) && riskMoney > 0) {
+    return (riskMoney / accountBase) * 100;
+  }
+
+  const dist = Math.abs(entry - sl);
+  if (dist <= 0) return null;
+  const contract = estimateContractSize(symbol);
+  const estLoss = dist * volume * contract;
+  const pct = (estLoss / accountBase) * 100;
+  return Number.isFinite(pct) && pct > 0 ? pct : null;
+}
+
+function formatOrderTypeLabel(rawType: string, dir: "BUY" | "SELL"): string {
+  const t = rawType.toUpperCase().replace(/_/g, " ").trim();
+  if (t.includes("BUY LIMIT")) return "BUY LIMIT";
+  if (t.includes("SELL LIMIT")) return "SELL LIMIT";
+  if (t.includes("BUY STOP LIMIT")) return "BUY STOP LIMIT";
+  if (t.includes("SELL STOP LIMIT")) return "SELL STOP LIMIT";
+  if (t.includes("BUY STOP")) return "BUY STOP";
+  if (t.includes("SELL STOP")) return "SELL STOP";
+  if (t.includes("LIMIT")) return `${dir} LIMIT`;
+  if (t.includes("STOP")) return `${dir} STOP`;
+  return `${dir} LIMIT`;
+}
+
 export async function GET(req: Request) {
   try {
     const decoded = await requireUser(req);
@@ -94,62 +150,146 @@ export async function GET(req: Request) {
         sessionNow: "",
         pushEnabled: Boolean(uData.pushEnabled),
         bars: {},
-        items: [],
+        running: [],
+        pending: [],
       });
     }
 
     const acc = accSnap.docs[0].data() as Record<string, unknown>;
     const nowSec = Math.floor(Date.now() / 1000);
 
+    const balance = Number(acc.balance ?? 0);
+    const equity = Number(acc.equity ?? 0);
+    const accountBase = balance > 0 ? balance : equity > 0 ? equity : 0;
+
     const positions = Array.isArray(acc.positions) ? acc.positions : [];
+    const rawOrders = Array.isArray(acc.orders)
+      ? acc.orders
+      : Array.isArray(acc.pendingOrders)
+        ? acc.pendingOrders
+        : Array.isArray(acc.limitOrders)
+          ? acc.limitOrders
+          : [];
     const sigList = Array.isArray(acc.sig) ? acc.sig : [];
     const bars = normalizeBarsMap(acc.bars);
 
-    const activeSignals = positions.map((p: Record<string, unknown>) => {
+    // 1. Posisi Sedang Berjalan (gabungan baru dieksekusi & berjalan)
+    const running = positions.map((p: Record<string, unknown>, idx: number) => {
       const openSec = Number(p.openTime ?? p.timeOpen ?? p.time ?? 0);
-      const ageSec = openSec > 0 ? Math.max(0, nowSec - openSec) : 9999;
-      const isFresh = ageSec <= 900;
-      const dir = String(p.type || "").toLowerCase().includes("buy") ? "BUY" : "SELL";
+      const holdingSec = openSec > 0 ? Math.max(0, nowSec - openSec) : 0;
+      const symbol = String(p.symbol || acc.symbol || "XAUUSD");
+      const dir: "BUY" | "SELL" = String(p.type || "")
+        .toLowerCase()
+        .includes("buy")
+        ? "BUY"
+        : "SELL";
+      const entry = Number(p.priceOpen ?? 0);
+      const sl = Number(p.sl ?? 0);
+      const tp = Number(p.tp ?? 0);
+      const volume = Number(p.volume ?? 0);
+      const profitUsd = Number(p.profit ?? 0);
+      const floatingPct = accountBase > 0 ? (profitUsd / accountBase) * 100 : null;
+      const riskPct = calcRiskPercent(p, symbol, entry, sl, volume, accountBase);
+      const rr = calcRrRatio(entry, sl, tp);
 
       return {
-        id: `pos-${String(p.ticket ?? Math.random())}`,
-        symbol: String(p.symbol || acc.symbol || "XAUUSD"),
+        id: `pos-${String(p.ticket ?? idx)}`,
+        ticket: String(p.ticket ?? idx + 1),
+        layerIndex: idx + 1,
+        symbol,
         dir,
-        status: isFresh ? "BARU DIEKSEKUSI" : "SEDANG BERJALAN",
-        statusKind: isFresh ? "fresh" : "running",
+        orderType: dir,
         tf: "M1",
-        entry: Number(p.priceOpen ?? 0),
-        sl: Number(p.sl ?? 0),
-        tp: Number(p.tp ?? 0),
-        profitUsd: Number(p.profit ?? 0),
-        volume: Number(p.volume ?? 0),
+        entry,
+        sl,
+        tp,
+        rr,
+        riskPct,
+        profitUsd,
+        floatingPct,
+        volume,
         timeSec: openSec,
+        holdingSec,
         isOpenPosition: true,
       };
     });
 
-    const radarSignals = sigList
+    // 2. Pending Order (Limit / Stop order MT5 + radar pending dari EA sig)
+    const pendingFromOrders = rawOrders.map((o: Record<string, unknown>, idx: number) => {
+      const setupSec = Number(o.timeSetup ?? o.openTime ?? o.time ?? o.ts ?? 0);
+      const holdingSec = setupSec > 0 ? Math.max(0, nowSec - setupSec) : 0;
+      const symbol = String(o.symbol || acc.symbol || "XAUUSD");
+      const rawType = String(o.type ?? o.orderType ?? o.cmd ?? "");
+      const dir: "BUY" | "SELL" = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
+      const orderType = formatOrderTypeLabel(rawType, dir);
+      const entry = Number(o.priceOpen ?? o.price ?? 0);
+      const sl = Number(o.sl ?? 0);
+      const tp = Number(o.tp ?? 0);
+      const volume = Number(o.volume ?? o.volumeInitial ?? 0);
+      const riskPct = calcRiskPercent(o, symbol, entry, sl, volume, accountBase);
+      const rr = calcRrRatio(entry, sl, tp);
+
+      return {
+        id: `ord-${String(o.ticket ?? o.id ?? idx)}`,
+        ticket: String(o.ticket ?? o.id ?? idx + 1),
+        layerIndex: idx + 1,
+        symbol,
+        dir,
+        orderType,
+        tf: String(o.tf || "M1").toUpperCase(),
+        entry,
+        sl,
+        tp,
+        rr,
+        riskPct,
+        profitUsd: null,
+        floatingPct: null,
+        volume,
+        timeSec: setupSec,
+        holdingSec,
+        isOpenPosition: false,
+      };
+    });
+
+    const pendingFromSig = sigList
       .filter((s: Record<string, unknown>) => s && (s.dir === "buy" || s.dir === "sell"))
       .slice(0, 4)
       .map((s: Record<string, unknown>, idx: number) => {
-        const dir = String(s.dir).toUpperCase() === "BUY" ? "BUY" : "SELL";
-        const stage = String(s.stage || "setup").toLowerCase();
+        const setupSec = Number(s.ts ?? 0);
+        const holdingSec = setupSec > 0 ? Math.max(0, nowSec - setupSec) : 0;
+        const symbol = String(s.symbol || acc.symbol || "XAUUSD");
+        const dir: "BUY" | "SELL" = String(s.dir).toUpperCase() === "BUY" ? "BUY" : "SELL";
+        const entry = Number(s.price ?? 0);
+        const sl = Number(s.sl ?? 0);
+        const tp = Number(s.tp ?? 0);
+        const rr = calcRrRatio(entry, sl, tp);
+
         return {
           id: `sig-${String(s.id ?? idx)}`,
-          symbol: String(s.symbol || acc.symbol || "XAUUSD"),
+          ticket: `EA-${idx + 1}`,
+          layerIndex: pendingFromOrders.length + idx + 1,
+          symbol,
           dir,
-          status: stage === "trigger" ? "BARU DIEKSEKUSI" : "SIAP EKSEKUSI",
-          statusKind: stage === "trigger" ? "fresh" : "pending",
+          orderType: formatOrderTypeLabel(String(s.orderType || "LIMIT"), dir),
           tf: String(s.tf || "M1").toUpperCase(),
-          entry: Number(s.price ?? 0),
-          sl: Number(s.sl ?? 0),
-          tp: Number(s.tp ?? 0),
+          entry,
+          sl,
+          tp,
+          rr,
+          riskPct: null,
           profitUsd: null,
-          volume: null,
-          timeSec: Number(s.ts ?? 0),
+          floatingPct: null,
+          volume: 0,
+          timeSec: setupSec,
+          holdingSec,
           isOpenPosition: false,
         };
       });
+
+    const pending = [...pendingFromOrders, ...pendingFromSig].map((item, i) => ({
+      ...item,
+      layerIndex: i + 1,
+    }));
 
     return NextResponse.json({
       accountLabel: String(acc.accountLabel || `MT5 ${accSnap.docs[0].id}`),
@@ -157,7 +297,8 @@ export async function GET(req: Request) {
       sessionNow: String(acc.sessionNow || ""),
       pushEnabled: Boolean(uData.pushEnabled),
       bars,
-      items: [...activeSignals, ...radarSignals].slice(0, 8),
+      running,
+      pending,
     });
   } catch (e) {
     return handleError(e);
