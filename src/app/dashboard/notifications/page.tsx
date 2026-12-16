@@ -27,6 +27,8 @@ export default function AdminNotificationsPage() {
   const [items, setItems] = useState<N[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testBusy, setTestBusy] = useState<string | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, string>>({});
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -71,6 +73,32 @@ export default function AdminNotificationsPage() {
     }
   }
 
+  async function testPush(cat: string, label: string) {
+    if (!user || !window.confirm(`Kirim push TEST kategori "${label}" ke semua user dengan token FCM aktif?`)) return;
+    setTestBusy(cat);
+    setTestResults((current) => ({ ...current, [cat]: "" }));
+    try {
+      const result = await apiFetch<{
+        eligibleTokens: number;
+        sentCount: number;
+        failedCount: number;
+        cleanedTokens: number;
+        message?: string;
+      }>(user, "/api/admin/notifications/test", {
+        method: "POST",
+        body: JSON.stringify({ category: cat }),
+      });
+      const summary = result.eligibleTokens === 0
+        ? (result.message || "Tidak ada token FCM aktif.")
+        : `Berhasil: ${result.sentCount} • Gagal: ${result.failedCount} • Token aktif: ${result.eligibleTokens}`;
+      setTestResults((current) => ({ ...current, [cat]: summary }));
+    } catch (err) {
+      setTestResults((current) => ({ ...current, [cat]: `Gagal: ${(err as Error).message}` }));
+    } finally {
+      setTestBusy(null);
+    }
+  }
+
   async function remove(id: string) {
     if (!user || !window.confirm("Hapus notifikasi ini dari semua inbox?")) return;
     try {
@@ -93,6 +121,31 @@ export default function AdminNotificationsPage() {
         <Link href="/dashboard/notification-settings" className="btn">Pengaturan Notifikasi</Link>
         <Link href="/dashboard" className="btn">← Dashboard</Link>
       </div>
+
+      <section className="card stack">
+        <h3>Uji Push Notification</h3>
+        <p className="small">
+          Setiap tombol mengirim push test ke semua token FCM aktif. Push akan menampilkan
+          label [SYSTEM TEST] dan tidak membuat entri di inbox atau menjalankan aksi reward.
+        </p>
+        {CATS.map(([cat, label]) => (
+          <div className="row space" key={cat}>
+            <span>{label}</span>
+            <div className="row">
+              {testResults[cat] && <span className="small muted">{testResults[cat]}</span>}
+              <button
+                type="button"
+                className="btn"
+                disabled={testBusy !== null}
+                onClick={() => testPush(cat, label)}
+              >
+                {testBusy === cat ? "Mengirim test..." : "Test"}
+              </button>
+            </div>
+          </div>
+        ))}
+        <p className="small muted">Catatan pada push: “Ini hanya test sistem, bukan notifikasi resmi.”</p>
+      </section>
 
       <form className="card stack" onSubmit={send}>
         <h3>Notifikasi baru (inbox semua pengguna)</h3>
