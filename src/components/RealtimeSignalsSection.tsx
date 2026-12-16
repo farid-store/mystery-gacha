@@ -93,19 +93,23 @@ function buildSignalShareText(item: SignalItem): string {
       ? `${formatPrice(item.tp)}${item.tpDistance ? ` (${item.tpDistance} ${item.distanceUnit})` : ""}`
       : "Belum dipasang";
 
-  return [
-    "GOLDEN BREAK CAPITAL · VIP SIGNAL",
-    `${item.symbol} · ${item.orderType}`,
-    `Entry: ${formatPrice(item.entry)}`,
-    `SL: ${slText}`,
-    `TP: ${tpText}`,
-    item.rr ? `R:R Ratio: ${item.rr}` : null,
-    item.riskPct !== null ? `Risk: ${item.riskPct.toFixed(2)}%` : null,
-    "Gunakan selalu manajemen risiko.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const lines = [
+    `*GOLDEN BREAK CAPITAL*`,
+    `*${item.symbol} — ${item.orderType}*`,
+    ``,
+    `Entry : ${formatPrice(item.entry)}`,
+    `SL : ${slText}`,
+    `TP : ${tpText}`,
+  ];
+
+  if (item.rr) lines.push(`R:R : ${item.rr}`);
+  if (item.riskPct !== null) lines.push(`Risk : ${item.riskPct.toFixed(2)}%`);
+
+  lines.push(``, `Tetap jaga risk masing-masing.`);
+
+  return lines.join("\n");
 }
+
 
 async function shareOrWhatsappText(title: string, text: string): Promise<void> {
   if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
