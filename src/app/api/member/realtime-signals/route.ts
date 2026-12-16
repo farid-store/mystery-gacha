@@ -5,61 +5,117 @@ import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
+const CACHE_TTL_MS = 15_000;
+const STALE_ALLOW_MS = 120_000;
+const STALE_SEC = 45;
+
+const FJ_PROJECT_ID = "funded-journey";
+const FJ_API_KEY = "AIzaSyBgg7ej9CMfb3XbVJynMvZ80mwEzmOv2VA";
+const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${FJ_PROJECT_ID}/databases/(default)/documents`;
+
 type OhlcTuple = [number, number, number, number, number, number];
+
+interface SignalItem {
+  id: string;
+  ticket: string;
+  layerIndex: number;
+  symbol: string;
+  dir: "BUY" | "SELL";
+  orderType: string;
+  tf: string;
+  entry: number;
+  currentPrice: number | null;
+  sl: number;
+  tp: number;
+  rr: string | null;
+  riskPct: number | null;
+  profitUsd: number | null;
+  floatingPct: number | null;
+  volume: number;
+  timeSec: number;
+  holdingSec: number;
+  isOpenPosition: boolean;
+}
+
+interface RealtimeSignalsPayload {
+  accountLabel: string;
+  updatedAt: number | null;
+  sessionNow: string;
+  bars: Record<string, OhlcTuple[]>;
+  running: SignalItem[];
+  pending: SignalItem[];
+}
+
+let cachedSignals: { at: number; data: RealtimeSignalsPayload | null } = {
+  at: 0,
+  data: null,
+};
+let inflightSignals: Promise<RealtimeSignalsPayload | null> | null = null;
 
 const SUPPORTED_TFS = ["M1", "M3", "M5", "M15", "M30", "H1", "H4"] as const;
 
-function toSec(t: unknown): number {
-  const n = Number(t ?? 0);
-  if (!Number.isFinite(n) || n <= 0) return 0;
-  return n >= 1e12 ? Math.floor(n / 1000) : Math.floor(n);
+function fromFsValue(val: unknown): unknown {
+  if (!val || typeof val !== "object") return null;
+  const v = val as Record<string, unknown>;
+  if ("nullValue" in v) return null;
+  if ("booleanValue" in v) return Boolean(v.booleanValue);
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return Number(v.doubleValue);
+  if ("stringValue" in v) return String(v.stringValue);
+  if ("timestampValue" in v) return Date.parse(String(v.timestampValue));
+  if ("mapValue" in v) {
+    const fields = ((v.mapValue as Record<string, unknown>)?.fields || {}) as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [k, fv] of Object.entries(fields)) {
+      out[k] = fromFsValue(fv);
+    }
+    return out;
+  }
+  if ("arrayValue" in v) {
+    const values = ((v.arrayValue as Record<string, unknown>)?.values || []) as unknown[];
+    return values.map(fromFsValue);
+  }
+  return null;
 }
 
-function normalizeBarsMap(raw: unknown): Record<string, OhlcTuple[]> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const src = raw as Record<string, unknown>;
-  const out: Record<string, OhlcTuple[]> = {};
-
-  for (const key of Object.keys(src)) {
-    const upper = key.trim().toUpperCase();
-    if (!SUPPORTED_TFS.includes(upper as (typeof SUPPORTED_TFS)[number])) continue;
-    const arr = src[key];
-    if (!Array.isArray(arr)) continue;
-
-    const cleaned = arr
-      .slice(-45)
-      .map((row): OhlcTuple | null => {
-        if (Array.isArray(row) && row.length >= 5) {
-          const sec = toSec(row[0]);
-          const o = Number(row[1]);
-          const h = Number(row[2]);
-          const l = Number(row[3]);
-          const c = Number(row[4]);
-          const v = Number(row[5] ?? 0);
-          if (sec <= 0 || ![o, h, l, c].every(Number.isFinite)) return null;
-          return [sec, o, h, l, c, Number.isFinite(v) ? v : 0];
-        }
-        if (row && typeof row === "object") {
-          const obj = row as Record<string, unknown>;
-          const sec = toSec(obj.t ?? obj.time ?? obj.ts ?? 0);
-          const o = Number(obj.o ?? obj.open ?? NaN);
-          const h = Number(obj.h ?? obj.high ?? NaN);
-          const l = Number(obj.l ?? obj.low ?? NaN);
-          const c = Number(obj.c ?? obj.close ?? NaN);
-          const v = Number(obj.v ?? obj.volume ?? obj.tick_volume ?? 0);
-          if (sec <= 0 || ![o, h, l, c].every(Number.isFinite)) return null;
-          return [sec, o, h, l, c, Number.isFinite(v) ? v : 0];
-        }
-        return null;
-      })
-      .filter((x): x is OhlcTuple => x !== null)
-      .sort((a, b) => a[0] - b[0]);
-
-    if (cleaned.length > 0) {
-      out[upper] = cleaned;
-    }
+function parseFsDoc(doc: Record<string, unknown>): { id: string; data: Record<string, unknown> } {
+  const name = String(doc.name || "");
+  const id = name.split("/").pop() || "";
+  const fields = (doc.fields || {}) as Record<string, unknown>;
+  const data: Record<string, unknown> = {};
+  for (const [k, fv] of Object.entries(fields)) {
+    data[k] = fromFsValue(fv);
   }
+  return { id, data };
+}
 
+function toMs(val: unknown): number {
+  if (!val) return 0;
+  if (typeof val === "number") return val < 1e12 ? val * 1000 : val;
+  const parsed = Date.parse(String(val));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function toSec(val: unknown): number {
+  const ms = toMs(val);
+  return ms > 0 ? Math.floor(ms / 1000) : 0;
+}
+
+function num(v: unknown, fallback = 0): number {
+  if (v === null || v === undefined) return fallback;
+  if (typeof v === "number") return Number.isFinite(v) ? v : fallback;
+  const cleaned = Number(String(v).replace(/[^0-9.eE+-]/g, ""));
+  return Number.isFinite(cleaned) ? cleaned : fallback;
+}
+
+function flattenAccount(raw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...raw };
+  if (raw.account && typeof raw.account === "object") {
+    const nested = raw.account as Record<string, unknown>;
+    Object.keys(nested).forEach((k) => {
+      if (out[k] == null) out[k] = nested[k];
+    });
+  }
   return out;
 }
 
@@ -78,6 +134,54 @@ function extractPendingOrders(acc: Record<string, unknown>): Record<string, unkn
     }
   }
   return [];
+}
+
+function normalizeBarsMap(raw: unknown): Record<string, OhlcTuple[]> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const src = raw as Record<string, unknown>;
+  const out: Record<string, OhlcTuple[]> = {};
+
+  for (const key of Object.keys(src)) {
+    const upper = key.trim().toUpperCase();
+    if (!SUPPORTED_TFS.includes(upper as (typeof SUPPORTED_TFS)[number])) continue;
+    const arr = src[key];
+    if (!Array.isArray(arr)) continue;
+
+    const cleaned = arr
+      .slice(-45)
+      .map((row): OhlcTuple | null => {
+        if (Array.isArray(row) && row.length >= 5) {
+          const sec = toSec(row[0]);
+          const o = num(row[1], NaN);
+          const h = num(row[2], NaN);
+          const l = num(row[3], NaN);
+          const c = num(row[4], NaN);
+          const v = num(row[5], 0);
+          if (sec <= 0 || ![o, h, l, c].every(Number.isFinite)) return null;
+          return [sec, o, h, l, c, v];
+        }
+        if (row && typeof row === "object") {
+          const obj = row as Record<string, unknown>;
+          const sec = toSec(obj.t ?? obj.time ?? obj.ts ?? 0);
+          const o = num(obj.o ?? obj.open, NaN);
+          const h = num(obj.h ?? obj.high, NaN);
+          const l = num(obj.l ?? obj.low, NaN);
+          const c = num(obj.c ?? obj.close, NaN);
+          const v = num(obj.v ?? obj.volume ?? obj.tick_volume, 0);
+          if (sec <= 0 || ![o, h, l, c].every(Number.isFinite)) return null;
+          return [sec, o, h, l, c, v];
+        }
+        return null;
+      })
+      .filter((x): x is OhlcTuple => x !== null)
+      .sort((a, b) => a[0] - b[0]);
+
+    if (cleaned.length > 0) {
+      out[upper] = cleaned;
+    }
+  }
+
+  return out;
 }
 
 function calcRrRatio(entry: number, sl: number, tp: number): string | null {
@@ -134,6 +238,157 @@ function formatOrderType(rawType: string, dir: "BUY" | "SELL"): string {
   return t || `${dir} LIMIT`;
 }
 
+function pickBestAccount(
+  docs: Array<{ id: string; data: Record<string, unknown> }>,
+  nowMs: number
+) {
+  if (!docs.length) return null;
+
+  const scored = docs.map(({ id, data: raw }) => {
+    const data = flattenAccount(raw);
+    const updatedMs = toMs(data.updatedAt);
+    const ageSec = updatedMs ? Math.max(0, Math.round((nowMs - updatedMs) / 1000)) : null;
+    const isLive = ageSec !== null && ageSec <= STALE_SEC;
+    const hasActivity =
+      (Array.isArray(data.positions) && data.positions.length > 0) ||
+      extractPendingOrders(data).length > 0;
+
+    return { id, data, updatedMs, isLive, hasActivity };
+  });
+
+  scored.sort((a, b) => {
+    if (a.hasActivity !== b.hasActivity) return a.hasActivity ? -1 : 1;
+    if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
+    return b.updatedMs - a.updatedMs;
+  });
+
+  return scored[0];
+}
+
+async function fetchRealtimeSignalsFromFj(nowMs: number): Promise<RealtimeSignalsPayload | null> {
+  const accRes = await fetch(
+    `${FIRESTORE_BASE}/accounts?pageSize=10&key=${FJ_API_KEY}`,
+    { cache: "no-store" }
+  );
+
+  if (!accRes.ok) {
+    throw new Error(`Firestore REST error ${accRes.status}`);
+  }
+
+  const accJson = (await accRes.json()) as { documents?: Record<string, unknown>[] };
+  const rawDocs = (accJson.documents || []).map(parseFsDoc);
+  const chosen = pickBestAccount(rawDocs, nowMs);
+  if (!chosen) return null;
+
+  const { id, data, updatedMs } = chosen;
+  const nowSec = Math.floor(nowMs / 1000);
+
+  const balance = num(data.balance, 0);
+  const equity = num(data.equity, balance);
+  const startBal = num(data.startingBalance ?? data.initialBalance, 0);
+  const accountBase =
+    balance > 0 ? balance : equity > 0 ? equity : startBal > 0 ? startBal : 0;
+
+  const positions = Array.isArray(data.positions) ? data.positions : [];
+  const rawPending = extractPendingOrders(data);
+  const bars = normalizeBarsMap(data.bars);
+
+  const running: SignalItem[] = positions.map((rawPos, idx) => {
+    const p = (rawPos && typeof rawPos === "object" ? rawPos : {}) as Record<string, unknown>;
+    const openSec = toSec(p.openTime ?? p.timeOpen ?? p.time ?? 0);
+    const heldFromField = num(p.heldSeconds, NaN);
+    const holdingSec =
+      openSec > 0
+        ? Math.max(0, nowSec - openSec)
+        : Number.isFinite(heldFromField) && heldFromField > 0
+          ? Math.round(heldFromField)
+          : 0;
+
+    const symbol = String(p.symbol || data.priceSymbol || data.symbol || "XAUUSD");
+    const rawType = String(p.type || "");
+    const dir: "BUY" | "SELL" = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
+    const entry = num(p.priceOpen ?? p.openPrice, 0);
+    const currentPrice = num(p.priceCurrent, 0);
+    const sl = num(p.sl, 0);
+    const tp = num(p.tp, 0);
+    const volume = num(p.volume, 0);
+    const profitUsd = num(p.profit, 0);
+    const floatingPct = accountBase > 0 ? (profitUsd / accountBase) * 100 : null;
+    const riskPct = calcRiskPercent(p, symbol, entry, sl, volume, accountBase);
+    const rr = calcRrRatio(entry, sl, tp);
+
+    return {
+      id: `pos-${String(p.ticket ?? idx)}`,
+      ticket: String(p.ticket ?? idx + 1),
+      layerIndex: idx + 1,
+      symbol,
+      dir,
+      orderType: dir,
+      tf: "M1",
+      entry,
+      currentPrice: currentPrice > 0 ? currentPrice : null,
+      sl,
+      tp,
+      rr,
+      riskPct,
+      profitUsd,
+      floatingPct,
+      volume,
+      timeSec: openSec,
+      holdingSec,
+      isOpenPosition: true,
+    };
+  });
+
+  const pending: SignalItem[] = rawPending.map((o, idx) => {
+    const setupSec = toSec(o.timeSetup ?? o.openTime ?? o.time ?? o.ts ?? 0);
+    const holdingSec = setupSec > 0 ? Math.max(0, nowSec - setupSec) : 0;
+    const symbol = String(o.symbol || data.priceSymbol || data.symbol || "XAUUSD");
+    const rawType = String(o.type ?? o.orderType ?? "");
+    const dir: "BUY" | "SELL" = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
+    const orderType = formatOrderType(rawType, dir);
+    const entry = num(o.price ?? o.priceOpen ?? o.openPrice, 0);
+    const sl = num(o.sl, 0);
+    const tp = num(o.tp, 0);
+    const volume = num(o.volume, 0);
+    const riskPct = calcRiskPercent(o, symbol, entry, sl, volume, accountBase);
+    const rr = calcRrRatio(entry, sl, tp);
+
+    return {
+      id: `ord-${String(o.ticket ?? idx)}`,
+      ticket: String(o.ticket ?? idx + 1),
+      layerIndex: idx + 1,
+      symbol,
+      dir,
+      orderType,
+      tf: "M1",
+      entry,
+      currentPrice: null,
+      sl,
+      tp,
+      rr,
+      riskPct,
+      profitUsd: null,
+      floatingPct: null,
+      volume,
+      timeSec: setupSec,
+      holdingSec,
+      isOpenPosition: false,
+    };
+  });
+
+  return {
+    accountLabel: String(
+      data.accountLabel || (data.login ? `MT5 ${data.login}` : `MT5 ${id}`)
+    ),
+    updatedAt: updatedMs || null,
+    sessionNow: String(data.sessionNow || "").replace(/^Sesi:\s*/i, ""),
+    bars,
+    running,
+    pending,
+  };
+}
+
 export async function GET(req: Request) {
   try {
     const decoded = await requireUser(req);
@@ -156,145 +411,41 @@ export async function GET(req: Request) {
       );
     }
 
-    const accSnap = await db
-      .collection("accounts")
-      .orderBy("updatedAt", "desc")
-      .limit(5)
-      .get();
+    const now = Date.now();
+    let payload: RealtimeSignalsPayload | null = null;
 
-    if (accSnap.empty) {
-      return NextResponse.json({
-        accountLabel: "MT5 Live",
-        updatedAt: null,
-        sessionNow: "",
-        pushEnabled: Boolean(uData.pushEnabled),
-        bars: {},
-        running: [],
-        pending: [],
-      });
+    if (cachedSignals.data && now - cachedSignals.at < CACHE_TTL_MS) {
+      payload = cachedSignals.data;
+    } else {
+      if (!inflightSignals) {
+        inflightSignals = fetchRealtimeSignalsFromFj(now)
+          .then((fresh) => {
+            cachedSignals = { at: Date.now(), data: fresh };
+            return fresh;
+          })
+          .finally(() => {
+            inflightSignals = null;
+          });
+      }
+
+      try {
+        payload = await inflightSignals;
+      } catch (err) {
+        console.error("GET /api/member/realtime-signals FJ REST error:", err);
+        if (cachedSignals.data && now - cachedSignals.at < STALE_ALLOW_MS) {
+          payload = cachedSignals.data;
+        }
+      }
     }
 
-    const docsData = accSnap.docs.map((d) => ({
-      id: d.id,
-      data: d.data() as Record<string, unknown>,
-    }));
-
-    // Utamakan dokumen akun yang sedang punya posisi terbuka atau pending order
-    const chosen =
-      docsData.find(({ data }) => {
-        const hasPos = Array.isArray(data.positions) && data.positions.length > 0;
-        const hasOrd = extractPendingOrders(data).length > 0;
-        return hasPos || hasOrd;
-      }) ?? docsData[0];
-
-    const acc = chosen.data;
-    const nowSec = Math.floor(Date.now() / 1000);
-
-    const balance = Number(acc.balance ?? 0);
-    const equity = Number(acc.equity ?? 0);
-    const startBal = Number(acc.startingBalance ?? acc.initialBalance ?? 0);
-    const accountBase =
-      balance > 0 ? balance : equity > 0 ? equity : startBal > 0 ? startBal : 0;
-
-    const positions = Array.isArray(acc.positions) ? acc.positions : [];
-    const rawPending = extractPendingOrders(acc);
-    const bars = normalizeBarsMap(acc.bars);
-
-    // 1. Posisi Sedang Berjalan (gabungan baru dieksekusi & sedang berjalan)
-    const running = positions.map((p: Record<string, unknown>, idx: number) => {
-      const openSec = toSec(p.openTime ?? p.timeOpen ?? p.time ?? 0);
-      const heldFromField = Number(p.heldSeconds ?? NaN);
-      const holdingSec =
-        openSec > 0
-          ? Math.max(0, nowSec - openSec)
-          : Number.isFinite(heldFromField) && heldFromField > 0
-            ? Math.round(heldFromField)
-            : 0;
-
-      const symbol = String(p.symbol || acc.priceSymbol || acc.symbol || "XAUUSD");
-      const rawType = String(p.type || "");
-      const dir: "BUY" | "SELL" = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
-      const entry = Number(p.priceOpen ?? p.openPrice ?? 0);
-      const currentPrice = Number(p.priceCurrent ?? 0);
-      const sl = Number(p.sl ?? 0);
-      const tp = Number(p.tp ?? 0);
-      const volume = Number(p.volume ?? 0);
-      const profitUsd = Number(p.profit ?? 0);
-      const floatingPct = accountBase > 0 ? (profitUsd / accountBase) * 100 : null;
-      const riskPct = calcRiskPercent(p, symbol, entry, sl, volume, accountBase);
-      const rr = calcRrRatio(entry, sl, tp);
-
-      return {
-        id: `pos-${String(p.ticket ?? idx)}`,
-        ticket: String(p.ticket ?? idx + 1),
-        layerIndex: idx + 1,
-        symbol,
-        dir,
-        orderType: dir,
-        tf: "M1",
-        entry,
-        currentPrice: currentPrice > 0 ? currentPrice : null,
-        sl,
-        tp,
-        rr,
-        riskPct,
-        profitUsd,
-        floatingPct,
-        volume,
-        timeSec: openSec,
-        holdingSec,
-        isOpenPosition: true,
-      };
-    });
-
-    // 2. Pending Order dari a.pendingOrders di akun.ts
-    const pending = rawPending.map((o: Record<string, unknown>, idx: number) => {
-      const setupSec = toSec(o.timeSetup ?? o.openTime ?? o.time ?? o.ts ?? 0);
-      const holdingSec = setupSec > 0 ? Math.max(0, nowSec - setupSec) : 0;
-      const symbol = String(o.symbol || acc.priceSymbol || acc.symbol || "XAUUSD");
-      const rawType = String(o.type ?? o.orderType ?? "");
-      const dir: "BUY" | "SELL" = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
-      const orderType = formatOrderType(rawType, dir);
-      const entry = Number(o.price ?? o.priceOpen ?? o.openPrice ?? 0);
-      const sl = Number(o.sl ?? 0);
-      const tp = Number(o.tp ?? 0);
-      const volume = Number(o.volume ?? 0);
-      const riskPct = calcRiskPercent(o, symbol, entry, sl, volume, accountBase);
-      const rr = calcRrRatio(entry, sl, tp);
-
-      return {
-        id: `ord-${String(o.ticket ?? idx)}`,
-        ticket: String(o.ticket ?? idx + 1),
-        layerIndex: idx + 1,
-        symbol,
-        dir,
-        orderType,
-        tf: "M1",
-        entry,
-        currentPrice: null,
-        sl,
-        tp,
-        rr,
-        riskPct,
-        profitUsd: null,
-        floatingPct: null,
-        volume,
-        timeSec: setupSec,
-        holdingSec,
-        isOpenPosition: false,
-      };
-    });
-
     return NextResponse.json({
-      accountLabel: String(
-        acc.accountLabel || (acc.login ? `MT5 ${acc.login}` : `MT5 ${chosen.id}`)
-      ),
-      updatedAt: acc.updatedAt ?? null,
-      sessionNow: String(acc.sessionNow || "").replace(/^Sesi:\s*/i, ""),
+      accountLabel: payload?.accountLabel ?? "MT5 Live",
+      updatedAt: payload?.updatedAt ?? null,
+      sessionNow: payload?.sessionNow ?? "",
       pushEnabled: Boolean(uData.pushEnabled),
-      bars,
-      running,
-      pending,
+      bars: payload?.bars ?? {},
+      running: payload?.running ?? [],
+      pending: payload?.pending ?? [],
     });
   } catch (e) {
     return handleError(e);
