@@ -7,7 +7,7 @@ const REF = () => adminDb().collection("notificationSettings").doc("global");
 const DEFAULTS = {
   categories: {
     account_security: true, membership_vip: true, trading_signals: true,
-    rewards_gacha: true, events_giveaways: true, announcements: true, custom: true, price_alert: true,
+    rewards_gacha: true, events_giveaways: true, announcements: true, new_challenges: true, reward_updates: true, custom: true, price_alert: true,
   },
   priceAlerts: {
     enabled: false,
