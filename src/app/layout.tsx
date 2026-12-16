@@ -14,10 +14,16 @@ const inter = Inter({ subsets: ["latin"], display: "swap" });
 export const metadata: Metadata = {
   title: `${BRAND.name} - ${BRAND.suffix}`,
   description: BRAND.tagline,
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: BRAND.name,
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#070a10",
+  themeColor: "#101214",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
