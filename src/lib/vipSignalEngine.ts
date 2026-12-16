@@ -1036,6 +1036,4 @@ export async function getRecentAlertFeed(limitCount = 15): Promise<AlertFeedEntr
     : [];
   return list.slice(0, limitCount);
 }
-```[cite: 2]
 
-Setelah disimpan dan di-push ke `main`, silakan cek kembali build Vercel serta jalankan pengujian notifikasi dan tampilan PWA.
