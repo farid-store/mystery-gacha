@@ -113,7 +113,7 @@ async function shareOrWhatsappText(title: string, text: string): Promise<void> {
       await navigator.share({ title, text });
       return;
     } catch {
-      // Lanjut fallback WhatsApp jika dibatalkan atau tidak didukung
+      // Fallback ke WhatsApp jika dibatalkan atau tidak tersedia
     }
   }
   const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -150,12 +150,12 @@ function SignalOhlcMiniChart({
     return (
       <div
         style={{
-          marginTop: 10,
-          padding: "12px",
-          borderRadius: 10,
+          marginTop: 8,
+          padding: 10,
+          borderRadius: 8,
           background: "#101214",
           border: "1px solid rgba(255,255,255,0.06)",
-          fontSize: 11.5,
+          fontSize: 11,
           color: "#A5A7A8",
         }}
       >
@@ -173,11 +173,11 @@ function SignalOhlcMiniChart({
   maxP += pad;
 
   const W = 440;
-  const H = 190;
+  const H = 180;
   const plotLeft = 10;
   const plotRight = 358;
-  const plotTop = 14;
-  const plotBottom = 172;
+  const plotTop = 12;
+  const plotBottom = 164;
   const plotW = plotRight - plotLeft;
   const plotH = plotBottom - plotTop;
 
@@ -207,8 +207,8 @@ function SignalOhlcMiniChart({
   return (
     <div
       style={{
-        marginTop: 10,
-        borderRadius: 10,
+        marginTop: 8,
+        borderRadius: 8,
         background: "#101214",
         border: "1px solid rgba(197, 164, 109, 0.22)",
         overflow: "hidden",
@@ -219,17 +219,17 @@ function SignalOhlcMiniChart({
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          padding: "6px 10px",
+          padding: "5px 8px",
           borderBottom: "1px solid rgba(255,255,255,0.06)",
           background: "#16191D",
           gap: 6,
           flexWrap: "wrap",
         }}
       >
-        <span style={{ fontSize: 11, color: "#A5A7A8" }}>
-          Live Replay OHLC · <b style={{ color: "#F2EFE8" }}>{tf}</b>
+        <span style={{ fontSize: 10.5, color: "#A5A7A8" }}>
+          Replay OHLC · <b style={{ color: "#F2EFE8" }}>{tf}</b>
         </span>
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
           {TF_OPTIONS.map((opt) => {
             const hasData = (barsMap[opt]?.length ?? 0) > 0;
             const active = tf === opt;
@@ -240,9 +240,9 @@ function SignalOhlcMiniChart({
                 disabled={!hasData}
                 onClick={() => setTf(opt)}
                 style={{
-                  padding: "2px 7px",
+                  padding: "2px 6px",
                   borderRadius: 5,
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: 600,
                   cursor: hasData ? "pointer" : "not-allowed",
                   border: active
@@ -406,12 +406,12 @@ function SignalBucketColumn({
         boxSizing: "border-box",
         minWidth: 0,
         background: "#1C2024",
-        border: "1px solid rgba(197, 164, 109, 0.2)",
-        borderRadius: 14,
-        padding: 14,
+        border: "1px solid rgba(197, 164, 109, 0.18)",
+        borderRadius: 12,
+        padding: 12,
         display: "flex",
         flexDirection: "column",
-        gap: 10,
+        gap: 8,
       }}
     >
       <div
@@ -420,20 +420,25 @@ function SignalBucketColumn({
           justifyContent: "space-between",
           alignItems: "center",
           gap: 8,
-          flexWrap: "wrap",
         }}
       >
-        <div>
-          <b style={{ color: "#F2EFE8", fontSize: 14, display: "block" }}>{title}</b>
-          <span style={{ fontSize: 11.5, color: "#A5A7A8" }}>{subtitle}</span>
+        <div style={{ minWidth: 0 }}>
+          <b style={{ color: "#F2EFE8", fontSize: 13, lineHeight: 1.3, display: "block" }}>
+            {title}
+          </b>
+          <span style={{ fontSize: 11, color: "#A5A7A8", lineHeight: 1.35, display: "block" }}>
+            {subtitle}
+          </span>
         </div>
 
         <span
           style={{
-            fontSize: 10.5,
+            flexShrink: 0,
+            fontSize: 10,
             fontWeight: 700,
-            padding: "3px 9px",
+            padding: "3px 8px",
             borderRadius: 99,
+            lineHeight: 1.2,
             background:
               badgeTone === "live"
                 ? "rgba(45, 245, 163, 0.14)"
@@ -450,12 +455,12 @@ function SignalBucketColumn({
           <label
             style={{
               display: "block",
-              fontSize: 11,
+              fontSize: 10.5,
               color: "#A5A7A8",
               marginBottom: 4,
             }}
           >
-            Pilih Layer / Posisi ({list.length} aktif):
+            Layer aktif ({list.length}):
           </label>
           <select
             value={safeIdx}
@@ -465,12 +470,12 @@ function SignalBucketColumn({
             }}
             style={{
               width: "100%",
-              padding: "7px 10px",
-              borderRadius: 8,
+              padding: "6px 8px",
+              borderRadius: 7,
               background: "#101214",
               color: "#F2EFE8",
-              border: "1px solid rgba(197, 164, 109, 0.35)",
-              fontSize: 12,
+              border: "1px solid rgba(197, 164, 109, 0.3)",
+              fontSize: 11,
               fontFamily: "var(--font-mono, monospace)",
             }}
           >
@@ -481,7 +486,7 @@ function SignalBucketColumn({
                   : "";
               return (
                 <option key={item.id} value={idx}>
-                  Layer #{idx + 1} · {item.symbol} {item.orderType} @ {formatPrice(item.entry)}
+                  #{idx + 1} · {item.symbol} {item.orderType} @ {formatPrice(item.entry)}
                   {pnlText}
                 </option>
               );
@@ -493,11 +498,12 @@ function SignalBucketColumn({
       {!active ? (
         <div
           style={{
-            padding: 16,
-            borderRadius: 10,
+            padding: "12px 10px",
+            borderRadius: 8,
             background: "#101214",
             border: "1px solid rgba(255,255,255,0.05)",
-            fontSize: 12.5,
+            fontSize: 11.5,
+            lineHeight: 1.45,
             color: "#A5A7A8",
           }}
         >
@@ -508,8 +514,8 @@ function SignalBucketColumn({
           style={{
             background: "#14171A",
             border: "1px solid rgba(255,255,255,0.06)",
-            borderRadius: 12,
-            padding: 12,
+            borderRadius: 10,
+            padding: 10,
           }}
         >
           <div
@@ -517,19 +523,20 @@ function SignalBucketColumn({
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              gap: 8,
-              marginBottom: 10,
+              gap: 6,
+              marginBottom: 8,
               flexWrap: "wrap",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <b style={{ color: "#F2EFE8", fontSize: 14.5 }}>{active.symbol}</b>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+              <b style={{ color: "#F2EFE8", fontSize: 13.5 }}>{active.symbol}</b>
               <span
                 style={{
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: 700,
-                  padding: "2px 7px",
-                  borderRadius: 6,
+                  padding: "2px 6px",
+                  borderRadius: 5,
+                  lineHeight: 1.2,
                   background:
                     active.dir === "BUY"
                       ? "rgba(45, 245, 163, 0.14)"
@@ -545,36 +552,35 @@ function SignalBucketColumn({
                     fontSize: 10,
                     padding: "2px 6px",
                     borderRadius: 5,
+                    lineHeight: 1.2,
                     background: "rgba(197, 164, 109, 0.14)",
                     color: "#C5A46D",
                   }}
                 >
-                  Layer #{active.layerIndex}
+                  L#{active.layerIndex}
                 </span>
               )}
             </div>
 
             <span
               style={{
-                fontSize: 11,
+                fontSize: 10.5,
                 color: "#A5A7A8",
                 fontFamily: "var(--font-mono, monospace)",
               }}
             >
-              {active.isOpenPosition ? "Hold: " : "Menunggu: "}
-              <b style={{ color: "#F2EFE8" }}>
-                {formatHoldingDuration(active.holdingSec)}
-              </b>
+              {active.isOpenPosition ? "Hold " : "Wait "}
+              <b style={{ color: "#F2EFE8" }}>{formatHoldingDuration(active.holdingSec)}</b>
             </span>
           </div>
 
           {active.missingSlTp && (
             <div
               style={{
-                marginBottom: 10,
-                padding: "7px 10px",
-                borderRadius: 8,
-                fontSize: 11.5,
+                marginBottom: 8,
+                padding: "6px 8px",
+                borderRadius: 7,
+                fontSize: 11,
                 background: "rgba(255, 90, 115, 0.12)",
                 border: "1px solid rgba(255, 90, 115, 0.35)",
                 color: "#FF8A9B",
@@ -589,23 +595,19 @@ function SignalBucketColumn({
               display: "grid",
               gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
               gap: 6,
-              fontSize: 12,
-              paddingBottom: 10,
+              fontSize: 11.5,
+              paddingBottom: 8,
               borderBottom: "1px solid rgba(255,255,255,0.06)",
             }}
           >
             <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
-                Entry
-              </span>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>Entry</span>
               <b style={{ color: "#F2EFE8", fontFamily: "var(--font-mono, monospace)" }}>
                 {formatPrice(active.entry)}
               </b>
             </div>
             <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
-                SL
-              </span>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>SL</span>
               <b style={{ color: "#FF5A73", fontFamily: "var(--font-mono, monospace)" }}>
                 {formatPrice(active.sl)}
               </b>
@@ -613,7 +615,7 @@ function SignalBucketColumn({
                 <span
                   style={{
                     display: "block",
-                    fontSize: 10,
+                    fontSize: 9.5,
                     color: "#A5A7A8",
                     fontFamily: "var(--font-mono, monospace)",
                   }}
@@ -623,9 +625,7 @@ function SignalBucketColumn({
               )}
             </div>
             <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
-                TP
-              </span>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>TP</span>
               <b style={{ color: "#2DF5A3", fontFamily: "var(--font-mono, monospace)" }}>
                 {formatPrice(active.tp)}
               </b>
@@ -633,7 +633,7 @@ function SignalBucketColumn({
                 <span
                   style={{
                     display: "block",
-                    fontSize: 10,
+                    fontSize: 9.5,
                     color: "#A5A7A8",
                     fontFamily: "var(--font-mono, monospace)",
                   }}
@@ -649,29 +649,25 @@ function SignalBucketColumn({
               display: "grid",
               gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
               gap: 6,
-              fontSize: 12,
-              paddingTop: 10,
+              fontSize: 11.5,
+              paddingTop: 8,
             }}
           >
             <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
-                R:R Ratio
-              </span>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>R:R</span>
               <b style={{ color: "#C5A46D", fontFamily: "var(--font-mono, monospace)" }}>
                 {active.rr ?? "—"}
               </b>
             </div>
             <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
-                Risk (%)
-              </span>
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>Risk</span>
               <b style={{ color: "#F2EFE8", fontFamily: "var(--font-mono, monospace)" }}>
                 {active.riskPct !== null ? `${active.riskPct.toFixed(2)}%` : "—"}
               </b>
             </div>
             <div>
-              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10.5 }}>
-                {active.isOpenPosition ? "Floating (%)" : "Status Order"}
+              <span style={{ color: "#A5A7A8", display: "block", fontSize: 10 }}>
+                {active.isOpenPosition ? "Floating" : "Status"}
               </span>
               {active.isOpenPosition && active.floatingPct !== null ? (
                 <b
@@ -684,21 +680,21 @@ function SignalBucketColumn({
                   {active.floatingPct.toFixed(2)}%
                 </b>
               ) : (
-                <b style={{ color: "#C5A46D", fontSize: 11.5 }}>Menunggu Trigger</b>
+                <b style={{ color: "#C5A46D", fontSize: 11 }}>Pending</b>
               )}
             </div>
           </div>
 
           <div
             style={{
-              marginTop: 10,
+              marginTop: 8,
               paddingTop: 8,
               borderTop: "1px solid rgba(255,255,255,0.06)",
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
               gap: 6,
-              fontSize: 11.5,
+              fontSize: 11,
               color: "#A5A7A8",
               flexWrap: "wrap",
             }}
@@ -714,21 +710,22 @@ function SignalBucketColumn({
                 </span>
               ) : (
                 <span>
-                  {active.volume > 0 ? `${active.volume.toFixed(2)} lot · ` : ""}
-                  #{active.ticket}
+                  {active.volume > 0 ? `${active.volume.toFixed(2)} lot · ` : ""}#
+                  {active.ticket}
                 </span>
               )}
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
               <button
                 type="button"
                 onClick={() => handleCopySetup(active)}
                 style={{
-                  padding: "4px 9px",
-                  borderRadius: 7,
-                  fontSize: 11,
+                  padding: "4px 8px",
+                  borderRadius: 6,
+                  fontSize: 10.5,
                   fontWeight: 600,
+                  lineHeight: 1.2,
                   cursor: "pointer",
                   border: "1px solid rgba(255,255,255,0.12)",
                   background: "rgba(255,255,255,0.04)",
@@ -742,10 +739,11 @@ function SignalBucketColumn({
                 type="button"
                 onClick={() => handleShareSetup(active)}
                 style={{
-                  padding: "4px 9px",
-                  borderRadius: 7,
-                  fontSize: 11,
+                  padding: "4px 8px",
+                  borderRadius: 6,
+                  fontSize: 10.5,
                   fontWeight: 600,
+                  lineHeight: 1.2,
                   cursor: "pointer",
                   border: "1px solid rgba(45, 245, 163, 0.35)",
                   background: "rgba(45, 245, 163, 0.1)",
@@ -759,10 +757,11 @@ function SignalBucketColumn({
                 type="button"
                 onClick={() => setChartOpen((v) => !v)}
                 style={{
-                  padding: "4px 9px",
-                  borderRadius: 7,
-                  fontSize: 11,
+                  padding: "4px 8px",
+                  borderRadius: 6,
+                  fontSize: 10.5,
                   fontWeight: 600,
+                  lineHeight: 1.2,
                   cursor: "pointer",
                   border: "1px solid rgba(197, 164, 109, 0.35)",
                   background: chartOpen
@@ -771,11 +770,7 @@ function SignalBucketColumn({
                   color: "#C5A46D",
                 }}
               >
-                {chartOpen
-                  ? "Tutup Chart"
-                  : active.isOpenPosition
-                    ? "Chart (M1)"
-                    : "Chart"}
+                {chartOpen ? "Tutup" : "Chart"}
               </button>
             </div>
           </div>
@@ -810,7 +805,7 @@ export function RealtimeSignalsSection({
   const [pending, setPending] = useState<SignalItem[] | null>(null);
   const [barsMap, setBarsMap] = useState<Record<string, OhlcTuple[]>>({});
   const [recentAlerts, setRecentAlerts] = useState<AlertFeedEntry[]>([]);
-  const [feedOpen, setFeedOpen] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(true);
   const [accountLabel, setAccountLabel] = useState("MT5 Live");
   const [sessionNow, setSessionNow] = useState("");
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -945,10 +940,7 @@ export function RealtimeSignalsSection({
       ].join("\n");
     }
 
-    await shareOrWhatsappText(
-      `Realtime Signal · ${accountLabel}`,
-      text
-    );
+    await shareOrWhatsappText(`Realtime Signal · ${accountLabel}`, text);
   }
 
   return (
@@ -973,26 +965,26 @@ export function RealtimeSignalsSection({
           style={{
             boxSizing: "border-box",
             width: "100%",
-            padding: 20,
-            borderRadius: 18,
+            padding: 16,
+            borderRadius: 14,
             background: "linear-gradient(180deg, #1C2024 0%, #101214 100%)",
-            border: "1px solid rgba(197, 164, 109, 0.28)",
+            border: "1px solid rgba(197, 164, 109, 0.25)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <LevelBadge level="verified" size={16} />
-            <LevelBadge level="vip" size={16} />
-            <b style={{ color: "#F2EFE8", fontSize: 15 }}>
+            <LevelBadge level="verified" size={15} />
+            <LevelBadge level="vip" size={15} />
+            <b style={{ color: "#F2EFE8", fontSize: 14 }}>
               Signal Realtime Terkunci untuk Level Member
             </b>
           </div>
-          <p style={{ margin: "8px 0 14px", fontSize: 13, color: "#A5A7A8", lineHeight: 1.55 }}>
+          <p style={{ margin: "8px 0 12px", fontSize: 12.5, color: "#A5A7A8", lineHeight: 1.5 }}>
             Daftar melalui broker/prop firm partner dan verifikasi nomor akun Anda untuk
             membuka akses sinyal real-time (Level Verified) atau Push Notification (Level VIP).
           </p>
-          <Link href={!user ? "/terminal" : "/partner"} className="btn btn-primary">
+          <Link href={!user ? "/terminal" : "/partner"} className="btn btn-primary btn-sm">
             {!user ? "Masuk untuk Akses" : "Verifikasi Akun Partner"}{" "}
-            <Icon name="arrow-right" size={16} />
+            <Icon name="arrow-right" size={15} />
           </Link>
         </div>
       ) : (
@@ -1001,41 +993,62 @@ export function RealtimeSignalsSection({
             boxSizing: "border-box",
             width: "100%",
             background: "linear-gradient(180deg, #16191D 0%, #101214 100%)",
-            border: "1px solid rgba(197, 164, 109, 0.28)",
-            borderRadius: 18,
-            padding: 18,
+            border: "1px solid rgba(197, 164, 109, 0.24)",
+            borderRadius: 14,
+            padding: 14,
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
           }}
         >
+          {/* Header Akun & Tombol Aksi Proporsional */}
           <div
             style={{
               display: "flex",
-              flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "space-between",
               gap: 10,
-              paddingBottom: 14,
+              flexWrap: "wrap",
+              paddingBottom: 10,
               borderBottom: "1px solid rgba(255,255,255,0.08)",
             }}
           >
             <div style={{ minWidth: 0 }}>
-              <b style={{ color: "#F2EFE8", fontSize: 15, display: "block" }}>
-                {accountLabel} {sessionNow ? `· Sesi ${sessionNow}` : ""}
+              <b style={{ color: "#F2EFE8", fontSize: 13.5, lineHeight: 1.3, display: "block" }}>
+                {accountLabel} {sessionNow ? `· ${sessionNow}` : ""}
               </b>
-              <span style={{ fontSize: 12, color: "#A5A7A8" }}>
+              <span style={{ fontSize: 11, color: "#A5A7A8", lineHeight: 1.35, display: "block" }}>
                 {canUsePush
-                  ? "Akses VIP: Signal Web + Push Notification"
-                  : "Akses Verified: Signal Web (Upgrade VIP untuk Push Notification)"}
+                  ? "VIP · Signal Web + Push Notif"
+                  : "Verified · Signal Web (VIP untuk Push Notif)"}
               </span>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                flexShrink: 0,
+              }}
+            >
               <button
                 type="button"
                 onClick={handleShareRadar}
-                className="btn btn-outline"
-                style={{ flexShrink: 0, fontSize: 12 }}
+                style={{
+                  padding: "6px 10px",
+                  borderRadius: 8,
+                  fontSize: 11,
+                  lineHeight: 1.2,
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                  border: "1px solid rgba(255,255,255,0.14)",
+                  background: "rgba(255,255,255,0.04)",
+                  color: "#F2EFE8",
+                }}
               >
-                Share Signal
+                Share
               </button>
 
               {canUsePush ? (
@@ -1044,29 +1057,70 @@ export function RealtimeSignalsSection({
                     type="button"
                     onClick={handleEnablePush}
                     disabled={pushBusy}
-                    className={pushEnabled ? "btn btn-outline" : "btn btn-primary"}
-                    style={{ flexShrink: 0 }}
+                    style={{
+                      padding: "6px 10px",
+                      borderRadius: 8,
+                      fontSize: 11,
+                      lineHeight: 1.2,
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                      cursor: pushBusy ? "not-allowed" : "pointer",
+                      border: pushEnabled
+                        ? "1px solid rgba(45, 245, 163, 0.35)"
+                        : "1px solid rgba(197, 164, 109, 0.45)",
+                      background: pushEnabled
+                        ? "rgba(45, 245, 163, 0.12)"
+                        : "rgba(197, 164, 109, 0.16)",
+                      color: pushEnabled ? "#2DF5A3" : "#C5A46D",
+                    }}
                   >
                     {pushBusy
-                      ? "Mengaktifkan..."
+                      ? "Aktifkan..."
                       : pushEnabled
-                        ? "Push Notif VIP Aktif"
-                        : "Aktifkan Push Notif VIP"}
+                        ? "Notif Aktif"
+                        : "Aktifkan Notif"}
                   </button>
 
                   <button
                     type="button"
                     onClick={handleTestPush}
                     disabled={testBusy}
-                    className="btn btn-outline"
-                    style={{ flexShrink: 0, fontSize: 12 }}
+                    style={{
+                      padding: "6px 10px",
+                      borderRadius: 8,
+                      fontSize: 11,
+                      lineHeight: 1.2,
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                      cursor: testBusy ? "not-allowed" : "pointer",
+                      border: "1px solid rgba(197, 164, 109, 0.28)",
+                      background: "rgba(255,255,255,0.04)",
+                      color: "#F2EFE8",
+                    }}
                   >
-                    {testBusy ? "Mengirim..." : "Kirim Tes Notif"}
+                    {testBusy ? "Tes..." : "Tes Notif"}
                   </button>
                 </>
               ) : (
-                <Link href="/member" className="btn btn-outline" style={{ flexShrink: 0 }}>
-                  <Icon name="lock" size={14} /> Push Notif (VIP)
+                <Link
+                  href="/member"
+                  style={{
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    fontSize: 11,
+                    lineHeight: 1.2,
+                    fontWeight: 600,
+                    whiteSpace: "nowrap",
+                    textDecoration: "none",
+                    border: "1px solid rgba(197, 164, 109, 0.28)",
+                    background: "rgba(255,255,255,0.04)",
+                    color: "#C5A46D",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <Icon name="lock" size={12} /> VIP Notif
                 </Link>
               )}
             </div>
@@ -1075,10 +1129,10 @@ export function RealtimeSignalsSection({
           {pushMsg && (
             <div
               style={{
-                marginTop: 12,
-                padding: "10px 12px",
-                borderRadius: 10,
-                fontSize: 12.5,
+                padding: "8px 10px",
+                borderRadius: 8,
+                fontSize: 11.5,
+                lineHeight: 1.4,
                 background: "rgba(197, 164, 109, 0.12)",
                 border: "1px solid rgba(197, 164, 109, 0.28)",
                 color: "#F2EFE8",
@@ -1088,15 +1142,15 @@ export function RealtimeSignalsSection({
             </div>
           )}
 
+          {/* Grid Sinyal Aktif & Pending */}
           {running === null || pending === null ? (
-            <div className="skeleton" style={{ height: 140, borderRadius: 12, marginTop: 14 }} />
+            <div className="skeleton" style={{ height: 120, borderRadius: 10 }} />
           ) : (
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-                gap: 12,
-                marginTop: 14,
+                gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                gap: 10,
               }}
             >
               <SignalBucketColumn
@@ -1121,51 +1175,77 @@ export function RealtimeSignalsSection({
             </div>
           )}
 
-          {recentAlerts.length > 0 && (
+          {/* Kolom Riwayat Signal & Notif */}
+          <div
+            style={{
+              boxSizing: "border-box",
+              background: "#1C2024",
+              border: "1px solid rgba(197, 164, 109, 0.18)",
+              borderRadius: 12,
+              padding: 12,
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+            }}
+          >
             <div
               style={{
-                marginTop: 14,
-                paddingTop: 12,
-                borderTop: "1px solid rgba(255,255,255,0.08)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: "#F2EFE8" }}>
-                  Riwayat Alert Terakhir ({recentAlerts.length})
+              <div>
+                <b style={{ color: "#F2EFE8", fontSize: 12.5, lineHeight: 1.3, display: "block" }}>
+                  Riwayat Signal &amp; Notif ({recentAlerts.length})
+                </b>
+                <span style={{ fontSize: 11, color: "#A5A7A8" }}>
+                  Log sinyal masuk, update SL/TP, BE, dan penutupan
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setFeedOpen((v) => !v)}
-                  style={{
-                    padding: "4px 10px",
-                    borderRadius: 7,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    border: "1px solid rgba(197, 164, 109, 0.3)",
-                    background: "rgba(255,255,255,0.04)",
-                    color: "#C5A46D",
-                  }}
-                >
-                  {feedOpen ? "Sembunyikan Riwayat" : "Lihat Riwayat Alert"}
-                </button>
               </div>
 
-              {feedOpen && (
+              <button
+                type="button"
+                onClick={() => setFeedOpen((v) => !v)}
+                style={{
+                  padding: "5px 9px",
+                  borderRadius: 7,
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  lineHeight: 1.2,
+                  cursor: "pointer",
+                  border: "1px solid rgba(197, 164, 109, 0.3)",
+                  background: "rgba(255,255,255,0.04)",
+                  color: "#C5A46D",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {feedOpen ? "Tutup" : "Buka"}
+              </button>
+            </div>
+
+            {feedOpen && (
+              recentAlerts.length === 0 ? (
                 <div
                   style={{
-                    marginTop: 10,
+                    padding: "10px",
+                    borderRadius: 8,
+                    background: "#101214",
+                    border: "1px solid rgba(255,255,255,0.05)",
+                    fontSize: 11.5,
+                    color: "#A5A7A8",
+                  }}
+                >
+                  Belum ada riwayat sinyal atau notifikasi tercatat.
+                </div>
+              ) : (
+                <div
+                  style={{
                     display: "flex",
                     flexDirection: "column",
-                    gap: 8,
-                    maxHeight: 280,
+                    gap: 6,
+                    maxHeight: 240,
                     overflowY: "auto",
                   }}
                 >
@@ -1173,8 +1253,8 @@ export function RealtimeSignalsSection({
                     <div
                       key={item.id}
                       style={{
-                        padding: "9px 11px",
-                        borderRadius: 10,
+                        padding: "8px 10px",
+                        borderRadius: 8,
                         background: "#14171A",
                         border: "1px solid rgba(255,255,255,0.06)",
                         display: "flex",
@@ -1184,14 +1264,16 @@ export function RealtimeSignalsSection({
                       }}
                     >
                       <div style={{ minWidth: 0 }}>
-                        <b style={{ color: "#F2EFE8", fontSize: 12, display: "block" }}>
+                        <b style={{ color: "#F2EFE8", fontSize: 11.5, display: "block" }}>
                           {item.title}
                         </b>
-                        <span style={{ color: "#A5A7A8", fontSize: 11.5 }}>{item.body}</span>
+                        <span style={{ color: "#A5A7A8", fontSize: 11, lineHeight: 1.35, display: "block" }}>
+                          {item.body}
+                        </span>
                       </div>
                       <span
                         style={{
-                          fontSize: 10.5,
+                          fontSize: 10,
                           color: "#A5A7A8",
                           whiteSpace: "nowrap",
                           fontFamily: "var(--font-mono, monospace)",
@@ -1202,9 +1284,9 @@ export function RealtimeSignalsSection({
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
-          )}
+              )
+            )}
+          </div>
         </div>
       )}
     </section>
