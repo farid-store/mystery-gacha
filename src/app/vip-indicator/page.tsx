@@ -1,18 +1,28 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { Icon } from "@/components/Icon";
+import { apiFetch } from "@/lib/api";
+import type { LevelKey } from "@/lib/brand";
 import { VipIndicatorPanel } from "@/components/VipIndicatorPanel";
 
 export default function VipIndicatorPage() {
   const { user, loading } = useAuth();
+  const [level, setLevel] = useState<LevelKey>("member");
+  const [isAdmin, setIsAdmin] = useState(false);
 
-  const rawLevel = (user as { level?: unknown } | null)?.level;
-  const userLevel =
-    rawLevel === "vip" || rawLevel === "verified" || rawLevel === "member"
-      ? rawLevel
-      : "member";
+  useEffect(() => {
+    if (!user) return;
+    apiFetch<{ level: LevelKey; isAdmin: boolean }>(user, "/api/member/me")
+      .then((m) => {
+        setLevel(m.level);
+        setIsAdmin(m.isAdmin);
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const effectiveLevel: LevelKey = isAdmin ? "vip" : level;
 
   return (
     <main
@@ -28,14 +38,14 @@ export default function VipIndicatorPage() {
     >
       <div style={{ marginBottom: 16 }}>
         <Link href="/terminal" className="btn btn-outline">
-          <Icon name="arrow-left" size={15} /> Kembali ke Terminal
+          ← Kembali ke Terminal
         </Link>
       </div>
 
       {loading ? (
         <div className="skeleton" style={{ height: 220, borderRadius: 18 }} />
       ) : (
-        <VipIndicatorPanel userLevel={userLevel} userEmail={user?.email} />
+        <VipIndicatorPanel userLevel={effectiveLevel} userEmail={user?.email} />
       )}
     </main>
   );
