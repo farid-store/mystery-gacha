@@ -6,7 +6,9 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { Icon, LevelBadge, type IconName } from "@/components/Icon";
 import { PartnerCard } from "@/components/PartnerCard";
 import { LiveAdminPortfolio } from "@/components/LiveAdminPortfolio";
-import { BRAND, LEVELS, LEVEL_RANK } from "@/lib/brand";
+import { apiFetch } from "@/lib/api";
+import { BRAND, LEVELS, LEVEL_RANK, levelInfo, type LevelKey } from "@/lib/brand";
+import { getViewAs, type ViewAs } from "@/lib/viewas";
 import type { Partner } from "@/lib/partner";
 import { MODULES } from "@/terminal/meta";
 
@@ -41,7 +43,7 @@ function buildTradingViewUrl(symbol: string, interval: IntervalKey) {
   return `https://s.tradingview.com/widgetembed/?${params.toString()}`;
 }
 
-function getToolHref(moduleKey: string) {
+function getUnlockedToolHref(moduleKey: string) {
   if (moduleKey === "golden-zone-vip") return "/vip-indicator";
   return "/terminal";
 }
@@ -138,6 +140,13 @@ const CHECKIN_BONUS = ["1x", "1,5x", "2x"];
 export default function HomePage() {
   const { user, loading } = useAuth();
   const [partners, setPartners] = useState<Partner[] | null>(null);
+  const [level, setLevel] = useState<LevelKey>("member");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [viewAs, setViewAs] = useState<ViewAs>("");
+
+  useEffect(() => {
+    setViewAs(getViewAs());
+  }, []);
 
   useEffect(() => {
     fetch("/api/member/partners")
@@ -145,6 +154,28 @@ export default function HomePage() {
       .then((d: { items: Partner[] }) => setPartners(d.items))
       .catch(() => setPartners([]));
   }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setLevel("member");
+      setIsAdmin(false);
+      return;
+    }
+    apiFetch<{ level: LevelKey; isAdmin: boolean }>(user, "/api/member/me")
+      .then((m) => {
+        setLevel(m.level);
+        setIsAdmin(m.isAdmin);
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const effectiveRank = !user
+    ? 0
+    : isAdmin
+      ? viewAs
+        ? LEVEL_RANK[viewAs]
+        : 99
+      : LEVEL_RANK[level];
 
   const tools = MODULES.filter((m) => m.ready);
 
@@ -224,11 +255,25 @@ export default function HomePage() {
         </div>
         <div className="gb-grid-tools">
           {tools.map((m) => {
-            const need = LEVELS.find((l) => l.key === m.minLevel) ?? LEVELS[0];
+            const need = levelInfo(m.minLevel);
+            const locked = LEVEL_RANK[m.minLevel] > effectiveRank;
+            const targetHref = !locked
+              ? getUnlockedToolHref(m.key)
+              : !user
+                ? "/terminal"
+                : need.key === "verified"
+                  ? "/partner"
+                  : "/member";
+
             return (
-              <Link key={m.key} href={getToolHref(m.key)} className="gb-feature">
+              <Link
+                key={m.key}
+                href={targetHref}
+                className={`gb-feature${locked ? " is-locked" : ""}`}
+                style={locked ? { opacity: 0.78 } : undefined}
+              >
                 <span className="gb-feature-icon">
-                  <Icon name={m.iconName} size={24} />
+                  <Icon name={locked ? "lock" : m.iconName} size={24} />
                 </span>
                 <h3>{m.title}</h3>
                 <p>{m.desc}</p>
@@ -236,11 +281,17 @@ export default function HomePage() {
                   <span className="gb-feature-meta">
                     <LevelBadge level={need.key} size={14} />
                     <span className="gb-muted">
-                      {need.key === "member" ? "Gratis" : "dan di atasnya"}
+                      {!locked
+                        ? need.key === "member"
+                          ? "Gratis"
+                          : "Terbuka"
+                        : !user
+                          ? "Masuk untuk akses"
+                          : `Butuh level ${need.name}`}
                     </span>
                   </span>
                   <span className="gb-feature-arrow" aria-hidden="true">
-                    <Icon name="arrow-right" size={16} />
+                    <Icon name={locked ? "lock" : "arrow-right"} size={16} />
                   </span>
                 </span>
               </Link>
