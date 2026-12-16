@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { FieldValue } from "firebase-admin/firestore";
+import { getMessaging } from "firebase-admin/messaging";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, isSuperAdmin, handleError } from "@/lib/auth/server";
 import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
@@ -6,8 +8,9 @@ import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
 export const dynamic = "force-dynamic";
 
 const CACHE_TTL_MS = 15_000;
-const STALE_ALLOW_MS = 120_000;
+const STALE_ALLOW_MS = 90_000;
 const STALE_SEC = 45;
+const OFFLINE_SEC = 120;
 
 const FJ_PROJECT_ID = "funded-journey";
 const FJ_API_KEY = "AIzaSyBgg7ej9CMfb3XbVJynMvZ80mwEzmOv2VA";
@@ -38,12 +41,40 @@ interface SignalItem {
 }
 
 interface RealtimeSignalsPayload {
+  accountId: string;
   accountLabel: string;
+  connectionStatus: "LIVE" | "STALE" | "OFFLINE";
   updatedAt: number | null;
   sessionNow: string;
   bars: Record<string, OhlcTuple[]>;
   running: SignalItem[];
   pending: SignalItem[];
+}
+
+interface TrackedPosSnapshot {
+  ticket: string;
+  symbol: string;
+  dir: "BUY" | "SELL";
+  entry: number;
+  sl: number;
+  tp: number;
+  lastPrice: number;
+  lastProfit: number;
+}
+
+interface TrackedOrdSnapshot {
+  ticket: string;
+  symbol: string;
+  orderType: string;
+  entry: number;
+  sl: number;
+  tp: number;
+}
+
+interface AutoAlertEvent {
+  key: string;
+  title: string;
+  body: string;
 }
 
 let cachedSignals: { at: number; data: RealtimeSignalsPayload | null } = {
@@ -97,8 +128,13 @@ function toMs(val: unknown): number {
 }
 
 function toSec(val: unknown): number {
-  const ms = toMs(val);
-  return ms > 0 ? Math.floor(ms / 1000) : 0;
+  if (!val) return 0;
+  const n = Number(val);
+  if (Number.isFinite(n) && n > 0) {
+    return n >= 1e12 ? Math.floor(n / 1000) : Math.floor(n);
+  }
+  const parsed = Date.parse(String(val));
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed / 1000) : 0;
 }
 
 function num(v: unknown, fallback = 0): number {
@@ -238,7 +274,7 @@ function formatOrderType(rawType: string, dir: "BUY" | "SELL"): string {
   return t || `${dir} LIMIT`;
 }
 
-function pickBestAccount(
+function pickLiveAccount(
   docs: Array<{ id: string; data: Record<string, unknown> }>,
   nowMs: number
 ) {
@@ -249,16 +285,15 @@ function pickBestAccount(
     const updatedMs = toMs(data.updatedAt);
     const ageSec = updatedMs ? Math.max(0, Math.round((nowMs - updatedMs) / 1000)) : null;
     const isLive = ageSec !== null && ageSec <= STALE_SEC;
-    const hasActivity =
-      (Array.isArray(data.positions) && data.positions.length > 0) ||
-      extractPendingOrders(data).length > 0;
+    const isStale = ageSec !== null && ageSec <= OFFLINE_SEC;
+    const eaOn = data.eaEnabled === true ? 1 : 0;
 
-    return { id, data, updatedMs, isLive, hasActivity };
+    return { id, data, updatedMs, ageSec, isLive, isStale, eaOn };
   });
 
   scored.sort((a, b) => {
-    if (a.hasActivity !== b.hasActivity) return a.hasActivity ? -1 : 1;
     if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
+    if (a.isLive && b.isLive && a.eaOn !== b.eaOn) return b.eaOn - a.eaOn;
     return b.updatedMs - a.updatedMs;
   });
 
@@ -277,11 +312,19 @@ async function fetchRealtimeSignalsFromFj(nowMs: number): Promise<RealtimeSignal
 
   const accJson = (await accRes.json()) as { documents?: Record<string, unknown>[] };
   const rawDocs = (accJson.documents || []).map(parseFsDoc);
-  const chosen = pickBestAccount(rawDocs, nowMs);
+  const chosen = pickLiveAccount(rawDocs, nowMs);
   if (!chosen) return null;
 
-  const { id, data, updatedMs } = chosen;
+  const { id, data, updatedMs, isLive, isStale } = chosen;
   const nowSec = Math.floor(nowMs / 1000);
+
+  const connectionStatus: "LIVE" | "STALE" | "OFFLINE" = isLive
+    ? "LIVE"
+    : isStale
+      ? "STALE"
+      : "OFFLINE";
+
+  const allowPositions = isLive || isStale;
 
   const balance = num(data.balance, 0);
   const equity = num(data.equity, balance);
@@ -289,8 +332,8 @@ async function fetchRealtimeSignalsFromFj(nowMs: number): Promise<RealtimeSignal
   const accountBase =
     balance > 0 ? balance : equity > 0 ? equity : startBal > 0 ? startBal : 0;
 
-  const positions = Array.isArray(data.positions) ? data.positions : [];
-  const rawPending = extractPendingOrders(data);
+  const positions = allowPositions && Array.isArray(data.positions) ? data.positions : [];
+  const rawPending = allowPositions ? extractPendingOrders(data) : [];
   const bars = normalizeBarsMap(data.bars);
 
   const running: SignalItem[] = positions.map((rawPos, idx) => {
@@ -308,7 +351,7 @@ async function fetchRealtimeSignalsFromFj(nowMs: number): Promise<RealtimeSignal
     const rawType = String(p.type || "");
     const dir: "BUY" | "SELL" = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
     const entry = num(p.priceOpen ?? p.openPrice, 0);
-    const currentPrice = num(p.priceCurrent, 0);
+    const currentPrice = num(p.priceCurrent ?? data.bid, 0);
     const sl = num(p.sl, 0);
     const tp = num(p.tp, 0);
     const volume = num(p.volume, 0);
@@ -378,15 +421,232 @@ async function fetchRealtimeSignalsFromFj(nowMs: number): Promise<RealtimeSignal
   });
 
   return {
+    accountId: id,
     accountLabel: String(
       data.accountLabel || (data.login ? `MT5 ${data.login}` : `MT5 ${id}`)
     ),
+    connectionStatus,
     updatedAt: updatedMs || null,
     sessionNow: String(data.sessionNow || "").replace(/^Sesi:\s*/i, ""),
     bars,
     running,
     pending,
   };
+}
+
+/**
+ * Deteksi otomatis:
+ * 1. Sinyal / Posisi baru masuk
+ * 2. Pending order baru dipasang
+ * 3. Posisi tertutup -> Kena TP atau Kena SL
+ * 4. Pending order dihapus / dibatalkan
+ */
+async function syncAndDispatchVipAlerts(
+  db: FirebaseFirestore.Firestore,
+  payload: RealtimeSignalsPayload
+) {
+  if (payload.connectionStatus !== "LIVE") return;
+
+  const stateRef = db.collection("system").doc("vipSignalTracker");
+  const snap = await stateRef.get();
+  const prev = (snap.data() || {}) as {
+    accountId?: string;
+    positions?: Record<string, TrackedPosSnapshot>;
+    pending?: Record<string, TrackedOrdSnapshot>;
+  };
+
+  const prevPosMap =
+    prev.accountId === payload.accountId && prev.positions ? prev.positions : {};
+  const prevOrdMap =
+    prev.accountId === payload.accountId && prev.pending ? prev.pending : {};
+
+  const nextPosMap: Record<string, TrackedPosSnapshot> = {};
+  const nextOrdMap: Record<string, TrackedOrdSnapshot> = {};
+  const events: AutoAlertEvent[] = [];
+
+  // Cek posisi aktif & posisi baru masuk
+  for (const r of payload.running) {
+    if (!r.ticket) continue;
+    nextPosMap[r.ticket] = {
+      ticket: r.ticket,
+      symbol: r.symbol,
+      dir: r.dir,
+      entry: r.entry,
+      sl: r.sl,
+      tp: r.tp,
+      lastPrice: r.currentPrice ?? r.entry,
+      lastProfit: r.profitUsd ?? 0,
+    };
+
+    if (!prevPosMap[r.ticket]) {
+      events.push({
+        key: `open:${payload.accountId}:${r.ticket}`,
+        title: `Sinyal Masuk · ${r.symbol} ${r.dir}`,
+        body: `Entry ${r.entry} · SL ${r.sl || "—"} · TP ${r.tp || "—"}${
+          r.rr ? ` · R:R ${r.rr}` : ""
+        }`,
+      });
+    }
+  }
+
+  // Cek pending order aktif & order baru dipasang
+  for (const o of payload.pending) {
+    if (!o.ticket) continue;
+    nextOrdMap[o.ticket] = {
+      ticket: o.ticket,
+      symbol: o.symbol,
+      orderType: o.orderType,
+      entry: o.entry,
+      sl: o.sl,
+      tp: o.tp,
+    };
+
+    if (!prevOrdMap[o.ticket]) {
+      events.push({
+        key: `ord_new:${payload.accountId}:${o.ticket}`,
+        title: `Pending Order · ${o.symbol} ${o.orderType}`,
+        body: `Entry ${o.entry} · SL ${o.sl || "—"} · TP ${o.tp || "—"}`,
+      });
+    }
+  }
+
+  // Cek posisi yang menghilang -> Kena TP atau Kena SL
+  for (const [ticket, oldPos] of Object.entries(prevPosMap)) {
+    if (nextPosMap[ticket]) continue;
+
+    const hitTpByPrice =
+      oldPos.tp > 0 &&
+      oldPos.lastPrice > 0 &&
+      ((oldPos.dir === "BUY" && oldPos.lastPrice >= oldPos.tp) ||
+        (oldPos.dir === "SELL" && oldPos.lastPrice <= oldPos.tp));
+
+    const hitSlByPrice =
+      oldPos.sl > 0 &&
+      oldPos.lastPrice > 0 &&
+      ((oldPos.dir === "BUY" && oldPos.lastPrice <= oldPos.sl) ||
+        (oldPos.dir === "SELL" && oldPos.lastPrice >= oldPos.sl));
+
+    const isTp = oldPos.lastProfit > 0 || hitTpByPrice;
+    const isSl = !isTp && (oldPos.lastProfit < 0 || hitSlByPrice);
+
+    if (isTp) {
+      events.push({
+        key: `tp:${payload.accountId}:${ticket}`,
+        title: `Kena TP · ${oldPos.symbol} ${oldPos.dir}`,
+        body: `Target tercapai @ ${oldPos.tp || oldPos.lastPrice} (Entry ${oldPos.entry})`,
+      });
+    } else if (isSl) {
+      events.push({
+        key: `sl:${payload.accountId}:${ticket}`,
+        title: `Kena SL · ${oldPos.symbol} ${oldPos.dir}`,
+        body: `Stop Loss tersentuh @ ${oldPos.sl || oldPos.lastPrice} (Entry ${oldPos.entry})`,
+      });
+    }
+  }
+
+  // Cek pending order yang menghilang -> Order dihapus / dibatalkan
+  for (const [ticket, oldOrd] of Object.entries(prevOrdMap)) {
+    if (nextOrdMap[ticket]) continue;
+    events.push({
+      key: `ord_del:${payload.accountId}:${ticket}`,
+      title: `Order Dihapus · ${oldOrd.symbol} ${oldOrd.orderType}`,
+      body: `Pending order @ ${oldOrd.entry} (#${ticket}) telah dihapus/dibatalkan.`,
+    });
+  }
+
+  await stateRef.set(
+    {
+      accountId: payload.accountId,
+      positions: nextPosMap,
+      pending: nextOrdMap,
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: false }
+  );
+
+  if (events.length === 0) return;
+
+  const vipSnap = await db
+    .collection("users")
+    .where("level", "==", "vip")
+    .where("pushEnabled", "==", true)
+    .limit(200)
+    .get();
+
+  const tokenToUids = new Map<string, Set<string>>();
+  vipSnap.forEach((doc) => {
+    const d = doc.data() as { fcmTokens?: unknown };
+    if (!Array.isArray(d.fcmTokens)) return;
+    for (const rawTok of d.fcmTokens) {
+      if (typeof rawTok !== "string") continue;
+      const t = rawTok.trim();
+      if (!t) continue;
+      const set = tokenToUids.get(t) ?? new Set<string>();
+      set.add(doc.id);
+      tokenToUids.set(t, set);
+    }
+  });
+
+  const tokens = Array.from(tokenToUids.keys());
+  if (tokens.length === 0) return;
+
+  const messaging = getMessaging();
+
+  for (const ev of events.slice(0, 4)) {
+    const res = await messaging.sendEachForMulticast({
+      tokens,
+      notification: { title: ev.title, body: ev.body },
+      data: { url: "/", eventKey: ev.key },
+      webpush: {
+        headers: { Urgency: "high" },
+        notification: {
+          title: ev.title,
+          body: ev.body,
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
+          tag: ev.key,
+        },
+        fcmOptions: { link: "/" },
+      },
+      apns: {
+        headers: { "apns-priority": "10" },
+        payload: {
+          aps: {
+            alert: { title: ev.title, body: ev.body },
+            sound: "default",
+          },
+        },
+      },
+    });
+
+    const staleByUid = new Map<string, string[]>();
+    res.responses.forEach((item, idx) => {
+      if (item.success) return;
+      const code = item.error?.code || "";
+      if (
+        code === "messaging/registration-token-not-registered" ||
+        code === "messaging/invalid-registration-token"
+      ) {
+        const dead = tokens[idx];
+        tokenToUids.get(dead)?.forEach((uid) => {
+          const arr = staleByUid.get(uid) ?? [];
+          arr.push(dead);
+          staleByUid.set(uid, arr);
+        });
+      }
+    });
+
+    if (staleByUid.size > 0) {
+      await Promise.all(
+        Array.from(staleByUid.entries()).map(([uid, deadTokens]) =>
+          db
+            .collection("users")
+            .doc(uid)
+            .set({ fcmTokens: FieldValue.arrayRemove(...deadTokens) }, { merge: true })
+        )
+      );
+    }
+  }
 }
 
 export async function GET(req: Request) {
@@ -419,8 +679,13 @@ export async function GET(req: Request) {
     } else {
       if (!inflightSignals) {
         inflightSignals = fetchRealtimeSignalsFromFj(now)
-          .then((fresh) => {
+          .then(async (fresh) => {
             cachedSignals = { at: Date.now(), data: fresh };
+            if (fresh) {
+              await syncAndDispatchVipAlerts(db, fresh).catch((err) =>
+                console.error("Auto VIP alert dispatch error:", err)
+              );
+            }
             return fresh;
           })
           .finally(() => {
@@ -440,6 +705,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       accountLabel: payload?.accountLabel ?? "MT5 Live",
+      connectionStatus: payload?.connectionStatus ?? "OFFLINE",
       updatedAt: payload?.updatedAt ?? null,
       sessionNow: payload?.sessionNow ?? "",
       pushEnabled: Boolean(uData.pushEnabled),
