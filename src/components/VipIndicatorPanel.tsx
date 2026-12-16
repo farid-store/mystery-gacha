@@ -1,14 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
 import { Icon, LevelBadge } from "@/components/Icon";
 import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
 
-const TV_SCRIPT_URL =
-  "https://www.tradingview.com/script/wBNwPPdk-Golden-Zone-Confluence-SMC-OTE-FVG/";
+type RequestStatus = "loading" | "none" | "pending" | "approved" | "rejected";
 
 export function VipIndicatorPanel({
   userLevel,
@@ -19,10 +18,39 @@ export function VipIndicatorPanel({
 }) {
   const { user } = useAuth();
   const isVip = Boolean(user) && LEVEL_RANK[userLevel] >= LEVEL_RANK.vip;
+
+  const [status, setStatus] = useState<RequestStatus>("loading");
   const [tvUsername, setTvUsername] = useState("");
+  const [reviewReason, setReviewReason] = useState("");
+  const [scriptUrl, setScriptUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (!user || !isVip) return;
+    let active = true;
+
+    apiFetch<{
+      status: Exclude<RequestStatus, "loading">;
+      tvUsername: string;
+      reviewReason: string;
+      scriptUrl: string | null;
+    }>(user, "/api/member/vip-indicator")
+      .then((res) => {
+        if (!active) return;
+        setStatus(res.status);
+        setTvUsername(res.tvUsername || "");
+        setReviewReason(res.reviewReason || "");
+        setScriptUrl(res.scriptUrl);
+      })
+      .catch(() => {
+        if (active) setStatus("none");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user, isVip]);
 
   async function handleRequestAccess(e: React.FormEvent) {
     e.preventDefault();
@@ -32,12 +60,18 @@ export function VipIndicatorPanel({
     setSaving(true);
     setErrorMsg(null);
     try {
-      await apiFetch(user, "/api/member/vip-indicator", {
+      const res = await apiFetch<{
+        status: "pending";
+        tvUsername: string;
+        scriptUrl: string | null;
+      }>(user, "/api/member/vip-indicator", {
         method: "POST",
         body: JSON.stringify({ tvUsername: clean }),
       });
-      setTvUsername(clean);
-      setSubmitted(true);
+      setTvUsername(res.tvUsername);
+      setStatus(res.status);
+      setReviewReason("");
+      setScriptUrl(res.scriptUrl);
     } catch (err) {
       setErrorMsg((err as Error).message);
     } finally {
@@ -111,68 +145,141 @@ export function VipIndicatorPanel({
           </p>
         </div>
 
-        <a
-          href={TV_SCRIPT_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-primary"
-          style={{ flexShrink: 0 }}
-        >
-          Buka di TradingView <Icon name="arrow-right" size={16} />
-        </a>
-      </div>
-
-      <div style={{ marginTop: 16 }}>
-        <form
-          onSubmit={handleRequestAccess}
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 10,
-            alignItems: "center",
-          }}
-        >
-          <input
-            type="text"
-            required
-            disabled={saving}
-            value={tvUsername}
-            onChange={(e) => {
-              setTvUsername(e.target.value);
-              setSubmitted(false);
-              setErrorMsg(null);
-            }}
-            placeholder="Masukkan username TradingView Anda"
+        {status === "approved" && scriptUrl ? (
+          <a
+            href={scriptUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-primary"
+            style={{ flexShrink: 0 }}
+          >
+            Buka di TradingView <Icon name="arrow-right" size={16} />
+          </a>
+        ) : (
+          <span
             style={{
-              flex: "1 1 220px",
-              minWidth: 0,
-              padding: "10px 14px",
+              flexShrink: 0,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "8px 12px",
               borderRadius: 10,
-              border: "1px solid rgba(255,255,255,0.14)",
-              background: "#1C2024",
-              color: "#F2EFE8",
-              fontSize: 13,
+              fontSize: 12,
+              fontWeight: 600,
+              background: "rgba(197, 164, 109, 0.12)",
+              border: "1px solid rgba(197, 164, 109, 0.28)",
+              color: "#C5A46D",
             }}
-          />
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? "Mengirim..." : "Ajukan Aktivasi Script"}
-          </button>
-        </form>
-
-        {errorMsg && (
-          <p style={{ marginTop: 10, fontSize: 12.5, color: "#FF5A73" }}>
-            {errorMsg}
-          </p>
-        )}
-
-        {submitted && (
-          <p style={{ marginTop: 10, fontSize: 12.5, color: "#2DF5A3" }}>
-            Permintaan aktivasi untuk username <b>{tvUsername}</b>{" "}
-            {userEmail ? `(${userEmail})` : ""} masuk ke antrean review admin. Cek tab{" "}
-            <i>Invite-only scripts</i> di TradingView setelah disetujui.
-          </p>
+          >
+            <Icon name="lock" size={14} />
+            {status === "pending" ? "Menunggu Persetujuan" : "Link Terkunci"}
+          </span>
         )}
       </div>
+
+      {status === "loading" ? (
+        <div className="skeleton" style={{ height: 56, borderRadius: 10, marginTop: 16 }} />
+      ) : (
+        <div style={{ marginTop: 16 }}>
+          {status === "approved" && (
+            <div
+              style={{
+                marginBottom: 14,
+                padding: "12px 14px",
+                borderRadius: 10,
+                background: "rgba(45, 245, 163, 0.1)",
+                border: "1px solid rgba(45, 245, 163, 0.28)",
+                fontSize: 12.5,
+                color: "#2DF5A3",
+              }}
+            >
+              Akses aktif untuk username TradingView <b>{tvUsername}</b>. Klik{" "}
+              <b>Buka di TradingView</b> di atas, lalu buka tab <i>Invite-only scripts</i>.
+            </div>
+          )}
+
+          {status === "pending" && (
+            <div
+              style={{
+                marginBottom: 14,
+                padding: "12px 14px",
+                borderRadius: 10,
+                background: "rgba(197, 164, 109, 0.1)",
+                border: "1px solid rgba(197, 164, 109, 0.28)",
+                fontSize: 12.5,
+                color: "#F2EFE8",
+              }}
+            >
+              Permintaan aktivasi untuk username <b>{tvUsername}</b>{" "}
+              {userEmail ? `(${userEmail})` : ""} sedang menunggu review admin. Link
+              indikator akan terbuka otomatis setelah disetujui.
+            </div>
+          )}
+
+          {status === "rejected" && (
+            <div
+              style={{
+                marginBottom: 14,
+                padding: "12px 14px",
+                borderRadius: 10,
+                background: "rgba(255, 90, 115, 0.1)",
+                border: "1px solid rgba(255, 90, 115, 0.28)",
+                fontSize: 12.5,
+                color: "#FF5A73",
+              }}
+            >
+              Pengajuan sebelumnya untuk username <b>{tvUsername}</b> ditolak
+              {reviewReason ? `: ${reviewReason}` : "."} Silakan perbaiki username
+              TradingView Anda dan ajukan ulang.
+            </div>
+          )}
+
+          <form
+            onSubmit={handleRequestAccess}
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 10,
+              alignItems: "center",
+            }}
+          >
+            <input
+              type="text"
+              required
+              disabled={saving}
+              value={tvUsername}
+              onChange={(e) => {
+                setTvUsername(e.target.value);
+                setErrorMsg(null);
+              }}
+              placeholder="Masukkan username TradingView Anda"
+              style={{
+                flex: "1 1 220px",
+                minWidth: 0,
+                padding: "10px 14px",
+                borderRadius: 10,
+                border: "1px solid rgba(255,255,255,0.14)",
+                background: "#1C2024",
+                color: "#F2EFE8",
+                fontSize: 13,
+              }}
+            />
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving
+                ? "Mengirim..."
+                : status === "none"
+                  ? "Ajukan Aktivasi Script"
+                  : "Perbarui & Ajukan Ulang"}
+            </button>
+          </form>
+
+          {errorMsg && (
+            <p style={{ marginTop: 10, fontSize: 12.5, color: "#FF5A73" }}>
+              {errorMsg}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
