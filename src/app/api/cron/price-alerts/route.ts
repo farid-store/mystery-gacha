@@ -17,18 +17,18 @@ export async function GET(req: Request) {
   try {
     const configSnap = await db.collection("notificationSettings").doc("global").get();
     const config = configSnap.data()?.priceAlerts;
-    if (!config?.enabled) return NextResponse.json({ ok: true, status: "disabled", alerts: 0 });
+    if (!config?.enabled || configSnap.data()?.categories?.price_alert === false) return NextResponse.json({ ok: true, status: "disabled", alerts: 0 });
     const interval = Number(config.intervalMinutes) || 5;
     const cooldown = Number(config.cooldownMinutes) || 15;
     const assets = config.assets ?? {};
     const now = Date.now();
     let alerts = 0;
+    const infoRes = await fetch("https://fapi.binance.com/fapi/v1/exchangeInfo", { cache: "no-store" });
+    if (!infoRes.ok) throw new Error("Binance exchangeInfo unavailable");
+    const info = await infoRes.json();
     for (const symbol of ["BTCUSDT", "XAUUSDT", "QQQUSDT"]) {
       const rule = assets[symbol];
       if (!rule?.enabled) continue;
-      const infoRes = await fetch("https://fapi.binance.com/fapi/v1/exchangeInfo", { cache: "no-store" });
-      if (!infoRes.ok) throw new Error("Binance exchangeInfo unavailable");
-      const info = await infoRes.json();
       const contract = info.symbols?.find((s: {symbol:string; status:string}) => s.symbol === symbol && s.status === "TRADING");
       if (!contract) continue;
       const kRes = await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=1m&limit=${interval + 1}`, { cache: "no-store" });
