@@ -8,14 +8,14 @@ import { Icon, LevelBadge } from "@/components/Icon";
 import { apiFetch } from "@/lib/api";
 import { LEVEL_RANK, levelInfo, type LevelKey } from "@/lib/brand";
 import { getViewAs, type ViewAs } from "@/lib/viewas";
-import { MODULES } from "@/terminal/meta";
+import { MODULES, getModuleHref, type TerminalModule } from "@/terminal/meta";
 
 export default function TerminalHubPage() {
   const { user, loading, login } = useAuth();
   const toast = useToast();
   const [level, setLevel] = useState<LevelKey>("member");
   const [isAdmin, setIsAdmin] = useState(false);
-  const [viewAs, setView] = useState<ViewAs>("");
+  const [viewAs, setViewAs] = useState<ViewAs>("");
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,15 +35,15 @@ export default function TerminalHubPage() {
   // Pangkat efektif: admin membuka semua, kecuali sedang memakai mode "Lihat sebagai".
   const rank = isAdmin ? (viewAs ? LEVEL_RANK[viewAs] : 99) : LEVEL_RANK[level];
 
-  async function open(key: string) {
+  async function open(mod: TerminalModule) {
     if (!user) return;
-    setBusy(key);
+    setBusy(mod.key);
     try {
       // pastikan cookie sesi server terpasang sebelum membuka modul
       const token = await user.getIdToken();
       const r = await fetch("/api/session", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
       if (!r.ok) throw new Error("Gagal menyiapkan sesi. Coba lagi.");
-      window.location.href = `/t/${key}`;
+      window.location.href = getModuleHref(mod);
     } catch (e) {
       toast((e as Error).message, "err");
       setBusy(null);
@@ -97,7 +97,7 @@ export default function TerminalHubPage() {
                   <Icon name="lock" size={16} /> Butuh level {need.name}
                 </Link>
               ) : (
-                <button className="btn btn-primary" disabled={busy === m.key} onClick={() => open(m.key)}>
+                <button className="btn btn-primary" disabled={busy === m.key} onClick={() => open(m)}>
                   {busy === m.key ? "Membuka..." : "Buka alat"} <Icon name="arrow-right" size={16} />
                 </button>
               )}
