@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Icon, LevelBadge } from "@/components/Icon";
-import { LEVEL_RANK, type UserLevel } from "@/lib/brand";
+import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
 
 const TV_SCRIPT_URL =
   "https://www.tradingview.com/script/wBNwPPdk-Golden-Zone-Confluence-SMC-OTE-FVG/";
@@ -12,7 +12,7 @@ export function VipIndicatorPanel({
   userLevel,
   userEmail,
 }: {
-  userLevel: UserLevel;
+  userLevel: LevelKey;
   userEmail?: string | null;
 }) {
   const isVip = LEVEL_RANK[userLevel] >= LEVEL_RANK.vip;
