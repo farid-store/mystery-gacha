@@ -436,10 +436,10 @@ async function fetchRealtimeSignalsFromFj(nowMs: number): Promise<RealtimeSignal
 
 /**
  * Deteksi otomatis:
- * 1. Sinyal / Posisi baru masuk
- * 2. Pending order baru dipasang
- * 3. Posisi tertutup -> Kena TP atau Kena SL
- * 4. Pending order dihapus / dibatalkan
+ * 1. Sinyal / Posisi baru masuk -> 2 pesan berbeda (detail sinyal + pengingat posisi berjalan)
+ * 2. Pending order baru dipasang -> 2 pesan berbeda (detail order + pengingat limit baru)
+ * 3. Posisi tertutup -> Kena TP atau Kena SL (1 pesan hasil)
+ * 4. Pending order dihapus / dibatalkan (1 pesan status)
  */
 async function syncAndDispatchVipAlerts(
   db: FirebaseFirestore.Firestore,
@@ -448,121 +448,141 @@ async function syncAndDispatchVipAlerts(
   if (payload.connectionStatus !== "LIVE") return;
 
   const stateRef = db.collection("system").doc("vipSignalTracker");
-  const snap = await stateRef.get();
-  const prev = (snap.data() || {}) as {
-    accountId?: string;
-    positions?: Record<string, TrackedPosSnapshot>;
-    pending?: Record<string, TrackedOrdSnapshot>;
-  };
 
-  const prevPosMap =
-    prev.accountId === payload.accountId && prev.positions ? prev.positions : {};
-  const prevOrdMap =
-    prev.accountId === payload.accountId && prev.pending ? prev.pending : {};
-
-  const nextPosMap: Record<string, TrackedPosSnapshot> = {};
-  const nextOrdMap: Record<string, TrackedOrdSnapshot> = {};
-  const events: AutoAlertEvent[] = [];
-
-  // Cek posisi aktif & posisi baru masuk
-  for (const r of payload.running) {
-    if (!r.ticket) continue;
-    nextPosMap[r.ticket] = {
-      ticket: r.ticket,
-      symbol: r.symbol,
-      dir: r.dir,
-      entry: r.entry,
-      sl: r.sl,
-      tp: r.tp,
-      lastPrice: r.currentPrice ?? r.entry,
-      lastProfit: r.profitUsd ?? 0,
+  const events = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(stateRef);
+    const prev = (snap.data() || {}) as {
+      accountId?: string;
+      positions?: Record<string, TrackedPosSnapshot>;
+      pending?: Record<string, TrackedOrdSnapshot>;
     };
 
-    if (!prevPosMap[r.ticket]) {
-      events.push({
-        key: `open:${payload.accountId}:${r.ticket}`,
-        title: `Sinyal Masuk · ${r.symbol} ${r.dir}`,
-        body: `Entry ${r.entry} · SL ${r.sl || "—"} · TP ${r.tp || "—"}${
-          r.rr ? ` · R:R ${r.rr}` : ""
-        }`,
+    const prevPosMap =
+      prev.accountId === payload.accountId && prev.positions ? prev.positions : {};
+    const prevOrdMap =
+      prev.accountId === payload.accountId && prev.pending ? prev.pending : {};
+
+    const nextPosMap: Record<string, TrackedPosSnapshot> = {};
+    const nextOrdMap: Record<string, TrackedOrdSnapshot> = {};
+    const evList: AutoAlertEvent[] = [];
+
+    // 1. Posisi aktif & sinyal entry langsung yang baru masuk
+    for (const r of payload.running) {
+      if (!r.ticket) continue;
+      nextPosMap[r.ticket] = {
+        ticket: r.ticket,
+        symbol: r.symbol,
+        dir: r.dir,
+        entry: r.entry,
+        sl: r.sl,
+        tp: r.tp,
+        lastPrice: r.currentPrice ?? r.entry,
+        lastProfit: r.profitUsd ?? 0,
+      };
+
+      if (!prevPosMap[r.ticket]) {
+        const baseKey = `open:${payload.accountId}:${r.ticket}`;
+        evList.push({
+          key: `${baseKey}:detail`,
+          title: `Sinyal Masuk · ${r.symbol} ${r.dir}`,
+          body: `Entry ${r.entry} · SL ${r.sl || "—"} · TP ${r.tp || "—"}${
+            r.rr ? ` · R:R ${r.rr}` : ""
+          }`,
+        });
+        evList.push({
+          key: `${baseKey}:reminder`,
+          title: `Pengingat VIP · Posisi Berjalan`,
+          body: `Ada sinyal baru / posisi ${r.symbol} (${r.dir}) sedang berjalan. Cek detailnya di portal.`,
+        });
+      }
+    }
+
+    // 2. Pending order aktif & limit/stop order yang baru dipasang
+    for (const o of payload.pending) {
+      if (!o.ticket) continue;
+      nextOrdMap[o.ticket] = {
+        ticket: o.ticket,
+        symbol: o.symbol,
+        orderType: o.orderType,
+        entry: o.entry,
+        sl: o.sl,
+        tp: o.tp,
+      };
+
+      if (!prevOrdMap[o.ticket]) {
+        const baseKey = `ord_new:${payload.accountId}:${o.ticket}`;
+        evList.push({
+          key: `${baseKey}:detail`,
+          title: `Pending Order · ${o.symbol} ${o.orderType}`,
+          body: `Entry ${o.entry} · SL ${o.sl || "—"} · TP ${o.tp || "—"}${
+            o.rr ? ` · R:R ${o.rr}` : ""
+          }`,
+        });
+        evList.push({
+          key: `${baseKey}:reminder`,
+          title: `Pengingat VIP · Limit Order Baru`,
+          body: `Ada ${o.orderType} baru dipasang pada ${o.symbol} @ ${o.entry}. Pantau eksekusinya sekarang.`,
+        });
+      }
+    }
+
+    // 3. Posisi yang menghilang -> Kena TP atau Kena SL
+    for (const [ticket, oldPos] of Object.entries(prevPosMap)) {
+      if (nextPosMap[ticket]) continue;
+
+      const hitTpByPrice =
+        oldPos.tp > 0 &&
+        oldPos.lastPrice > 0 &&
+        ((oldPos.dir === "BUY" && oldPos.lastPrice >= oldPos.tp) ||
+          (oldPos.dir === "SELL" && oldPos.lastPrice <= oldPos.tp));
+
+      const hitSlByPrice =
+        oldPos.sl > 0 &&
+        oldPos.lastPrice > 0 &&
+        ((oldPos.dir === "BUY" && oldPos.lastPrice <= oldPos.sl) ||
+          (oldPos.dir === "SELL" && oldPos.lastPrice >= oldPos.sl));
+
+      const isTp = oldPos.lastProfit > 0 || hitTpByPrice;
+      const isSl = !isTp && (oldPos.lastProfit < 0 || hitSlByPrice);
+
+      if (isTp) {
+        evList.push({
+          key: `tp:${payload.accountId}:${ticket}`,
+          title: `Kena TP · ${oldPos.symbol} ${oldPos.dir}`,
+          body: `Target tercapai @ ${oldPos.tp || oldPos.lastPrice} (Entry ${oldPos.entry})`,
+        });
+      } else if (isSl) {
+        evList.push({
+          key: `sl:${payload.accountId}:${ticket}`,
+          title: `Kena SL · ${oldPos.symbol} ${oldPos.dir}`,
+          body: `Stop Loss tersentuh @ ${oldPos.sl || oldPos.lastPrice} (Entry ${oldPos.entry})`,
+        });
+      }
+    }
+
+    // 4. Pending order yang menghilang -> Order dihapus / dibatalkan
+    for (const [ticket, oldOrd] of Object.entries(prevOrdMap)) {
+      if (nextOrdMap[ticket]) continue;
+      evList.push({
+        key: `ord_del:${payload.accountId}:${ticket}`,
+        title: `Order Dihapus · ${oldOrd.symbol} ${oldOrd.orderType}`,
+        body: `Pending order @ ${oldOrd.entry} (#${ticket}) telah dihapus/dibatalkan.`,
       });
     }
-  }
 
-  // Cek pending order aktif & order baru dipasang
-  for (const o of payload.pending) {
-    if (!o.ticket) continue;
-    nextOrdMap[o.ticket] = {
-      ticket: o.ticket,
-      symbol: o.symbol,
-      orderType: o.orderType,
-      entry: o.entry,
-      sl: o.sl,
-      tp: o.tp,
-    };
+    tx.set(
+      stateRef,
+      {
+        accountId: payload.accountId,
+        positions: nextPosMap,
+        pending: nextOrdMap,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: false }
+    );
 
-    if (!prevOrdMap[o.ticket]) {
-      events.push({
-        key: `ord_new:${payload.accountId}:${o.ticket}`,
-        title: `Pending Order · ${o.symbol} ${o.orderType}`,
-        body: `Entry ${o.entry} · SL ${o.sl || "—"} · TP ${o.tp || "—"}`,
-      });
-    }
-  }
-
-  // Cek posisi yang menghilang -> Kena TP atau Kena SL
-  for (const [ticket, oldPos] of Object.entries(prevPosMap)) {
-    if (nextPosMap[ticket]) continue;
-
-    const hitTpByPrice =
-      oldPos.tp > 0 &&
-      oldPos.lastPrice > 0 &&
-      ((oldPos.dir === "BUY" && oldPos.lastPrice >= oldPos.tp) ||
-        (oldPos.dir === "SELL" && oldPos.lastPrice <= oldPos.tp));
-
-    const hitSlByPrice =
-      oldPos.sl > 0 &&
-      oldPos.lastPrice > 0 &&
-      ((oldPos.dir === "BUY" && oldPos.lastPrice <= oldPos.sl) ||
-        (oldPos.dir === "SELL" && oldPos.lastPrice >= oldPos.sl));
-
-    const isTp = oldPos.lastProfit > 0 || hitTpByPrice;
-    const isSl = !isTp && (oldPos.lastProfit < 0 || hitSlByPrice);
-
-    if (isTp) {
-      events.push({
-        key: `tp:${payload.accountId}:${ticket}`,
-        title: `Kena TP · ${oldPos.symbol} ${oldPos.dir}`,
-        body: `Target tercapai @ ${oldPos.tp || oldPos.lastPrice} (Entry ${oldPos.entry})`,
-      });
-    } else if (isSl) {
-      events.push({
-        key: `sl:${payload.accountId}:${ticket}`,
-        title: `Kena SL · ${oldPos.symbol} ${oldPos.dir}`,
-        body: `Stop Loss tersentuh @ ${oldPos.sl || oldPos.lastPrice} (Entry ${oldPos.entry})`,
-      });
-    }
-  }
-
-  // Cek pending order yang menghilang -> Order dihapus / dibatalkan
-  for (const [ticket, oldOrd] of Object.entries(prevOrdMap)) {
-    if (nextOrdMap[ticket]) continue;
-    events.push({
-      key: `ord_del:${payload.accountId}:${ticket}`,
-      title: `Order Dihapus · ${oldOrd.symbol} ${oldOrd.orderType}`,
-      body: `Pending order @ ${oldOrd.entry} (#${ticket}) telah dihapus/dibatalkan.`,
-    });
-  }
-
-  await stateRef.set(
-    {
-      accountId: payload.accountId,
-      positions: nextPosMap,
-      pending: nextOrdMap,
-      updatedAt: new Date().toISOString(),
-    },
-    { merge: false }
-  );
+    return evList;
+  });
 
   if (events.length === 0) return;
 
@@ -592,20 +612,17 @@ async function syncAndDispatchVipAlerts(
 
   const messaging = getMessaging();
 
-  for (const ev of events.slice(0, 4)) {
+  for (const ev of events.slice(0, 6)) {
     const res = await messaging.sendEachForMulticast({
       tokens,
-      notification: { title: ev.title, body: ev.body },
-      data: { url: "/", eventKey: ev.key },
+      data: {
+        title: ev.title,
+        body: ev.body,
+        url: "/",
+        tag: ev.key,
+      },
       webpush: {
         headers: { Urgency: "high" },
-        notification: {
-          title: ev.title,
-          body: ev.body,
-          icon: "/icons/icon-192.png",
-          badge: "/icons/icon-192.png",
-          tag: ev.key,
-        },
         fcmOptions: { link: "/" },
       },
       apns: {
