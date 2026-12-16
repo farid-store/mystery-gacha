@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
@@ -9,6 +9,7 @@ import { Icon, LevelBadge } from "@/components/Icon";
 import { LEVEL_RANK } from "@/lib/brand";
 
 type OhlcTuple = [number, number, number, number, number, number];
+type ConnectionStatus = "LIVE" | "STALE" | "OFFLINE";
 
 interface SignalItem {
   id: string;
@@ -43,6 +44,18 @@ interface AlertFeedEntry {
   body: string;
   symbol: string;
   at: string;
+}
+
+interface RealtimeSignalsApiResponse {
+  accountLabel: string;
+  sessionNow: string;
+  connectionStatus?: ConnectionStatus;
+  updatedAt?: number | null;
+  pushEnabled: boolean;
+  bars: Record<string, OhlcTuple[]>;
+  running: SignalItem[];
+  pending: SignalItem[];
+  recentAlerts?: AlertFeedEntry[];
 }
 
 const TF_OPTIONS = ["M1", "M3", "M5", "M15", "M30", "H1", "H4"] as const;
@@ -83,6 +96,101 @@ function formatRelativeTime(iso: string): string {
   return `${Math.floor(hrs / 24)}h lalu`;
 }
 
+function formatUpdatedAt(ms: number | null): string {
+  if (!ms || !Number.isFinite(ms)) return "";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 5) return "Baru saja";
+  if (diffSec < 60) return `${diffSec}d lalu`;
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m lalu`;
+  return new Date(ms).toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getConnectionBadgeStyle(status: ConnectionStatus): {
+  bg: string;
+  border: string;
+  color: string;
+  dot: string;
+} {
+  if (status === "LIVE") {
+    return {
+      bg: "rgba(45, 245, 163, 0.14)",
+      border: "rgba(45, 245, 163, 0.35)",
+      color: "#2DF5A3",
+      dot: "#2DF5A3",
+    };
+  }
+  if (status === "STALE") {
+    return {
+      bg: "rgba(197, 164, 109, 0.16)",
+      border: "rgba(197, 164, 109, 0.4)",
+      color: "#C5A46D",
+      dot: "#C5A46D",
+    };
+  }
+  return {
+    bg: "rgba(255, 90, 115, 0.14)",
+    border: "rgba(255, 90, 115, 0.35)",
+    color: "#FF5A73",
+    dot: "#FF5A73",
+  };
+}
+
+function getAlertAccent(type: string): {
+  borderLeft: string;
+  badgeBg: string;
+  badgeColor: string;
+  label: string;
+} {
+  const t = type.toUpperCase();
+  if (t === "HIT_TP" || t === "BREAK_EVEN" || t === "HALF_TP") {
+    return {
+      borderLeft: "#2DF5A3",
+      badgeBg: "rgba(45, 245, 163, 0.14)",
+      badgeColor: "#2DF5A3",
+      label: t === "HIT_TP" ? "TP" : t === "BREAK_EVEN" ? "BE" : "50% TP",
+    };
+  }
+  if (t === "HIT_SL" || t === "ORDER_DELETED") {
+    return {
+      borderLeft: "#FF5A73",
+      badgeBg: "rgba(255, 90, 115, 0.14)",
+      badgeColor: "#FF5A73",
+      label: t === "HIT_SL" ? "SL" : "BATAL",
+    };
+  }
+  if (
+    t === "PENDING_NEW" ||
+    t === "PENDING_EDITED" ||
+    t === "PENDING_NEAR" ||
+    t === "SL_TP_EDITED"
+  ) {
+    return {
+      borderLeft: "#C5A46D",
+      badgeBg: "rgba(197, 164, 109, 0.16)",
+      badgeColor: "#C5A46D",
+      label: t.includes("PENDING") ? "PENDING" : "UPDATE",
+    };
+  }
+  if (t === "SIGNAL_OPEN") {
+    return {
+      borderLeft: "#4DA3FF",
+      badgeBg: "rgba(77, 163, 255, 0.14)",
+      badgeColor: "#7AB8FF",
+      label: "ENTRY",
+    };
+  }
+  return {
+    borderLeft: "rgba(255,255,255,0.22)",
+    badgeBg: "rgba(255,255,255,0.08)",
+    badgeColor: "#A5A7A8",
+    label: "INFO",
+  };
+}
+
 function buildSignalShareText(item: SignalItem): string {
   const slText =
     item.sl > 0
@@ -94,17 +202,60 @@ function buildSignalShareText(item: SignalItem): string {
       : "Belum dipasang";
 
   return [
-    `GOLDEN BREAK CAPITAL · VIP SIGNAL`,
-    `${item.symbol} · ${item.orderType}`,
-    `Entry: ${formatPrice(item.entry)}`,
-    `SL: ${slText}`,
-    `TP: ${tpText}`,
-    item.rr ? `R:R Ratio: ${item.rr}` : null,
-    item.riskPct !== null ? `Risk: ${item.riskPct.toFixed(2)}%` : null,
-    `Gunakan selalu manajemen risiko.`,
+    `*GOLDEN BREAK CAPITAL*`,
+    `*${item.symbol} — ${item.orderType}*`,
+    ``,
+    `Entry : ${formatPrice(item.entry)}`,
+    `SL : ${slText}`,
+    `TP : ${tpText}`,
+    item.rr ? `R:R : ${item.rr}` : null,
+    item.riskPct !== null ? `Risk : ${item.riskPct.toFixed(2)}%` : null,
+    ``,
+    `Tetap jaga risk masing-masing.`,
   ]
-    .filter(Boolean)
+    .filter((line): line is string => line !== null)
     .join("\n");
+}
+
+async function copyTextWithFallback(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Lanjut ke fallback execCommand untuk iOS/Safari atau webview
+    }
+  }
+  if (typeof document !== "undefined") {
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(textarea);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+async function shareTextOrWhatsapp(title: string, text: string): Promise<void> {
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title, text });
+      return;
+    } catch {
+      // Fallback ke WhatsApp
+    }
+  }
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(waUrl, "_blank", "noopener,noreferrer");
 }
 
 function SignalOhlcMiniChart({
@@ -361,6 +512,7 @@ function SignalBucketColumn({
   list: SignalItem[];
   barsMap: Record<string, OhlcTuple[]>;
 }) {
+  const layerSelectId = useId();
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [chartOpen, setChartOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -370,30 +522,19 @@ function SignalBucketColumn({
 
   async function handleCopySetup(item: SignalItem) {
     const text = buildSignalShareText(item);
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyTextWithFallback(text);
+    if (ok) {
       setCopiedId(item.id);
       window.setTimeout(() => setCopiedId(null), 2200);
-    } catch {
-      // Fallback
     }
   }
 
   async function handleShareSetup(item: SignalItem) {
     const text = buildSignalShareText(item);
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: `${item.symbol} ${item.orderType} · Golden Break Capital`,
-          text,
-        });
-        return;
-      } catch {
-        // Fallback ke WhatsApp
-      }
-    }
-    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    await shareTextOrWhatsapp(
+      `${item.symbol} ${item.orderType} — Golden Break Capital`,
+      text
+    );
   }
 
   return (
@@ -444,6 +585,7 @@ function SignalBucketColumn({
       {list.length > 1 && (
         <div>
           <label
+            htmlFor={layerSelectId}
             style={{
               display: "block",
               fontSize: 11,
@@ -454,6 +596,7 @@ function SignalBucketColumn({
             Pilih Layer / Posisi ({list.length} aktif):
           </label>
           <select
+            id={layerSelectId}
             value={safeIdx}
             onChange={(e) => {
               setSelectedIdx(Number(e.target.value));
@@ -550,18 +693,32 @@ function SignalBucketColumn({
               )}
             </div>
 
-            <span
+            <div
               style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
                 fontSize: 11,
                 color: "#A5A7A8",
                 fontFamily: "var(--font-mono, monospace)",
               }}
             >
-              {active.isOpenPosition ? "Hold: " : "Menunggu: "}
-              <b style={{ color: "#F2EFE8" }}>
-                {formatHoldingDuration(active.holdingSec)}
-              </b>
-            </span>
+              {active.currentPrice !== null && active.currentPrice > 0 && (
+                <span>
+                  Market:{" "}
+                  <b style={{ color: "#C5A46D" }}>
+                    {formatPrice(active.currentPrice)}
+                  </b>
+                </span>
+              )}
+              <span>
+                {active.isOpenPosition ? "Hold: " : "Menunggu: "}
+                <b style={{ color: "#F2EFE8" }}>
+                  {formatHoldingDuration(active.holdingSec)}
+                </b>
+              </span>
+            </div>
           </div>
 
           {active.missingSlTp && (
@@ -806,14 +963,53 @@ export function RealtimeSignalsSection({
   const [pending, setPending] = useState<SignalItem[] | null>(null);
   const [barsMap, setBarsMap] = useState<Record<string, OhlcTuple[]>>({});
   const [recentAlerts, setRecentAlerts] = useState<AlertFeedEntry[]>([]);
-  const [feedOpen, setFeedOpen] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(true);
   const [accountLabel, setAccountLabel] = useState("MT5 Live");
   const [sessionNow, setSessionNow] = useState("");
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [currentFcmToken, setCurrentFcmToken] = useState<string | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
+  const [disablePushBusy, setDisablePushBusy] = useState(false);
   const [testBusy, setTestBusy] = useState(false);
+  const [headerCopied, setHeaderCopied] = useState(false);
   const [pushMsg, setPushMsg] = useState<string | null>(null);
+
+  const loadSignals = useCallback(
+    async (manual = false) => {
+      if (!user || !canViewSignals) return;
+      if (!manual && typeof document !== "undefined" && document.hidden) return;
+      if (manual) setRefreshing(true);
+      try {
+        const res = await apiFetch<RealtimeSignalsApiResponse>(
+          user,
+          "/api/member/realtime-signals"
+        );
+        setAccountLabel(res.accountLabel);
+        setSessionNow(res.sessionNow);
+        setConnectionStatus(res.connectionStatus ?? null);
+        setUpdatedAt(res.updatedAt ?? Date.now());
+        setPushEnabled(res.pushEnabled);
+        setBarsMap(res.bars ?? {});
+        setRunning(res.running ?? []);
+        setPending(res.pending ?? []);
+        setRecentAlerts(res.recentAlerts ?? []);
+        setLoadError(null);
+      } catch (err) {
+        setLoadError(
+          (err as Error)?.message || "Gagal memuat data sinyal realtime. Coba refresh kembali."
+        );
+        setRunning((prev) => prev ?? []);
+        setPending((prev) => prev ?? []);
+      } finally {
+        if (manual) setRefreshing(false);
+      }
+    },
+    [user, canViewSignals]
+  );
 
   useEffect(() => {
     if (!user || !canViewSignals) {
@@ -821,52 +1017,26 @@ export function RealtimeSignalsSection({
       setPending(null);
       setBarsMap({});
       setRecentAlerts([]);
+      setConnectionStatus(null);
+      setUpdatedAt(null);
+      setLoadError(null);
       return;
     }
 
-    let active = true;
-
-    async function loadSignals() {
-      if (document.hidden || !user) return;
-      try {
-        const res = await apiFetch<{
-          accountLabel: string;
-          sessionNow: string;
-          pushEnabled: boolean;
-          bars: Record<string, OhlcTuple[]>;
-          running: SignalItem[];
-          pending: SignalItem[];
-          recentAlerts?: AlertFeedEntry[];
-        }>(user, "/api/member/realtime-signals");
-        if (!active) return;
-        setAccountLabel(res.accountLabel);
-        setSessionNow(res.sessionNow);
-        setPushEnabled(res.pushEnabled);
-        setBarsMap(res.bars ?? {});
-        setRunning(res.running ?? []);
-        setPending(res.pending ?? []);
-        setRecentAlerts(res.recentAlerts ?? []);
-      } catch {
-        if (active) {
-          setRunning([]);
-          setPending([]);
-        }
-      }
-    }
-
-    loadSignals();
-    const timer = window.setInterval(loadSignals, 45_000);
+    loadSignals(false);
+    const timer = window.setInterval(() => {
+      loadSignals(false);
+    }, 45_000);
     const onVis = () => {
-      if (!document.hidden) loadSignals();
+      if (!document.hidden) loadSignals(false);
     };
     document.addEventListener("visibilitychange", onVis);
 
     return () => {
-      active = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [user, canViewSignals]);
+  }, [user, canViewSignals, loadSignals]);
 
   async function handleEnablePush() {
     if (!user || !canUsePush || pushBusy) return;
@@ -891,6 +1061,24 @@ export function RealtimeSignalsSection({
       setPushMsg((err as Error).message);
     } finally {
       setPushBusy(false);
+    }
+  }
+
+  async function handleDisablePush() {
+    if (!user || !canUsePush || disablePushBusy) return;
+    setDisablePushBusy(true);
+    setPushMsg(null);
+    try {
+      await apiFetch(user, "/api/member/push-token", {
+        method: "DELETE",
+        body: JSON.stringify({ token: currentFcmToken || "" }),
+      });
+      setPushEnabled(false);
+      setPushMsg("Push Notification VIP telah dinonaktifkan.");
+    } catch (err) {
+      setPushMsg((err as Error).message);
+    } finally {
+      setDisablePushBusy(false);
     }
   }
 
@@ -919,6 +1107,48 @@ export function RealtimeSignalsSection({
       setTestBusy(false);
     }
   }
+
+  function buildAllSignalsShareText(): string {
+    const allItems = [...(running ?? []), ...(pending ?? [])];
+    if (allItems.length > 0) {
+      return allItems.map(buildSignalShareText).join("\n\n---\n\n");
+    }
+    if (recentAlerts.length > 0) {
+      const latest = recentAlerts[0];
+      return [
+        `*GOLDEN BREAK CAPITAL*`,
+        `*Update Terakhir (${accountLabel})*`,
+        ``,
+        `${latest.title}`,
+        `${latest.body}`,
+      ].join("\n");
+    }
+    return [
+      `*GOLDEN BREAK CAPITAL*`,
+      `*Radar Sinyal (${accountLabel})*`,
+      ``,
+      `Belum ada posisi aktif maupun pending order saat ini.`,
+    ].join("\n");
+  }
+
+  async function handleCopyAllSignals() {
+    const text = buildAllSignalsShareText();
+    const ok = await copyTextWithFallback(text);
+    if (ok) {
+      setHeaderCopied(true);
+      window.setTimeout(() => setHeaderCopied(false), 2200);
+    }
+  }
+
+  async function handleShareAllSignals() {
+    const text = buildAllSignalsShareText();
+    await shareTextOrWhatsapp(
+      `Realtime Signal — ${accountLabel}`,
+      text
+    );
+  }
+
+  const connStyle = connectionStatus ? getConnectionBadgeStyle(connectionStatus) : null;
 
   return (
     <section
@@ -987,17 +1217,75 @@ export function RealtimeSignalsSection({
             }}
           >
             <div style={{ minWidth: 0 }}>
-              <b style={{ color: "#F2EFE8", fontSize: 15, display: "block" }}>
-                {accountLabel} {sessionNow ? `· Sesi ${sessionNow}` : ""}
-              </b>
-              <span style={{ fontSize: 12, color: "#A5A7A8" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <b style={{ color: "#F2EFE8", fontSize: 15 }}>
+                  {accountLabel} {sessionNow ? `· Sesi ${sessionNow}` : ""}
+                </b>
+                {connectionStatus && connStyle && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: "2px 8px",
+                      borderRadius: 99,
+                      background: connStyle.bg,
+                      border: `1px solid ${connStyle.border}`,
+                      color: connStyle.color,
+                      letterSpacing: "0.04em",
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: "50%",
+                        background: connStyle.dot,
+                      }}
+                    />
+                    {connectionStatus}
+                  </span>
+                )}
+              </div>
+              <span style={{ fontSize: 12, color: "#A5A7A8", display: "block", marginTop: 2 }}>
                 {canUsePush
                   ? "Akses VIP: Signal Web + Push Notification"
                   : "Akses Verified: Signal Web (Upgrade VIP untuk Push Notification)"}
+                {updatedAt ? ` · Update ${formatUpdatedAt(updatedAt)}` : ""}
               </span>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={() => loadSignals(true)}
+                disabled={refreshing}
+                className="btn btn-outline"
+                style={{ flexShrink: 0, fontSize: 12 }}
+              >
+                {refreshing ? "Memuat..." : "Refresh"}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyAllSignals}
+                className="btn btn-outline"
+                style={{ flexShrink: 0, fontSize: 12 }}
+              >
+                {headerCopied ? "Tersalin" : "Salin"}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShareAllSignals}
+                className="btn btn-outline"
+                style={{ flexShrink: 0, fontSize: 12 }}
+              >
+                Share
+              </button>
+
               {canUsePush ? (
                 <>
                   <button
@@ -1013,6 +1301,23 @@ export function RealtimeSignalsSection({
                         ? "Push Notif VIP Aktif"
                         : "Aktifkan Push Notif VIP"}
                   </button>
+
+                  {pushEnabled && (
+                    <button
+                      type="button"
+                      onClick={handleDisablePush}
+                      disabled={disablePushBusy}
+                      className="btn btn-outline"
+                      style={{
+                        flexShrink: 0,
+                        fontSize: 12,
+                        borderColor: "rgba(255, 90, 115, 0.35)",
+                        color: "#FF8A9B",
+                      }}
+                    >
+                      {disablePushBusy ? "Menonaktifkan..." : "Matikan Notif"}
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -1031,6 +1336,44 @@ export function RealtimeSignalsSection({
               )}
             </div>
           </div>
+
+          {loadError && (
+            <div
+              style={{
+                marginTop: 12,
+                padding: "10px 12px",
+                borderRadius: 10,
+                fontSize: 12.5,
+                background: "rgba(255, 90, 115, 0.12)",
+                border: "1px solid rgba(255, 90, 115, 0.35)",
+                color: "#FF8A9B",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={() => loadSignals(true)}
+                disabled={refreshing}
+                style={{
+                  padding: "4px 10px",
+                  borderRadius: 6,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  border: "1px solid rgba(255, 138, 155, 0.4)",
+                  background: "rgba(255, 90, 115, 0.14)",
+                  color: "#FFD1D8",
+                }}
+              >
+                Coba Lagi
+              </button>
+            </div>
+          )}
 
           {pushMsg && (
             <div
@@ -1081,44 +1424,58 @@ export function RealtimeSignalsSection({
             </div>
           )}
 
-          {recentAlerts.length > 0 && (
+          <div
+            style={{
+              marginTop: 14,
+              paddingTop: 12,
+              borderTop: "1px solid rgba(255,255,255,0.08)",
+            }}
+          >
             <div
               style={{
-                marginTop: 14,
-                paddingTop: 12,
-                borderTop: "1px solid rgba(255,255,255,0.08)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
               }}
             >
-              <div
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: "#F2EFE8" }}>
+                Riwayat Signal &amp; Notif ({recentAlerts.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => setFeedOpen((v) => !v)}
                 style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 8,
+                  padding: "4px 10px",
+                  borderRadius: 7,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  border: "1px solid rgba(197, 164, 109, 0.3)",
+                  background: "rgba(255,255,255,0.04)",
+                  color: "#C5A46D",
                 }}
               >
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: "#F2EFE8" }}>
-                  Riwayat Alert Terakhir ({recentAlerts.length})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setFeedOpen((v) => !v)}
+                {feedOpen ? "Sembunyikan Riwayat" : "Lihat Riwayat Alert"}
+              </button>
+            </div>
+
+            {feedOpen && (
+              recentAlerts.length === 0 ? (
+                <div
                   style={{
-                    padding: "4px 10px",
-                    borderRadius: 7,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    border: "1px solid rgba(197, 164, 109, 0.3)",
-                    background: "rgba(255,255,255,0.04)",
-                    color: "#C5A46D",
+                    marginTop: 10,
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    background: "#14171A",
+                    border: "1px solid rgba(255,255,255,0.06)",
+                    fontSize: 12,
+                    color: "#A5A7A8",
                   }}
                 >
-                  {feedOpen ? "Sembunyikan Riwayat" : "Lihat Riwayat Alert"}
-                </button>
-              </div>
-
-              {feedOpen && (
+                  Belum ada riwayat sinyal atau notifikasi tercatat.
+                </div>
+              ) : (
                 <div
                   style={{
                     marginTop: 10,
@@ -1129,42 +1486,69 @@ export function RealtimeSignalsSection({
                     overflowY: "auto",
                   }}
                 >
-                  {recentAlerts.map((item) => (
-                    <div
-                      key={item.id}
-                      style={{
-                        padding: "9px 11px",
-                        borderRadius: 10,
-                        background: "#14171A",
-                        border: "1px solid rgba(255,255,255,0.06)",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "flex-start",
-                        gap: 8,
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <b style={{ color: "#F2EFE8", fontSize: 12, display: "block" }}>
-                          {item.title}
-                        </b>
-                        <span style={{ color: "#A5A7A8", fontSize: 11.5 }}>{item.body}</span>
-                      </div>
-                      <span
+                  {recentAlerts.map((item) => {
+                    const accent = getAlertAccent(item.type);
+                    return (
+                      <div
+                        key={item.id}
                         style={{
-                          fontSize: 10.5,
-                          color: "#A5A7A8",
-                          whiteSpace: "nowrap",
-                          fontFamily: "var(--font-mono, monospace)",
+                          padding: "9px 11px",
+                          borderRadius: 10,
+                          background: "#14171A",
+                          border: "1px solid rgba(255,255,255,0.06)",
+                          borderLeft: `3px solid ${accent.borderLeft}`,
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "flex-start",
+                          gap: 8,
                         }}
                       >
-                        {formatRelativeTime(item.at)}
-                      </span>
-                    </div>
-                  ))}
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <span
+                              style={{
+                                fontSize: 9.5,
+                                fontWeight: 700,
+                                padding: "1px 6px",
+                                borderRadius: 4,
+                                background: accent.badgeBg,
+                                color: accent.badgeColor,
+                              }}
+                            >
+                              {accent.label}
+                            </span>
+                            <b style={{ color: "#F2EFE8", fontSize: 12 }}>
+                              {item.title}
+                            </b>
+                          </div>
+                          <span
+                            style={{
+                              color: "#A5A7A8",
+                              fontSize: 11.5,
+                              display: "block",
+                              marginTop: 2,
+                            }}
+                          >
+                            {item.body}
+                          </span>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            color: "#A5A7A8",
+                            whiteSpace: "nowrap",
+                            fontFamily: "var(--font-mono, monospace)",
+                          }}
+                        >
+                          {formatRelativeTime(item.at)}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          )}
+              )
+            )}
+          </div>
         </div>
       )}
     </section>
