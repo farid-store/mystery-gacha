@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { requireUser, handleError } from "@/lib/auth/server";
+import { requireUser, isSuperAdmin, handleError } from "@/lib/auth/server";
 import { readJson, bad } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,8 @@ export async function GET(req: Request) {
 
     const userSnap = await db.collection("users").doc(user.uid).get();
     const userData = userSnap.data() ?? {};
-    const canSeeVipSignals = userData.level === "vip" || userData.isAdmin === true;
+    const canSeeVipSignals =
+      userData.level === "vip" || userData.isAdmin === true || isSuperAdmin(user);
 
     const [broadcast, personal, vipSignals, reads, deleted] = await Promise.all([
       db.collection("notifications").where("audience", "==", "all").limit(100).get(),
