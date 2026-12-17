@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { adminDb } from "@/lib/firebase/admin";
-import { requireUser, handleError } from "@/lib/auth/server";
+import { requireUser, handleError, isSuperAdmin } from "@/lib/auth/server";
+import { MODULES } from "@/terminal/meta";
 import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
 import { readJson, str, bad } from "@/lib/validate";
 import { notifyAdmins } from "@/lib/server/notifications";
@@ -11,42 +12,28 @@ export const dynamic = "force-dynamic";
 const TV_SCRIPT_URL =
   "https://www.tradingview.com/script/wBNwPPdk-Golden-Zone-Confluence-SMC-OTE-FVG/";
 
-function checkIsAdmin(
-  authUser: Record<string, unknown>,
-  uData: Record<string, unknown>
-): boolean {
-  if (
-    uData.isAdmin === true ||
-    uData.role === "admin" ||
-    authUser.isAdmin === true ||
-    authUser.admin === true
-  ) {
-    return true;
-  }
-
-  const email = String(authUser.email ?? uData.email ?? "").trim().toLowerCase();
-  if (!email) return false;
-
-  const adminEmails = (process.env.ADMIN_EMAILS || process.env.NEXT_PUBLIC_ADMIN_EMAILS || "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-
-  return adminEmails.includes(email);
-}
-
 async function resolveUserAccess(
   db: FirebaseFirestore.Firestore,
   authUser: { uid: string; email?: string | null } & Record<string, unknown>
 ) {
-  const userSnap = await db.collection("users").doc(authUser.uid).get();
+  const [userSnap, settingsSnap] = await Promise.all([
+    db.collection("users").doc(authUser.uid).get(),
+    db.collection("siteSettings").doc("tradingTools").get(),
+  ]);
   const uData = (userSnap.data() ?? {}) as Record<string, unknown>;
-  const isAdmin = checkIsAdmin(authUser, uData);
+  const module = MODULES.find((item) => item.key === "golden-zone-vip");
+  const saved = (settingsSnap.data()?.minLevels ?? {}) as Record<string, unknown>;
+  const candidate = saved["golden-zone-vip"];
+  const minLevel: LevelKey = candidate && candidate in LEVEL_RANK
+    ? candidate as LevelKey
+    : module?.minLevel ?? "vip";
+  const admin = isSuperAdmin(authUser);
   const rawLevel = String(uData.level ?? "member") as LevelKey;
-  const effectiveLevel: LevelKey = isAdmin ? "vip" : rawLevel;
-  const hasVipAccess = LEVEL_RANK[effectiveLevel] >= LEVEL_RANK.vip;
-
-  return { uData, isAdmin, effectiveLevel, hasVipAccess };
+  const expires = uData.levelExpiresAt;
+  const expired = typeof expires === "string" && new Date().toISOString() > expires;
+  const effectiveLevel: LevelKey = admin ? "vip" : expired ? "member" : (rawLevel in LEVEL_RANK ? rawLevel : "member");
+  const hasVipAccess = admin || LEVEL_RANK[effectiveLevel] >= LEVEL_RANK[minLevel];
+  return { uData, isAdmin: admin, effectiveLevel, minLevel, hasVipAccess };
 }
 
 export async function GET(req: Request) {
