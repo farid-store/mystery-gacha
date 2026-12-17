@@ -88,9 +88,10 @@ export default function AdminNotificationsPage() {
         method: "POST",
         body: JSON.stringify({ category: cat }),
       });
-      const summary = result.eligibleTokens === 0
-        ? (result.message || "Tidak ada token FCM aktif.")
-        : `Berhasil: ${result.sentCount} • Gagal: ${result.failedCount} • Token aktif: ${result.eligibleTokens}`;
+      const reasons = result.failureReasons?.length
+        ? ` • Alasan gagal: ${result.failureReasons.map((x) => `${x.code} (${x.count})`).join(", ")}`
+        : "";
+      const summary = `Inbox: ${result.inboxCreated ? "tersimpan" : "gagal"} • Push berhasil: ${result.sentCount} • Gagal: ${result.failedCount} • Token aktif: ${result.eligibleTokens} • Token dibersihkan: ${result.cleanedTokens}${reasons}${result.message ? ` • ${result.message}` : ""}`;
       setTestResults((current) => ({ ...current, [cat]: summary }));
     } catch (err) {
       setTestResults((current) => ({ ...current, [cat]: `Gagal: ${(err as Error).message}` }));
@@ -125,8 +126,7 @@ export default function AdminNotificationsPage() {
       <section className="card stack">
         <h3>Uji Push Notification</h3>
         <p className="small">
-          Setiap tombol mengirim push test ke semua token FCM aktif. Push akan menampilkan
-          label [SYSTEM TEST] dan tidak membuat entri di inbox atau menjalankan aksi reward.
+          Setiap tombol mengirim push test ke semua token FCM aktif sekaligus membuat satu notifikasi [SYSTEM TEST] di inbox/lonceng semua pengguna. Test tidak menjalankan aksi reward atau proses bisnis lain.
         </p>
         {CATS.map(([cat, label]) => (
           <div className="row space" key={cat}>
@@ -144,7 +144,7 @@ export default function AdminNotificationsPage() {
             </div>
           </div>
         ))}
-        <p className="small muted">Catatan pada push: “Ini hanya test sistem, bukan notifikasi resmi.”</p>
+        <p className="small muted">Hasil test menampilkan jumlah token, push berhasil/gagal, alasan kegagalan, dan status penyimpanan inbox. Notifikasi test diberi label [SYSTEM TEST].</p>
       </section>
 
       <form className="card stack" onSubmit={send}>
