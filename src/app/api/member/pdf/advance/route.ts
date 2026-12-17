@@ -37,8 +37,9 @@ function encodeEmv(fields: { tag: string; value: string }[]) {
   return fields.map(({ tag, value }) => tag + String(value.length).padStart(2, "0") + value).join("");
 }
 function buildQRIS(amount: number, template: string) {
-  const clean = template.replace(/\s+/g, "");
-  if (!/^\d+$/.test(clean) || clean.length < 50) throw new Error("QRIS template tidak valid.");
+  // Keep spaces inside merchant names and other EMV values; only trim the outer textarea whitespace.
+  const clean = template.trim();
+  if (!/^[\x20-\x7E]+$/.test(clean) || clean.length < 50) throw new Error("QRIS template tidak valid.");
   const source = parseEmv(clean);
   if (source[source.length - 1]?.tag !== "63" || source[source.length - 1]?.value.length !== 4) throw new Error("QRIS template harus memiliki CRC di bagian akhir.");
   const sourceWithoutCrc = clean.slice(0, -8);
