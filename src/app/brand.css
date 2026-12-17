@@ -2123,7 +2123,7 @@ a.gb-feature:hover .gb-feature-arrow {
 /* ---------- homepage partner ad slot ---------- */
 .gb-partner-ad {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto;
   gap: 10px;
   align-self: stretch;
   min-width: 0;
@@ -2158,7 +2158,6 @@ a.gb-feature:hover .gb-feature-arrow {
   width: 100%;
   min-width: 0;
   min-height: 0;
-  aspect-ratio: 16 / 10;
   overflow: hidden;
   border: 1px solid rgba(197, 164, 109, 0.13);
   border-radius: 11px;
@@ -2168,8 +2167,9 @@ a.gb-feature:hover .gb-feature-arrow {
 .gb-partner-ad-media img {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  max-height: 320px;
+  object-fit: contain;
   transition: transform .2s ease;
 }
 
