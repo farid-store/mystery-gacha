@@ -305,6 +305,10 @@ export default function MemberPage() {
         </section>
       </div>
       <section className="gb-panel">
+        <div className="gb-panel-head"><b>Riwayat penukaran hadiah</b><Link href="/rewards" className="small">Lihat reward →</Link></div>
+        {redemptions.length === 0 ? <p className="gb-muted">Belum ada hadiah yang berhasil ditukar.</p> : <div className="gb-list">{redemptions.map((r) => <div className="gb-list-row" key={r.id}><div><b>{r.title}</b><span className="gb-muted">Berhasil ditukar · {formatDate(r.claimed!.claimedAt)}</span><span className="gb-muted">{r.claimed!.instructions}</span></div><span className="badge badge-active">Diklaim</span></div>)}</div>}
+      </section>
+      <section className="gb-panel">
         <div className="gb-panel-head"><div><b>Ticket Support</b><p className="gb-muted">Pusat bantuan untuk semua kendala akun dan penggunaan website.</p></div><span className="badge">{supportTickets.filter((t) => t.status !== "resolved").length} aktif · {supportTickets.filter((t) => t.userUnread).length} balasan baru</span></div>
         {supportTickets.length > 0 && <div className="gb-list">{supportTickets.slice(0, 3).map((t) => <div className="gb-list-row" key={t.id}><div><b>{t.subject}</b><span className="gb-muted">Diperbarui {formatDate(t.updatedAt)}</span></div><span className="badge">{t.status === "resolved" ? "Selesai" : t.status === "waiting_user" ? "Menunggu Anda" : "Diproses"}</span></div>)}</div>}
         <Link href="/support" className="btn btn-primary"><Icon name="info" size={16} /> Buka Ticket Support</Link>
