@@ -7,7 +7,7 @@
 - Repository: https://github.com/farid-store/mystery-gacha
 - Website yang diminta: https://golden-break-capital.vercel.app/
 - Branch yang diperiksa: `main`
-- Snapshot source code: commit `d6a1ed672cdecd3c029946485f49283bacdbcf93` (17 Desember 2026)
+- Snapshot source code: commit `80b272cf80625d5f4c33f164aed751ab764c867d` (17 Desember 2026)
 - Framework: Next.js 15.5.7, React 19, TypeScript 5.6
 - Database / Auth: Firebase Authentication, Cloud Firestore, Firebase Admin SDK
 - Deployment target yang tersirat dari konfigurasi: Vercel / Next.js runtime
@@ -1872,3 +1872,78 @@ DM sengaja belum dibuka. Pengaturan `dmPolicy` baru menyimpan preferensi akun. P
 - Setiap tindakan moderasi ditulis ke `adminLogs`.
 - **Batas akses:** halaman dan API moderasi hanya menggunakan `requireAdmin`. Role moderator saat ini tetap khusus Live Chat/Ticket Support; tidak diperluas diam-diam ke moderasi komunitas. Akses moderator komunitas memerlukan permission terpisah yang dapat diberikan admin.
 - Belum ada rate limiting, deduplikasi laporan per pengguna/target, notifikasi admin otomatis, atau pengujian multi-akun. Build dan production belum diverifikasi.
+
+
+---
+
+## 20. Community Hub — implementasi dan status (17 Desember 2026)
+
+> Bagian ini merupakan addendum berdasarkan source code branch `main` pada commit `80b272cf80625d5f4c33f164aed751ab764c867d`. Fitur yang tercatat di sini sudah ada di source, tetapi tidak otomatis berarti sudah lolos build, pengujian emulator, atau pengujian produksi.
+
+### 20.1 Halaman dan API
+
+| Path | Fungsi |
+|---|---|
+| `src/app/community/page.tsx` | Feed, composer, like, komentar, balasan satu tingkat, report, dan lampiran gambar. |
+| `src/app/community/settings/page.tsx` | Nickname, username, bio, visibilitas profil, preferensi DM, dan preferensi notifikasi. |
+| `src/app/community/requests/page.tsx` | Daftar permintaan follow untuk profil private dan tindakan approve/reject. |
+| `src/app/community/u/[username]/page.tsx` | Profil publik/private, statistik follower/following, follow/unfollow, dan daftar postingan. |
+| `src/app/dashboard/community-moderation/page.tsx` | Antrean laporan dan tindakan moderasi untuk admin. |
+| `src/app/api/community/profile/route.ts` | GET/PUT profil dan preferensi sosial. |
+| `src/app/api/community/profile/[username]/route.ts` | Membaca profil berdasarkan username dan menerapkan pembatasan profil private. |
+| `src/app/api/community/posts/route.ts` | Feed dan pembuatan postingan. |
+| `src/app/api/community/posts/[id]/route.ts` | Like, komentar, dan balasan komentar. |
+| `src/app/api/community/follow/route.ts` | Follow, unfollow, dan permintaan follow. |
+| `src/app/api/community/follow-requests/route.ts` | Membaca dan memproses permintaan follow. |
+| `src/app/api/community/reports/route.ts` | Membuat laporan postingan, komentar, atau balasan. |
+| `src/app/api/admin/community-moderation/route.ts` | Membaca laporan dan menjalankan tindakan moderasi khusus admin. |
+| `src/app/api/community/media/upload/route.ts` | Upload gambar privat ke R2. |
+| `src/app/api/community/media/route.ts` | Mengambil gambar privat dengan autentikasi dan pemeriksaan akses. |
+| `src/components/CommunityImage.tsx` | Mengambil media privat melalui request terautentikasi dan blob URL. |
+
+### 20.2 Profil, follow, dan privasi
+
+- Username unik disimpan melalui koleksi `communityUsernames`; profil berada di `communityProfiles`.
+- Profil publik dapat diikuti langsung. Profil private membuat status follow `pending` sampai pemilik menyetujui.
+- Relasi follow disimpan di `communityFollows` dengan ID gabungan follower dan following.
+- Konten profil private hanya boleh dilihat pemilik atau follower berstatus `active`.
+- Preferensi DM (`everyone`, `followers`, `following`, `none`) baru disimpan sebagai pengaturan akun. Fitur pengiriman DM belum aktif; jangan menganggap pengaturan ini sebagai sistem pesan yang sudah berjalan.
+
+### 20.3 Postingan, komentar, dan notifikasi
+
+- Jenis postingan: `post`, `setup`, `article`, dan `discussion`; isi postingan maksimal 3.000 karakter.
+- Feed mengambil postingan terbaru dan membatasi hasil yang ditampilkan.
+- Like menggunakan dokumen per-user agar operasi like tidak menggandakan relasi.
+- Komentar berada di subcollection `comments`; balasan berada di subcollection `replies` dengan satu tingkat balasan.
+- Notifikasi interaksi mengikuti preferensi pada profil komunitas jika preference key terkait digunakan oleh pemanggil notifikasi.
+- Metadata `archiveAt` bukan scheduler penghapusan. Tidak ada klaim bahwa postingan otomatis terhapus setelah 90 hari.
+
+### 20.4 Media komunitas dan R2
+
+- Maksimal 3 gambar per postingan.
+- Format yang diterima: WebP, JPEG, PNG; batas upload saat ini 2 MB per file.
+- Object disimpan di prefix `community/{uid}/` pada bucket R2 privat.
+- Media disajikan melalui endpoint terautentikasi; jangan mengubah bucket menjadi publik untuk menampilkan gambar.
+- Bucket yang sama juga digunakan area lain. Setiap pekerjaan inventaris/pembersihan Community wajib dibatasi pada prefix `community/` dan memeriksa referensi Firestore sebelum menghapus object.
+- Belum ada kompresi gambar client otomatis dan belum ada pembersihan object yatim terjadwal.
+
+### 20.5 Pelaporan dan moderasi
+
+- Member dapat membuat laporan untuk postingan, komentar, dan balasan komentar.
+- Laporan tersimpan di `communityReports` dan dapat ditinjau melalui `/dashboard/community-moderation`.
+- Tindakan yang tersedia: hide, restore, resolve tanpa tindakan, dan reopen.
+- Hide menggunakan soft-hide/status moderasi; konten tidak langsung dihapus permanen.
+- Setiap tindakan moderasi dicatat ke `adminLogs`.
+- Akses API moderasi menggunakan `requireAdmin`. Role Moderator Support/Live Chat tidak otomatis mendapatkan akses moderasi komunitas.
+
+### 20.6 Batasan dan pemeriksaan yang masih diperlukan
+
+1. Belum ada rate limiting khusus untuk posting, komentar, follow, report, dan upload media.
+2. Belum ada pagination feed/thread dan kontrol edit/hapus mandiri untuk posting/komentar.
+3. Belum ada pencarian member atau halaman daftar follower/following.
+4. Belum ada DM; enkripsi end-to-end, pelaporan pesan, dan TTL belum dibangun.
+5. Belum ada job cleanup untuk metadata arsip atau object R2 yatim.
+6. Query agregasi dan kombinasi filter/order Firestore dapat memerlukan composite indexes; kebutuhan index harus dikonfirmasi lewat pengujian.
+7. Belum ada hasil build, test otomatis, emulator test, pengujian multi-akun, atau verifikasi produksi untuk rangkaian fitur Community ini.
+
+**Aturan pengembangan:** pertahankan alur autentikasi, pembayaran, reward, gacha, PDF, Live Chat, push notification, dan storage yang sudah ada. Perubahan Community harus dibatasi pada modul terkait, kecuali ada instruksi eksplisit untuk mengubah subsistem lain.
