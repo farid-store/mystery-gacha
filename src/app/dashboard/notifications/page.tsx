@@ -29,6 +29,7 @@ export default function AdminNotificationsPage() {
   const [busy, setBusy] = useState(false);
   const [testBusy, setTestBusy] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, string>>({});
+  const [testTargetLevel, setTestTargetLevel] = useState("all");
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -74,7 +75,8 @@ export default function AdminNotificationsPage() {
   }
 
   async function testPush(cat: string, label: string) {
-    if (!user || !window.confirm(`Kirim push TEST kategori "${label}" ke semua user dengan token FCM aktif?`)) return;
+    const targetLabel = testTargetLevel === "all" ? "semua level" : `level ${testTargetLevel}`;
+    if (!user || !window.confirm(`Kirim push TEST kategori "${label}" ke ${targetLabel} yang memiliki token FCM aktif?`)) return;
     setTestBusy(cat);
     setTestResults((current) => ({ ...current, [cat]: "" }));
     try {
@@ -88,12 +90,12 @@ export default function AdminNotificationsPage() {
         message?: string;
       }>(user, "/api/admin/notifications/test", {
         method: "POST",
-        body: JSON.stringify({ category: cat }),
+        body: JSON.stringify({ category: cat, targetLevel: testTargetLevel }),
       });
       const reasons = result.failureReasons?.length
         ? ` • Alasan gagal: ${result.failureReasons.map((x) => `${x.code} (${x.count})`).join(", ")}`
         : "";
-      const summary = `Inbox: ${result.inboxCreated ? "tersimpan" : "gagal"} • FCM diterima: ${result.sentCount} • Gagal: ${result.failedCount} • Token aktif: ${result.eligibleTokens} • Token dibersihkan: ${result.cleanedTokens}${reasons}${result.message ? ` • ${result.message}` : ""}`;
+      const summary = `Target: ${targetLabel} • Inbox: ${result.inboxCreated ? "tersimpan (broadcast)" : "tidak dibuat (push khusus level)"} • FCM diterima: ${result.sentCount} • Gagal: ${result.failedCount} • Token aktif: ${result.eligibleTokens} • Token dibersihkan: ${result.cleanedTokens}${reasons}${result.message ? ` • ${result.message}` : ""}`;
       setTestResults((current) => ({ ...current, [cat]: summary }));
     } catch (err) {
       setTestResults((current) => ({ ...current, [cat]: `Gagal: ${(err as Error).message}` }));
@@ -128,8 +130,16 @@ export default function AdminNotificationsPage() {
       <section className="card stack">
         <h3>Uji Push Notification</h3>
         <p className="small">
-          Setiap tombol mengirim push test ke semua token FCM aktif sekaligus membuat satu notifikasi [SYSTEM TEST] di inbox/lonceng semua pengguna. Test tidak menjalankan aksi reward atau proses bisnis lain.
+          Pilih target penerima sebelum menjalankan tes. Semua level membuat satu notifikasi [SYSTEM TEST] di inbox broadcast; tes level tertentu hanya mengirim push ke level terpilih dan tidak membuat inbox broadcast. Test tidak menjalankan aksi reward atau proses bisnis lain.
         </p>
+        <label className="field">Target penerima
+          <select value={testTargetLevel} onChange={(e) => setTestTargetLevel(e.target.value)} disabled={testBusy !== null}>
+            <option value="all">Semua member &amp; level</option>
+            <option value="member">Member</option>
+            <option value="verified">Verified</option>
+            <option value="vip">VIP</option>
+          </select>
+        </label>
         {CATS.map(([cat, label]) => (
           <div className="row space" key={cat}>
             <span>{label}</span>
