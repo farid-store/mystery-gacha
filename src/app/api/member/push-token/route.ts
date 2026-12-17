@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { readJson, str, bad } from "@/lib/validate";
@@ -45,19 +44,41 @@ export async function DELETE(req: Request) {
       token = "";
     }
 
-    await db
-      .collection("users")
-      .doc(decoded.uid)
-      .set(
+    const userRef = db.collection("users").doc(decoded.uid);
+    const pushEnabled = await db.runTransaction(async (tx) => {
+      const userSnap = await tx.get(userRef);
+      const userData = userSnap.data() ?? {};
+      const currentTokens = Array.isArray(userData.fcmTokens)
+        ? userData.fcmTokens.filter(
+            (value): value is string => typeof value === "string" && value.trim().length > 0
+          )
+        : [];
+
+      // Disabling one device must not disable push on the user's other devices.
+      if (!token) {
+        tx.set(
+          userRef,
+          { pushEnabled: false, pushUpdatedAt: new Date().toISOString() },
+          { merge: true }
+        );
+        return false;
+      }
+
+      const remainingTokens = currentTokens.filter((value) => value !== token);
+      const nextPushEnabled = remainingTokens.length > 0;
+      tx.set(
+        userRef,
         {
-          ...(token ? { fcmTokens: FieldValue.arrayRemove(token) } : {}),
-          pushEnabled: false,
+          fcmTokens: remainingTokens,
+          pushEnabled: nextPushEnabled,
           pushUpdatedAt: new Date().toISOString(),
         },
         { merge: true }
       );
+      return nextPushEnabled;
+    });
 
-    return NextResponse.json({ ok: true, pushEnabled: false });
+    return NextResponse.json({ ok: true, pushEnabled });
   } catch (e) {
     return handleError(e);
   }
