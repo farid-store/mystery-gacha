@@ -66,6 +66,5 @@ export default function CommunityPage() {
         <div className="community-footer-links"><Link href="/community/settings">Privasi</Link><Link href="/support">Bantuan</Link><span>© Golden Break</span></div>
       </aside>
     </div>
-    <nav className="community-mobile-nav"><Link className="active" href="/community"><Icon name="home" size={20}/>Beranda</Link><Link href="/community/discover"><Icon name="search" size={20}/>Jelajahi</Link><Link href="/community/requests"><Icon name="users" size={20}/>Koneksi</Link><Link href="/community/settings"><Icon name="user" size={20}/>Profil</Link></nav>
   </div>;
 }
