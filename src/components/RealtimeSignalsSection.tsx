@@ -46,6 +46,42 @@ interface AlertFeedEntry {
   at: string;
 }
 
+interface DailyTradeDetail {
+  ticket: string;
+  dir: "BUY" | "SELL";
+  orderType: string;
+  entry: number;
+  close: number;
+  sl: number;
+  tp: number;
+  initialSl: number;
+  initialTp: number;
+  volume: number;
+  openTimeSec: number;
+  closeTimeSec: number;
+  durationSec: number;
+  profit: number;
+  swap: number;
+  commission: number;
+  netProfit: number;
+  initialRiskMoney: number;
+  rMultiple: number | null;
+  rNet: number | null;
+  exitReason: string;
+}
+interface TradeReplayBar {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  symbol: string;
+  tf: string;
+}
+interface TradeDetailApiResponse {
+  trade: DailyTradeDetail | null;
+  bars: TradeReplayBar[];
+}
 interface DailyActivityEntry {
   id: string;
   source: "Posisi" | "Order" | "History";
@@ -53,6 +89,7 @@ interface DailyActivityEntry {
   body: string;
   symbol: string;
   at: string;
+  trade?: DailyTradeDetail;
 }
 
 interface RealtimeSignalsApiResponse {
@@ -447,6 +484,77 @@ function SignalOhlcMiniChart({
           );
         })}
       </svg>
+    </div>
+  );
+}
+
+function formatTradeTime(sec: number): string {
+  if (!sec) return "—";
+  return new Date(sec * 1000).toLocaleString("id-ID", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
+  }) + " WIB";
+}
+
+function TradeReplayChart({ bars, trade }: { bars: TradeReplayBar[]; trade: DailyTradeDetail }) {
+  const availableTfs = ["M1", "M3", "M5", "M15", "M30", "H1", "H4", "D1", "W1"]
+    .filter((tf) => bars.some((bar) => bar.tf === tf));
+  const [tf, setTf] = useState(availableTfs.includes("M5") ? "M5" : (availableTfs[0] || ""));
+  const candles = bars.filter((bar) => bar.tf === tf).slice(-180);
+  const levels = [
+    { label: "ENTRY", value: trade.entry, color: "#C5A46D" },
+    { label: "SL", value: trade.sl || trade.initialSl, color: "#FF5A73" },
+    { label: "TP", value: trade.tp || trade.initialTp, color: "#2DF5A3" },
+    { label: "EXIT", value: trade.close, color: "#8CB4FF" },
+  ].filter((item) => item.value > 0);
+  if (!candles.length) {
+    return (
+      <div style={{ padding: 14, borderRadius: 10, background: "#101214", color: "#A5A7A8", fontSize: 12 }}>
+        Candle OHLC untuk trade ini belum tersimpan. Sistem webhook saat ini menyimpan marketBars hanya untuk trade aktif dan trade yang baru ditutup (jendela default 60 menit). Riwayat transaksi tetap tersedia, tetapi chart historis lama tidak bisa dibuat ulang dari data yang tidak tersimpan.
+      </div>
+    );
+  }
+  let minPrice = Math.min(...candles.map((bar) => bar.low), ...levels.map((level) => level.value));
+  let maxPrice = Math.max(...candles.map((bar) => bar.high), ...levels.map((level) => level.value));
+  if (!(maxPrice > minPrice)) maxPrice = minPrice + 1;
+  const pad = (maxPrice - minPrice) * 0.08;
+  minPrice -= pad; maxPrice += pad;
+  const W = 820, H = 300, left = 12, right = 650, top = 18, bottom = 258;
+  const y = (price: number) => bottom - ((price - minPrice) / (maxPrice - minPrice)) * (bottom - top);
+  const step = (right - left) / candles.length;
+  const bodyW = Math.max(2, Math.min(9, step * 0.62));
+  const tfSeconds: Record<string, number> = { M1:60, M3:180, M5:300, M15:900, M30:1800, H1:3600, H4:14400, D1:86400, W1:604800 };
+  const first = candles[0]?.time ?? 0;
+  const last = (candles[candles.length - 1]?.time ?? 0) + (tfSeconds[tf] || 300);
+  const coverage = first <= trade.openTimeSec + (tfSeconds[tf] || 300) && last >= trade.closeTimeSec - (tfSeconds[tf] || 300);
+  const openIdx = candles.reduce((best, bar, index) => Math.abs(bar.time - trade.openTimeSec) < Math.abs(candles[best].time - trade.openTimeSec) ? index : best, 0);
+  const closeIdx = candles.reduce((best, bar, index) => Math.abs(bar.time - trade.closeTimeSec) < Math.abs(candles[best].time - trade.closeTimeSec) ? index : best, 0);
+  return (
+    <div style={{ borderRadius: 10, overflow: "hidden", border: "1px solid rgba(197,164,109,.22)", background: "#101214" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "9px 11px", background: "#16191D", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+        <div style={{ color: "#F2EFE8", fontSize: 11, fontWeight: 700 }}>OHLC TRADE REPLAY · {tf} <span style={{ color: coverage ? "#2DF5A3" : "#C5A46D", marginLeft: 6 }}>{coverage ? "Cakupan waktu lengkap" : "Cakupan sebagian"}</span></div>
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+          {availableTfs.map((option) => <button key={option} type="button" onClick={() => setTf(option)} style={{ padding: "3px 7px", borderRadius: 5, border: tf === option ? "1px solid #C5A46D" : "1px solid rgba(255,255,255,.1)", background: tf === option ? "rgba(197,164,109,.16)" : "transparent", color: tf === option ? "#C5A46D" : "#A5A7A8", fontSize: 10, cursor: "pointer" }}>{option}</button>)}
+        </div>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", height: "auto" }}>
+        {[0,1,2,3,4].map((n) => <line key={n} x1={left} x2={right} y1={top + (bottom-top)*n/4} y2={top + (bottom-top)*n/4} stroke="rgba(255,255,255,.07)" />)}
+        {levels.map((level) => {
+          const yy = y(level.value);
+          return <g key={level.label}><line x1={left} x2={right} y1={yy} y2={yy} stroke={level.color} strokeDasharray="7 5" strokeWidth="1.3" opacity=".9" /><text x={right+9} y={yy+4} fill={level.color} fontSize="10" fontWeight="700">{level.label} {formatPrice(level.value)}</text></g>;
+        })}
+        {candles.map((bar,index) => {
+          const cx = left + step*index + step/2;
+          const color = bar.close >= bar.open ? "#2DF5A3" : "#FF5A73";
+          const yOpen = y(bar.open), yClose = y(bar.close);
+          return <g key={`${bar.time}-${index}`}><line x1={cx} x2={cx} y1={y(bar.high)} y2={y(bar.low)} stroke={color} strokeWidth="1.2" /><rect x={cx-bodyW/2} y={Math.min(yOpen,yClose)} width={bodyW} height={Math.max(1.5,Math.abs(yOpen-yClose))} fill={color} rx="1" /></g>;
+        })}
+        <line x1={left + step*(openIdx+.5)} x2={left + step*(openIdx+.5)} y1={top} y2={bottom} stroke="#C5A46D" strokeDasharray="2 4" />
+        <line x1={left + step*(closeIdx+.5)} x2={left + step*(closeIdx+.5)} y1={top} y2={bottom} stroke="#8CB4FF" strokeDasharray="2 4" />
+        <text x={left} y={H-12} fill="#A5A7A8" fontSize="10">{formatTradeTime(candles[0].time)}</text>
+        <text x={right} y={H-12} fill="#A5A7A8" fontSize="10" textAnchor="end">{formatTradeTime(candles[candles.length-1].time)}</text>
+      </svg>
+      {!coverage && <div style={{ padding: "0 11px 10px", color: "#C5A46D", fontSize: 10.5 }}>Sebagian rentang waktu trade tidak tercakup oleh candle yang tersimpan.</div>}
     </div>
   );
 }
@@ -922,6 +1030,10 @@ export function RealtimeSignalsSection({
   const [barsMap, setBarsMap] = useState<Record<string, OhlcTuple[]>>({});
   const [recentAlerts, setRecentAlerts] = useState<AlertFeedEntry[]>([]);
   const [dailyHistory, setDailyHistory] = useState<DailyActivityEntry[]>([]);
+  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
+  const [tradeDetail, setTradeDetail] = useState<TradeDetailApiResponse | null>(null);
+  const [tradeDetailLoading, setTradeDetailLoading] = useState(false);
+  const [tradeDetailError, setTradeDetailError] = useState<string | null>(null);
   const [feedOpen, setFeedOpen] = useState(true);
   const [accountLabel, setAccountLabel] = useState("MT5 Live");
   const [sessionNow, setSessionNow] = useState("");
@@ -998,6 +1110,31 @@ export function RealtimeSignalsSection({
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [user, canViewSignals, loadSignals]);
+
+  async function handleOpenTradeDetail(item: DailyActivityEntry) {
+    if (!user || !item.trade || item.source !== "History") return;
+    if (selectedHistoryId === item.id) {
+      setSelectedHistoryId(null);
+      setTradeDetail(null);
+      setTradeDetailError(null);
+      return;
+    }
+    setSelectedHistoryId(item.id);
+    setTradeDetail(null);
+    setTradeDetailError(null);
+    setTradeDetailLoading(true);
+    try {
+      const result = await apiFetch<TradeDetailApiResponse>(
+        user,
+        `/api/member/realtime-signals/trade-detail?ticket=${encodeURIComponent(item.trade.ticket)}`
+      );
+      setTradeDetail(result);
+    } catch (error) {
+      setTradeDetailError((error as Error)?.message || "Gagal memuat detail trade.");
+    } finally {
+      setTradeDetailLoading(false);
+    }
+  }
 
   async function handleEnablePush() {
     if (!user || !canUsePush || pushBusy) return;
@@ -1542,60 +1679,96 @@ export function RealtimeSignalsSection({
                       : item.source === "Order"
                         ? { borderLeft: "#C5A46D", badgeBg: "rgba(197, 164, 109, 0.16)", badgeColor: "#C5A46D" }
                         : { borderLeft: "#2DF5A3", badgeBg: "rgba(45, 245, 163, 0.14)", badgeColor: "#2DF5A3" };
+                    const isExpandable = item.source === "History" && Boolean(item.trade);
+                    const isSelected = selectedHistoryId === item.id;
+                    const detail = tradeDetail?.trade;
+                    const detailRows: [string, string][] = detail ? [
+                      ["Ticket", `#${detail.ticket}`],
+                      ["Volume", `${detail.volume || "—"} lot`],
+                      ["Entry", formatPrice(detail.entry)],
+                      ["Exit", formatPrice(detail.close)],
+                      ["Stop Loss", detail.sl > 0 ? formatPrice(detail.sl) : "Tidak tercatat"],
+                      ["Take Profit", detail.tp > 0 ? formatPrice(detail.tp) : "Tidak tercatat"],
+                      ["SL awal", detail.initialSl > 0 ? formatPrice(detail.initialSl) : "—"],
+                      ["TP awal", detail.initialTp > 0 ? formatPrice(detail.initialTp) : "—"],
+                      ["RR aktual", detail.rNet !== null ? `${detail.rNet.toFixed(2)}R` : detail.rMultiple !== null ? `${detail.rMultiple.toFixed(2)}R` : "Tidak tersedia"],
+                      ["Gross P/L", `${detail.profit >= 0 ? "+" : ""}${detail.profit.toFixed(2)}`],
+                      ["Swap", detail.swap.toFixed(2)],
+                      ["Commission", detail.commission.toFixed(2)],
+                      ["Net P/L", `${detail.netProfit >= 0 ? "+" : ""}${detail.netProfit.toFixed(2)}`],
+                      ["Waktu buka", formatTradeTime(detail.openTimeSec)],
+                      ["Waktu tutup", formatTradeTime(detail.closeTimeSec)],
+                      ["Durasi", formatHoldingDuration(detail.durationSec)],
+                      ["Exit reason", detail.exitReason || "Tidak tercatat"],
+                    ] : [];
                     return (
-                      <div
-                        key={item.id}
-                        style={{
-                          padding: "9px 11px",
-                          borderRadius: 10,
-                          background: "#14171A",
-                          border: "1px solid rgba(255,255,255,0.06)",
-                          borderLeft: `3px solid ${accent.borderLeft}`,
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "flex-start",
-                          gap: 8,
-                        }}
-                      >
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                            <span
-                              style={{
-                                fontSize: 9.5,
-                                fontWeight: 700,
-                                padding: "1px 6px",
-                                borderRadius: 4,
-                                background: accent.badgeBg,
-                                color: accent.badgeColor,
-                              }}
-                            >
-                              {item.source}
-                            </span>
-                            <b style={{ color: "#F2EFE8", fontSize: 12 }}>
-                              {item.title}
-                            </b>
-                          </div>
-                          <span
-                            style={{
-                              color: "#A5A7A8",
-                              fontSize: 11.5,
-                              display: "block",
-                              marginTop: 2,
-                            }}
-                          >
-                            {item.body}
-                          </span>
-                        </div>
-                        <span
+                      <div key={item.id}>
+                        <div
+                          role={isExpandable ? "button" : undefined}
+                          tabIndex={isExpandable ? 0 : undefined}
+                          aria-expanded={isExpandable ? isSelected : undefined}
+                          onClick={isExpandable ? () => handleOpenTradeDetail(item) : undefined}
+                          onKeyDown={isExpandable ? (event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              handleOpenTradeDetail(item);
+                            }
+                          } : undefined}
                           style={{
-                            fontSize: 10.5,
-                            color: "#A5A7A8",
-                            whiteSpace: "nowrap",
-                            fontFamily: "var(--font-mono, monospace)",
+                            padding: "9px 11px",
+                            borderRadius: 10,
+                            background: "#14171A",
+                            border: "1px solid rgba(255,255,255,0.06)",
+                            borderLeft: `3px solid ${accent.borderLeft}`,
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "flex-start",
+                            gap: 8,
+                            cursor: isExpandable ? "pointer" : "default",
                           }}
                         >
-                          {formatWibTime(item.at)}
-                        </span>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              <span style={{ fontSize: 9.5, fontWeight: 700, padding: "1px 6px", borderRadius: 4, background: accent.badgeBg, color: accent.badgeColor }}>
+                                {item.source}
+                              </span>
+                              <b style={{ color: "#F2EFE8", fontSize: 12 }}>{item.title}</b>
+                            </div>
+                            <span style={{ color: "#A5A7A8", fontSize: 11.5, display: "block", marginTop: 2 }}>
+                              {item.body}
+                            </span>
+                            {isExpandable && <span style={{ display: "inline-block", marginTop: 5, fontSize: 10.5, color: "#C5A46D" }}>{isSelected ? "Tutup detail" : "Lihat detail trade ↗"}</span>}
+                          </div>
+                          <span style={{ fontSize: 10.5, color: "#A5A7A8", whiteSpace: "nowrap", fontFamily: "var(--font-mono, monospace)" }}>
+                            {formatWibTime(item.at)}
+                          </span>
+                        </div>
+                        {isSelected && (
+                          <div style={{ marginTop: 7, padding: 12, borderRadius: 10, background: "#101214", border: "1px solid rgba(197,164,109,.22)" }}>
+                            {tradeDetailLoading ? (
+                              <div style={{ color: "#A5A7A8", fontSize: 12 }}>Memuat detail trade dan candle OHLC…</div>
+                            ) : tradeDetailError ? (
+                              <div style={{ color: "#FF8A9B", fontSize: 12 }}>{tradeDetailError}</div>
+                            ) : detail ? (
+                              <>
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 7 }}>
+                                  {detailRows.map(([label, value]) => (
+                                    <div key={label} style={{ padding: "8px 9px", borderRadius: 8, background: "#181C20", border: "1px solid rgba(255,255,255,.05)" }}>
+                                      <span style={{ display: "block", fontSize: 9.5, color: "#858B91", marginBottom: 3 }}>{label}</span>
+                                      <b style={{ display: "block", fontSize: 11.5, color: label === "Net P/L" ? (detail.netProfit >= 0 ? "#2DF5A3" : "#FF5A73") : "#F2EFE8", overflowWrap: "anywhere" }}>{value}</b>
+                                    </div>
+                                  ))}
+                                </div>
+                                <div style={{ marginTop: 12 }}>
+                                  <div style={{ color: "#F2EFE8", fontSize: 11, fontWeight: 700, marginBottom: 7 }}>CHART REPLAY</div>
+                                  <TradeReplayChart key={detail.ticket} bars={tradeDetail?.bars ?? []} trade={detail} />
+                                </div>
+                              </>
+                            ) : (
+                              <div style={{ color: "#A5A7A8", fontSize: 12 }}>Detail trade tidak ditemukan.</div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
