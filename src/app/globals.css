@@ -348,3 +348,28 @@ details[open] > summary { color: var(--text); margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+
+/* PDF admin: prevent form and action columns from overflowing on mobile */
+.pdf-admin-page,
+.pdf-admin-page * { box-sizing: border-box; }
+.pdf-admin-page { width: 100%; min-width: 0; }
+.pdf-admin-page > *,
+.pdf-admin-page .card,
+.pdf-admin-page .stack { min-width: 0; max-width: 100%; }
+.pdf-admin-page .field { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+.pdf-admin-page input:not([type="checkbox"]),
+.pdf-admin-page textarea,
+.pdf-admin-page select { display: block; width: 100%; max-width: 100%; min-width: 0; }
+.pdf-admin-page .row { min-width: 0; flex-wrap: wrap; }
+.pdf-admin-page .row > * { min-width: 0; }
+.pdf-admin-page .row.space > div:first-child { flex: 1 1 180px; overflow-wrap: anywhere; }
+.pdf-admin-page code { overflow-wrap: anywhere; word-break: break-word; }
+@media (max-width: 640px) {
+  .pdf-admin-page { gap: 12px; }
+  .pdf-admin-page .card { padding: 14px; }
+  .pdf-admin-page .row.space { align-items: flex-start; }
+  .pdf-admin-page .row.space > div:last-child { display: flex; flex: 1 1 100%; width: 100%; }
+  .pdf-admin-page .row.space > div:last-child .btn { flex: 1 1 0; min-width: 0; }
+  .pdf-admin-page input[type="file"] { font-size: 12px; }
+}
