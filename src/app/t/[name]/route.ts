@@ -126,9 +126,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     </style>`;
     output = output.replace("</head>", standaloneToolView + "</head>");
   }
-  const safeToolTitle = mod.title.replace(/[&<>"']/g, (ch) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
-  }[ch] ?? ch));
+  const safeToolTitle = mod.title
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
   output = output.replace("&#127984; Dashboard Akun", safeToolTitle);
 
   if (mod.key === "economic-news") {
