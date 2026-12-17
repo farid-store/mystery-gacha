@@ -1304,15 +1304,23 @@ export async function syncAndDispatchVipAlerts(
     return { eventsDispatched: 0 };
   }
 
-  const vipSnap = await db
-    .collection("users")
-    .where("level", "==", "vip")
-    .where("pushEnabled", "==", true)
-    .limit(200)
-    .get();
+  // Deliver VIP signal pushes to enabled VIP members and enabled admin accounts.
+  // Separate queries keep Firestore query semantics explicit and avoid changing user data.
+  const [vipSnap, adminSnap] = await Promise.all([
+    db.collection("users")
+      .where("level", "==", "vip")
+      .where("pushEnabled", "==", true)
+      .limit(200)
+      .get(),
+    db.collection("users")
+      .where("isAdmin", "==", true)
+      .where("pushEnabled", "==", true)
+      .limit(200)
+      .get(),
+  ]);
 
   const tokenToUids = new Map<string, Set<string>>();
-  vipSnap.forEach((doc) => {
+  [...vipSnap.docs, ...adminSnap.docs].forEach((doc) => {
     const d = doc.data() as { fcmTokens?: unknown };
     if (!Array.isArray(d.fcmTokens)) return;
     for (const rawTok of d.fcmTokens) {
