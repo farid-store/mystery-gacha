@@ -2881,3 +2881,31 @@ body:has(.community-subpage) .gb-tabbar { display: revert !important; }
   .gb-account-grid .gb-panel { padding: 16px; }
   .gb-pagehead h1 { font-size: clamp(24px, 7vw, 30px); }
 }
+
+/* Responsive refinements: Community Home, account, partner cards and footer */
+@media (max-width: 900px) {
+  .community-mobile-nav { grid-template-columns: repeat(5,minmax(0,1fr)) !important; align-items:center; min-height:64px; padding:5px 8px calc(5px + env(safe-area-inset-bottom)); }
+  .community-mobile-nav .community-home-return { width:46px;height:46px;justify-self:center;align-self:center;display:grid;place-items:center;border-radius:50%;color:#171204;background:linear-gradient(145deg,#f0c24d,#c18c17);border:2px solid rgba(240,194,77,.28);box-shadow:0 4px 16px rgba(224,179,58,.18); }
+  .community-mobile-nav .community-home-return span { display:none; }
+}
+@media (max-width: 640px) {
+  .gb-footer { padding:14px 12px calc(82px + env(safe-area-inset-bottom)) !important; }
+  .gb-footer-inner { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;padding:14px;border-radius:12px; }
+  .gb-footer-brand,.gb-footer-note { grid-column:1 / -1; }
+  .gb-footer-brand p,.gb-footer-note p { margin:4px 0 0;font-size:10px;line-height:1.45; }
+  .gb-footer-links { gap:5px;font-size:11px; }
+  .gb-footer-links b,.gb-footer-note b { font-size:11px; }
+}
+.gb-partner { min-width:0;height:100%;display:flex;flex-direction:column; }
+.gb-partner-head { min-width:0;align-items:center; }
+.gb-partner-head img,.gb-partner-mono { width:52px;height:52px;flex:0 0 52px;object-fit:contain;border-radius:12px; }
+.gb-partner-tag,.gb-partner-note { overflow-wrap:anywhere; }
+.gb-partner .btn { width:100%;margin-top:auto;justify-content:center; }
+@media (max-width:680px) {
+  .gb-partner { padding:14px;gap:10px; }
+  .gb-partner-head img,.gb-partner-mono { width:44px;height:44px;flex-basis:44px; }
+  .gb-page:has(.gb-account-grid) { gap:22px; }
+  .gb-account-grid { grid-template-columns:minmax(0,1fr);gap:12px; }
+  .gb-account-grid .gb-panel { padding:16px; }
+  .gb-pagehead h1 { font-size:clamp(24px,7vw,30px); }
+}
