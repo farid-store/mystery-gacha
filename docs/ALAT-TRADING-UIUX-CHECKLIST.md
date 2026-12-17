@@ -332,3 +332,21 @@ Sumber utama: `src/terminal/pages/akun.ts` (HTML runtime bersama) dan konfiguras
 - [~] Key Levels muncul di `sig` dan `kl`; tentukan perbedaan peran (level pemicu sinyal vs peta level pasar) setelah audit komponen dan kalkulasi.
 - [~] Portfolio/Balance Curve di Performance dan KPI/Equity chart di Account Dashboard perlu dibedakan sebagai ringkasan live vs analitik historis.
 - [ ] Uji setiap tab hasil perubahan pada desktop dan mobile serta verifikasi listener, updater, API, dan hak akses.
+
+
+### Command Intelligence — keputusan subfitur dan batas antaralat
+| Subfitur di `intel` | Peran yang dipertahankan | Hubungan dengan alat lain | Keputusan |
+|---|---|---|---|
+| Data Integrity Guardian | Diagnostik kelengkapan snapshot dan koneksi | Account Dashboard menampilkan status ringkas; Command Intelligence menyimpan diagnosis mendalam | Pertahankan detail di Command Intelligence; jangan tampilkan dua panel diagnosis penuh |
+| Prop Firm Survival | Interpretasi ruang aman akun dari data EA | Risk & Compliance memiliki monitor, parameter, dan compliance live | Pertahankan sebagai insight/penjelasan; Risk & Compliance tetap pemilik kontrol dan aturan live |
+| Market Alignment Scanner | Sintesis konfluensi lintas timeframe | Market Analysis memiliki chart/level/likuiditas | Pertahankan sebagai ringkasan insight; jangan salin chart dan level mentah |
+| Performance Intelligence | Insight agregat hasil historis | Performance memiliki statistik, PnL calendar, portfolio, Edge Lab | Pertahankan insight turunan; Performance menjadi sumber analitik rinci |
+| Market Replay / Trade Review | Meninjau trade tersimpan dari histori | Backtest Lab menjalankan replay candle dan simulasi | Pertahankan sebagai review trade historis; jangan sebut replay tick-by-tick |
+| Trading Cost & ROI Tracker | Modal challenge, biaya, profit/loss, withdrawal, ROI/ROE, ledger | Bukan bagian dari Performance live atau Account Manager | Pertahankan sebagai tracker privat dalam Command Intelligence; kandidat alat mandiri hanya jika kelak disetujui |
+| Capital Flow, alokasi modal, efisiensi biaya, break-even, withdrawal log | Visualisasi keuangan dari catatan tracker | Satu dataset dengan Trading Cost & ROI Tracker | Gabungkan sebagai satu kelompok Capital & ROI; bukan beberapa alat terpisah |
+
+**Catatan keputusan:** `Capital Flow`, `Insight Otomatis`, `Alokasi Modal Trading`, `Efisiensi Biaya`, `Akumulasi Modal`, `Status Akun`, `Payback vs Break-even`, `Log Withdrawal`, `Performa per Prop Firm`, dan `Ledger Akun` merupakan panel dalam satu tracker privat, bukan fitur yang harus disebar ke banyak alat. Tombol tambah akun, withdrawal, sync, export, backup/import, reset, dan kurs USD/IDR adalah kontrol tracker yang harus tetap satu kelompok. Data tracker saat ini menyatakan tersimpan lokal di browser dengan opsi sync; jangan mengasumsikan data sudah cloud-only.
+
+### Trade Management — tab kontrol
+- [x] Tambahkan view `control` sebagai tab pertama Trade Management agar Master Switch, EA sync switch, tutup posisi, order manual, dan log perintah tidak tertinggal di view yang tidak dapat diakses.
+- [ ] QA setiap aksi berisiko tinggi, konfirmasi, state disabled/loading, dan log hasil sebelum menandai selesai. Tidak ada perubahan pada perilaku eksekusi atau API dalam commit pemetaan ini.
