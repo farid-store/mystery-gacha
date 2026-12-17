@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { requireAdmin, handleError } from "@/lib/auth/server";
+import { requireSupportStaff, handleError } from "@/lib/auth/server";
 export const dynamic = "force-dynamic";
 export async function GET() {
   try {
@@ -11,7 +11,7 @@ export async function GET() {
 }
 export async function POST(req: Request) {
   try {
-    const admin = await requireAdmin(req);
+    const admin = await requireSupportStaff(req);
     const now = new Date().toISOString();
     await adminDb().collection("chatPresence").doc(admin.uid).set({ uid: admin.uid, name: admin.email ?? "Admin", lastSeenAt: now }, { merge: true });
     return Response.json({ ok: true, lastSeenAt: now });
