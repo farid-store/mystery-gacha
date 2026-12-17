@@ -6,7 +6,17 @@ import { readJson, str, bad } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {\n  try {\n    const user = await requireUser(req);\n    const snap = await adminDb().collection("users").doc(user.uid).get();\n    const data = snap.data() ?? {};\n    const tokens = Array.isArray(data.fcmTokens) ? data.fcmTokens.filter((v): v is string => typeof v === "string" && !!v.trim()) : [];\n    return NextResponse.json({ pushEnabled: data.pushEnabled === true && tokens.length > 0, tokenCount: tokens.length, updatedAt: data.pushUpdatedAt ?? null });\n  } catch (e) { return handleError(e); }\n}\n\nexport async function POST(req: Request) {
+export async function GET(req: Request) {
+  try {
+    const user = await requireUser(req);
+    const snap = await adminDb().collection("users").doc(user.uid).get();
+    const data = snap.data() ?? {};
+    const tokens = Array.isArray(data.fcmTokens) ? data.fcmTokens.filter((v): v is string => typeof v === "string" && !!v.trim()) : [];
+    return NextResponse.json({ pushEnabled: data.pushEnabled === true && tokens.length > 0, tokenCount: tokens.length, updatedAt: data.pushUpdatedAt ?? null });
+  } catch (e) { return handleError(e); }
+}
+
+export async function POST(req: Request) {
   try {
     const decoded = await requireUser(req);
     const db = adminDb();
