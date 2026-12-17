@@ -41,7 +41,7 @@ export function Nav() {
   const { user, loading, login, logout } = useAuth();
   const path = usePathname();
   const [unread, setUnread] = useState(0);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);\n  const [isModerator, setIsModerator] = useState(false);
   const [level, setLevel] = useState<LevelKey | null>(null);
   const [open, setOpen] = useState(false);
   const [viewAs, setView] = useState<ViewAs>("");
@@ -78,7 +78,7 @@ export function Nav() {
       return;
     }
     let off = false;
-    apiFetch<{ isAdmin: boolean; level: LevelKey }>(user, "/api/member/me")
+    apiFetch<{ isAdmin: boolean; isModerator?: boolean; level: LevelKey }>(user, "/api/member/me")
       .then((m) => {
         if (off) return;
         setIsAdmin(m.isAdmin);
