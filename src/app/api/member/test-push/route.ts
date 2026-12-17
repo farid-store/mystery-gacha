@@ -45,9 +45,11 @@ export async function POST(req: Request) {
         )
       : [];
 
-    const targets = currentToken
-      ? [currentToken]
-      : storedTokens.slice(-3);
+    // Test all registered devices, including the device that initiated the test.
+    // A Set avoids sending duplicate multicast targets.
+    const targets = Array.from(
+      new Set([...(currentToken ? [currentToken] : []), ...storedTokens])
+    );
 
     if (targets.length === 0) {
       return NextResponse.json(
@@ -93,7 +95,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       sentCount: res.successCount,
-      message: "Tes notifikasi terkirim ke perangkat Anda!",
+      message: `Tes notifikasi terkirim ke ${res.successCount} perangkat!`,
     });
   } catch (e) {
     return handleError(e);
