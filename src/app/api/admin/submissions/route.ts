@@ -27,6 +27,8 @@ export async function GET(req: Request) {
 
     const challengeItems = chSnap.docs.map((d) => ({
       id: d.id,
+      requestId: d.id,
+      featureType: "challenge" as const,
       source: "challenge" as const,
       ...d.data(),
     }));
@@ -41,6 +43,8 @@ export async function GET(req: Request) {
       };
       return {
         id: d.id,
+        requestId: v.requestId ?? d.id,
+        featureType: "vip_indicator" as const,
         source: "vip_indicator" as const,
         userId: v.userId ?? d.id,
         userEmail: v.userEmail ?? null,
@@ -54,7 +58,7 @@ export async function GET(req: Request) {
 
     const pdfItems = pdfSnap.docs.map((d) => {
       const p = d.data();
-      return { id: d.id, source: "pdf_advance" as const, userId: p.userId ?? "",
+      return { id: d.id, requestId: p.requestId ?? d.id, featureType: "pdf_advance" as const, source: "pdf_advance" as const, userId: p.userId ?? "",
         userEmail: p.userEmail ?? null, amount: p.amount ?? 0, challengeTitle: "PDF Module · Advance",
         taskTitle: "Pembelian akses PDF Advance", answer: p.proofKey ?? "", createdAt: p.createdAt ?? "" };
     });

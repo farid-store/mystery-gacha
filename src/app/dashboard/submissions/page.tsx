@@ -12,6 +12,8 @@ type SubmissionSource = "challenge" | "vip_indicator" | "pdf_advance";
 
 type S = {
   id: string;
+  requestId?: string;
+  featureType?: string;
   source?: SubmissionSource;
   userEmail: string | null;
   challengeTitle: string;
@@ -109,6 +111,7 @@ export default function AdminSubmissionsPage() {
                   ? `Skrip: ${s.taskTitle || "Golden Zone Confluence [SMC · OTE · FVG]"}`
                   : `Tugas: ${s.taskTitle}`}
               </p>
+              <p className="small">Jenis verifikasi: <b>{s.featureType ?? s.source ?? "challenge"}</b> · Request ID: <code>{s.requestId ?? s.id}</code></p>
               <p className="small">Pengguna: {s.userEmail ?? "-"}{isPdf ? " · Nominal: Rp " + Number(s.amount ?? 0).toLocaleString("id-ID") : ""}</p>
               <div className="card" style={{ background: "var(--panel-2)", wordBreak: "break-word" }}>
                 <p style={{ color: "var(--text)" }}>

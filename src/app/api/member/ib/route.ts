@@ -19,6 +19,8 @@ export async function GET(req: Request) {
         const x = d.data();
         return {
           id: d.id,
+          requestId: x.requestId ?? d.id,
+          featureType: x.featureType ?? "partner_verification",
           partnerName: x.partnerName as string,
           accountNo: x.accountNo as string,
           status: x.status as string,
@@ -75,6 +77,8 @@ export async function POST(req: Request) {
       tx.set(subRef, {
         userId: user.uid,
         userEmail: user.email ?? null,
+        requestId: subRef.id,
+        featureType: "partner_verification",
         partnerId,
         partnerName: p.data()!.name,
         partnerKind: p.data()!.kind ?? "broker",

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
@@ -87,6 +88,8 @@ export async function GET(req: Request) {
       status,
       tvUsername: rData.tvUsername ?? "",
       reviewReason: rData.reviewReason ?? "",
+      requestId: rData.requestId ?? null,
+      featureType: "vip_indicator",
       scriptUrl: status === "approved" ? TV_SCRIPT_URL : null,
     });
   } catch (e) {
@@ -125,6 +128,7 @@ export async function POST(req: Request) {
     }
 
     const now = new Date().toISOString();
+    const requestId = randomUUID();
     const docRef = db.collection("vipIndicatorRequests").doc(authUser.uid);
     const existing = await docRef.get();
 
@@ -132,6 +136,8 @@ export async function POST(req: Request) {
       {
         source: "vip_indicator",
         type: "vip_indicator",
+        featureType: "vip_indicator",
+        requestId,
         scriptSlug: "golden-zone-confluence-smc-ote-fvg",
         scriptTitle: "Golden Zone Confluence [SMC · OTE · FVG]",
         tvUsername,
@@ -150,6 +156,8 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       id: authUser.uid,
+      requestId,
+      featureType: "vip_indicator",
       status: "pending",
       tvUsername,
       scriptUrl: null,

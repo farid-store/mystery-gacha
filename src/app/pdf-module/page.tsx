@@ -20,22 +20,28 @@ export default function PdfModulePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [readerUrl, setReaderUrl] = useState<string | null>(null);
   const [readerTitle, setReaderTitle] = useState("");
+  const [advanceModalOpen, setAdvanceModalOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
     try {
       const data = await apiFetch<{ items: PdfItem[]; access: { starter: boolean; advance: boolean } }>(user, "/api/member/pdf");
       setItems(data.items); setAccess(data.access);
-      if (!data.access.advance) {
-        const c = await apiFetch<Checkout>(user, "/api/member/pdf/advance");
-        setCheckout(c);
-        if (c.qris) setQrImage(await QRCode.toDataURL(c.qris, { width: 260, margin: 2, errorCorrectionLevel: "M" }));
-      }
     } catch (e) { setMessage((e as Error).message); }
   }, [user]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => () => { if (readerUrl) URL.revokeObjectURL(readerUrl); }, [readerUrl]);
+
+  async function openAdvanceModal() {
+    if (!user) return;
+    setAdvanceModalOpen(true); setMessage(""); setCheckout(null); setQrImage("");
+    try {
+      const c = await apiFetch<Checkout>(user, "/api/member/pdf/advance");
+      setCheckout(c);
+      if (c.qris) setQrImage(await QRCode.toDataURL(c.qris, { width: 260, margin: 2, errorCorrectionLevel: "M" }));
+    } catch (e) { setMessage((e as Error).message); }
+  }
 
   async function openPdf(item: PdfItem) {
     if (!user) return;
@@ -91,19 +97,25 @@ export default function PdfModulePage() {
           <div className="gb-panel" style={{ background: "var(--panel-2)" }}><div className="row space"><b>Advance</b><span className="badge">{access.advance ? "AKTIF" : "TERKUNCI"}</span></div><p className="small">VIP aktif + pembelian satu kali + bukti pembayaran disetujui admin.</p></div>
         </div>
       </section>
-      {!access.advance && checkout?.eligible === false && <section className="gb-panel stack"><h2>Aktivasi PDF Advance</h2><p>PDF Advance hanya dapat diajukan oleh member dengan status VIP aktif. Setelah memenuhi syarat, kirim pengajuan dan tunggu persetujuan admin.</p></section>}
-      {!access.advance && checkout?.eligible !== false && checkout?.configured && !checkout.pending && <section className="gb-panel stack">
-        <h2>Aktifkan PDF Advance</h2>
-        <p>Harga saat ini: <b>Rp {Number(checkout.amount ?? 100000).toLocaleString("id-ID")}</b></p>
-        {qrImage && <img src={qrImage} alt="QRIS pembayaran PDF Advance" width={260} height={260} style={{ background: "#fff", padding: 8, borderRadius: 12, alignSelf: "center" }} />}
-        <p className="small">Scan QRIS menggunakan aplikasi pembayaran Anda. Setelah membayar, unggah bukti transaksi di bawah.</p>
-        <label className="field">Bukti pembayaran (JPG, PNG, WEBP, PDF; maksimal 5 MB)
-          <input id="pdf-payment-proof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setProof(e.target.files?.[0] ?? null)} />
-        </label>
-        <button className="btn btn-primary" disabled={!proof || busy === "proof"} onClick={submitProof}>{busy === "proof" ? "Mengirim..." : "Kirim bukti pembayaran"}</button>
-      </section>}
-      {!access.advance && checkout?.eligible !== false && checkout?.pending && <section className="gb-panel"><b>Bukti pembayaran sedang diperiksa</b><p className="small">Pengajuan: {checkout.pending.id}</p><p>Mohon tunggu keputusan admin. Anda tidak perlu mengirim bukti ulang.</p></section>}
-      {checkout && checkout.eligible !== false && !checkout.configured && !access.advance && <p className="gb-alert">{checkout.error ?? "Pembayaran belum tersedia. Silakan hubungi admin."}</p>}
+      {!access.advance && <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn btn-primary" onClick={openAdvanceModal}>Aktifkan PDF Advance</button></div>}
+      {advanceModalOpen && <div role="dialog" aria-modal="true" aria-label="Aktivasi PDF Advance" onClick={(e) => { if (e.target === e.currentTarget) setAdvanceModalOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.72)", display: "grid", placeItems: "center", padding: 16 }}>
+        <section className="gb-panel stack" style={{ width: "min(100%, 520px)", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 24px 80px rgba(0,0,0,.4)" }}>
+          <div className="row space"><div><span className="gb-eyebrow">PDF MODULE</span><h2 style={{ margin: "4px 0" }}>Aktivasi PDF Advance</h2></div><button className="btn btn-outline btn-sm" onClick={() => setAdvanceModalOpen(false)}>Tutup</button></div>
+          {!checkout && <p className="small">Menyiapkan pembayaran...</p>}
+          {checkout?.eligible === false && <p className="gb-alert">PDF Advance hanya dapat diajukan oleh member VIP aktif.</p>}
+          {checkout?.pending && <div><b>Bukti pembayaran sedang diperiksa</b><p className="small">Request ID: {checkout.pending.id}</p><p>Mohon tunggu keputusan admin. Anda tidak perlu mengirim bukti ulang.</p></div>}
+          {checkout?.alreadyOwned && <p>Akses PDF Advance sudah aktif di akun Anda.</p>}
+          {checkout?.eligible !== false && checkout?.configured && !checkout.pending && !checkout.alreadyOwned && <>
+            <p>Harga aktivasi: <b>Rp {Number(checkout.amount ?? 100000).toLocaleString("id-ID")}</b></p>
+            {qrImage && <img src={qrImage} alt="QRIS pembayaran PDF Advance" width={260} height={260} style={{ background: "#fff", padding: 8, borderRadius: 12, alignSelf: "center" }} />}
+            <p className="small">Scan QRIS, lalu unggah bukti pembayaran untuk diperiksa admin.</p>
+            <label className="field">Bukti pembayaran (JPG, PNG, WEBP, PDF; maksimal 5 MB)<input id="pdf-payment-proof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setProof(e.target.files?.[0] ?? null)} /></label>
+            <button className="btn btn-primary" disabled={!proof || busy === "proof"} onClick={submitProof}>{busy === "proof" ? "Mengirim..." : "Kirim bukti pembayaran"}</button>
+          </>}
+          {checkout && !checkout.configured && checkout.eligible !== false && <p className="gb-alert">{checkout.error ?? "Pembayaran belum tersedia. Silakan hubungi admin."}</p>}
+          {message && <p className="gb-alert">{message}</p>}
+        </section>
+      </div>}
       {message && <p className="gb-alert">{message}</p>}
       {items.length === 0 ? <div className="gb-empty"><h2>Belum ada materi diterbitkan</h2><p>Materi akan muncul di sini setelah admin mengunggahnya.</p></div> :
         <section className="stack">

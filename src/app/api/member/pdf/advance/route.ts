@@ -118,7 +118,7 @@ export async function POST(req: Request) {
         if (!checkoutSnap.exists || checkout?.status !== "open" || Number(checkout.expiresAtMs ?? 0) <= now.getTime()) return { ok: false, reason: "QRIS sudah kedaluwarsa. Muat ulang halaman untuk membuat QRIS baru." };
         const amount = Number(checkout.amount);
         if (!Number.isSafeInteger(amount) || amount < 1000) return { ok: false, reason: "Nominal checkout tidak valid." };
-        tx.create(db.collection("pdfAdvancePayments").doc(id), { userId: user.uid, userEmail: user.email ?? null, amount, proofKey: key, proofType: file.type, status: "pending", createdAt: now.toISOString() });
+        tx.create(db.collection("pdfAdvancePayments").doc(id), { requestId: id, featureType: "pdf_advance", source: "pdf_advance", userId: user.uid, userEmail: user.email ?? null, amount, proofKey: key, proofType: file.type, status: "pending", createdAt: now.toISOString() });
         tx.set(lockRef, { paymentId: id, status: "pending", updatedAt: now.toISOString() }, { merge: true });
         tx.update(checkoutRef, { status: "submitted", submittedAt: now.toISOString() });
         return { ok: true };

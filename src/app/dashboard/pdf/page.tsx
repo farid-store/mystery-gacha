@@ -20,6 +20,11 @@ export default function AdminPdfPage() {
   const [settings, setSettings] = useState<Settings>({ advancePrice: 100000, qrisTemplate: DEFAULT_QRIS_TEMPLATE, qrisConfigured: true });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editTier, setEditTier] = useState<"starter" | "advance">("starter");
+  const [editFile, setEditFile] = useState<File | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -44,6 +49,21 @@ export default function AdminPdfPage() {
       setTitle(""); setDescription(""); setFile(null);
       const picker = document.getElementById("pdf-upload") as HTMLInputElement | null; if (picker) picker.value = "";
       setMessage("PDF berhasil diunggah ke penyimpanan privat."); await load();
+    } catch (e) { setMessage((e as Error).message); } finally { setBusy(false); }
+  }
+
+  function beginEdit(d: Doc) { setEditingId(d.id); setEditTitle(d.title); setEditDescription(d.description ?? ""); setEditTier(d.tier); setEditFile(null); setMessage(""); }
+
+  async function saveEdit() {
+    if (!user || !editingId || !editTitle.trim()) return setMessage("Judul dokumen wajib diisi.");
+    setBusy(true); setMessage("");
+    try {
+      const token = await user.getIdToken();
+      const body = new FormData(); body.set("id", editingId); body.set("title", editTitle); body.set("description", editDescription); body.set("tier", editTier);
+      if (editFile) body.set("file", editFile);
+      const res = await fetch("/api/admin/pdf/documents", { method: "PUT", headers: { Authorization: "Bearer " + token }, body });
+      if (!res.ok) throw new Error(await res.text());
+      setEditingId(null); setEditFile(null); setMessage("Dokumen berhasil diperbarui."); await load();
     } catch (e) { setMessage((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -88,7 +108,18 @@ export default function AdminPdfPage() {
     <div className="card stack">
       <h3>Dokumen tersimpan ({items.length})</h3>
       {items.length === 0 && <p className="muted">Belum ada dokumen.</p>}
-      {items.map(d => <div className="row space" key={d.id}><div><b>{d.title}</b><p className="small">{d.tier.toUpperCase()} · {d.pageCount} halaman · {Math.ceil(d.size / 1024)} KB · {formatDate(d.createdAt)}</p></div><button className="btn btn-danger btn-sm" onClick={() => remove(d.id)}>Hapus</button></div>)}
+      {items.map(d => <div className="stack" key={d.id}>
+        <div className="row space"><div><b>{d.title}</b><p className="small">{d.tier.toUpperCase()} · {d.pageCount} halaman · {Math.ceil(d.size / 1024)} KB · {formatDate(d.createdAt)}</p></div><div className="row"><button className="btn btn-outline btn-sm" onClick={() => beginEdit(d)}>Edit</button><button className="btn btn-danger btn-sm" onClick={() => remove(d.id)}>Hapus</button></div></div>
+        {editingId === d.id && <div className="card stack" style={{ background: "var(--panel-2)" }}>
+          <h4>Edit dokumen</h4>
+          <label className="field">Nama materi<input value={editTitle} maxLength={120} onChange={e => setEditTitle(e.target.value)} /></label>
+          <label className="field">Deskripsi<textarea rows={3} maxLength={1000} value={editDescription} onChange={e => setEditDescription(e.target.value)} /></label>
+          <label className="field">Kategori<select value={editTier} onChange={e => setEditTier(e.target.value as "starter" | "advance")}><option value="starter">Starter</option><option value="advance">Advance</option></select></label>
+          <label className="field">Ganti file PDF (opsional)<input type="file" accept="application/pdf,.pdf" onChange={e => setEditFile(e.target.files?.[0] ?? null)} /></label>
+          <p className="small">Kosongkan file jika hanya ingin mengubah nama, deskripsi, atau kategori.</p>
+          <div className="row"><button className="btn btn-primary btn-sm" disabled={busy} onClick={saveEdit}>Simpan perubahan</button><button className="btn btn-outline btn-sm" onClick={() => setEditingId(null)}>Batal</button></div>
+        </div>}
+      </div>)}
     </div>
   </div>;
 }

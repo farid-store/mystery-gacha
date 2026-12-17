@@ -4,8 +4,8 @@
 PDF Module implementation is isolated to PDF-specific routes, pages, helpers, and the small integrations required for navigation and the existing Review Bukti queue. Existing challenge, VIP Indicator, IB/Partner, gacha, reward, and push flows must remain unchanged.
 
 ## Access policy
-- **Starter:** active VIP is required. The member must click a partner link while logged in, submit IB verification for that exact same partner, and receive admin approval. The submission snapshots the partner click; approved legacy submissions without a matching snapshot do not grant Starter.
-- **Advance:** active VIP is required to open checkout, submit payment proof, and receive admin approval. Access remains usable only while VIP is active.
+- **Starter:** active VIP is required. The member must click a partner link while logged in, submit IB verification for that exact same partner, and receive admin approval. This is classified as `partner_verification` and may also grant the partner membership level; it is not a VIP Indicator request.
+- **Advance:** active VIP is required to open checkout, submit payment proof, and receive admin approval. Each payment request has a unique `requestId` and `featureType: pdf_advance`. Access remains usable only while VIP is active.
 - Approved Advance also unlocks Starter documents, but never bypasses active VIP.
 - A submission, payment proof, or VIP status alone never activates PDF access.
 - Document tier values are `starter` and `advance`.
@@ -32,7 +32,7 @@ Do not set `R2_PUBLIC_BASE_URL`. Keep the R2 bucket private. Scope the Cloudflar
 Open Dashboard Admin → PDF Module:
 1. Set the Advance price (default Rp100,000).
 2. The QRIS Statis field is prefilled with the Farid Store static QRIS payload by default. You can replace it with another valid static QRIS payload at any time; custom values are stored server-side in Firestore and returned only to authenticated admins.
-3. Upload Starter or Advance PDFs (PDF only, max 20 MB).
+3. Upload Starter or Advance PDFs (PDF only, max 20 MB). Existing documents can be edited: change title, description, tier, replace the private PDF file, or soft-delete the document from the same dashboard page.
 4. Review documents in the same admin page.
 
 The Advance QRIS is generated from the merchant-provided static EMV payload. The server validates its CRC, changes the point-of-initiation method from static (`11`) to dynamic (`12`), inserts the server-snapshotted amount in tag `54`, and recalculates CRC16. Merchant and routing fields are preserved; the browser cannot set the payable amount.
@@ -41,7 +41,7 @@ The Advance QRIS is generated from the merchant-provided static EMV payload. The
 - Open `/pdf-module`; browse all published Starter and Advance materials, including locked items. The Starter lock card links directly to `/member#verifikasi` for partner verification.
 - The API returns all active document metadata with a per-item `accessible` flag; inaccessible content is visible in the catalog as locked, but file streaming remains protected by server-side entitlement checks.
 - Advance checkout displays the server-generated QRIS, accepts JPG/PNG/WEBP/PDF proof up to 5 MB, and submits a pending payment.
-- Admin review is integrated into Dashboard → Review Bukti as `PDF Module · Advance`.
+- Admin review is integrated into Dashboard → Review Bukti as `PDF Module · Advance`. Review cards show the request feature type and unique Request ID. VIP Indicator uses `featureType: vip_indicator` and receives a fresh request ID on each submission; its approval only grants the TradingView invite-only script, not PDF access.
 - Approval grants entitlement only if the member is still VIP at review time; rejection records the reason and sends a notification.
 - IB review shows reported broker deposit and trading volume, or funded-account details supplied for a Prop Firm. Admin must independently verify these details through the partner portal before approval.
 - Reader/download responses are authenticated, private, non-cacheable, and watermarked.
@@ -50,7 +50,9 @@ The Advance QRIS is generated from the merchant-provided static EMV payload. The
 - `pdfSettings/checkout`: Advance price and QRIS merchant configuration.
 - `pdfDocuments/{id}`: metadata, tier, R2 storage key, page count, active flag.
 - `pdfAdvanceCheckouts/{uid}`: server-generated price snapshot and 30-minute checkout expiry.
-- `pdfAdvancePayments/{id}`: user, server-snapshotted amount, private proof key/type, review state.
+- `pdfAdvancePayments/{id}`: user, server-snapshotted amount, private proof key/type, review state, unique `requestId`, and `featureType: pdf_advance`.
+- `vipIndicatorRequests/{uid}`: current VIP Indicator request state plus a fresh unique `requestId` and `featureType: vip_indicator` for each submission.
+- `ibSubmissions/{id}`: unique `requestId` and `featureType: partner_verification`; same-partner click snapshot remains mandatory.
 - `pdfPaymentLocks/{uid}`: transaction lock preventing multiple pending payment proofs for one user.
 - `pdfEntitlements/{uid}`: approved Advance entitlement.
 - `pdfAccessLogs/{id}`: read/download audit events.
