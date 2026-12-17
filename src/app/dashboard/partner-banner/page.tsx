@@ -72,11 +72,11 @@ export default function PartnerBannerAdminPage() {
         </label>
 
         <div className="stack">
-          <b>Preview banner (rasio 300 × 250)</b>
-          <div style={{ width: "min(100%, 300px)", aspectRatio: "300 / 250", overflow: "hidden", borderRadius: 12, border: "1px solid var(--line)", background: "var(--panel-2)" }}>
-            {settings.imageUrl ? <img src={settings.imageUrl} alt={settings.imageAlt} style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <div style={{ height: "100%", display: "grid", placeItems: "center", color: "var(--muted)" }}>Preview banner akan tampil di sini</div>}
+          <b>Preview banner · mengikuti rasio asli gambar</b>
+          <div style={{ width: "min(100%, 680px)", minHeight: 100, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", borderRadius: 12, border: "1px solid var(--line)", background: "var(--panel-2)" }}>
+            {settings.imageUrl ? <img src={settings.imageUrl} alt={settings.imageAlt} style={{ display: "block", width: "100%", height: "auto", maxHeight: 320, objectFit: "contain" }} /> : <div style={{ height: "100%", display: "grid", placeItems: "center", color: "var(--muted)" }}>Preview banner akan tampil di sini</div>}
           </div>
-          <p className="small">Pengunjung akan diarahkan ke URL affiliate saat gambar diklik. Link dibuka di tab baru.</p>
+          <p className="small">Ukuran banner mengikuti rasio asli gambar (landscape, square, atau portrait) dan dibatasi agar tidak memotong konten.</p>
         </div>
 
         <div className="row">
