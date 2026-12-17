@@ -69,7 +69,7 @@ export default function AdminLiveChatPage() {
   if(a.status!=="staff")return <p className="muted">Akses moderator diperlukan.</p>;
   const current=items.find(x=>x.id===selected);
   return <div className="stack">
-    <div className="row space"><div><span className="gb-eyebrow">CUSTOMER CARE</span><h1>Live Chat</h1><p className="small">Percakapan langsung dengan member dan pengunjung website.</p></div><Link href="/dashboard" className="btn btn-sm">← Dashboard</Link></div>
+    <div className="row space"><div><span className="gb-eyebrow">CUSTOMER CARE</span><h1>Live Chat</h1><p className="small">Percakapan langsung dengan member dan pengunjung website.</p></div><Link href={a.isAdmin ? "/dashboard" : "/moderator"} className="btn btn-sm">← Kembali</Link></div>
     <div className="grid"><div className="stat"><b>{items.length}</b><span>Total percakapan</span></div><div className="stat"><b>{items.filter(x=>x.status!=="closed").length}</b><span>Masih terbuka</span></div><div className="stat"><b>{items.filter(x=>x.adminUnread).length}</b><span>Pesan belum dibaca</span></div></div>
     <div className="gb-chat-admin-grid">
       <section className="card stack"><div className="row space"><b>Antrean chat</b><button className="btn btn-sm" onClick={()=>void load()}>Muat ulang</button></div>
