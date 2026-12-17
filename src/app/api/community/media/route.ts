@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     if (posts.empty || posts.docs[0].data().status !== "active") return new Response("Media tidak ditemukan.", { status: 404 });
     const post = posts.docs[0].data();
     const profile = (await db.collection("communityProfiles").doc(String(post.authorUid)).get()).data() ?? {};
-    if (post.authorUid !== user.uid && profile.visibility !== "public") return new Response("Akses media ditolak.", { status: 403 });
+    if (post.authorUid !== user.uid && profile.visibility === "private") { const follow = await db.collection("communityFollows").doc(user.uid + "_" + String(post.authorUid)).get(); if (follow.data()?.status !== "active") return new Response("Akses media ditolak.", { status: 403 }); }
     const object = await getPrivateObject(key);
     if (!object.Body) return new Response("Media tidak ditemukan.", { status: 404 });
     const type = object.ContentType && ["image/jpeg", "image/png", "image/webp"].includes(object.ContentType) ? object.ContentType : "application/octet-stream";

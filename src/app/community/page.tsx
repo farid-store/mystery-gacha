@@ -16,7 +16,7 @@ export default function CommunityPage() {
   async function like(p:Post){ if(!user) return; if(p.liked) await apiFetch(user,"/api/community/posts/"+p.id,{method:"DELETE",body:JSON.stringify({})}); else await apiFetch(user,"/api/community/posts/"+p.id,{method:"POST",body:JSON.stringify({action:"like"})}); await load(); }
   async function commentPost(p:Post){ if(!user || !comment[p.id]?.trim()) return; await apiFetch(user,"/api/community/posts/"+p.id,{method:"POST",body:JSON.stringify({action:"comment",body:comment[p.id]})}); setComment({...comment,[p.id]:""}); await load(); }
   return <div className="gb-page community-page">
-    <header className="gb-pagehead"><span className="gb-eyebrow">Mystery Gacha</span><h1>Community Hub</h1><p>Berbagi ide, berdiskusi, dan belajar bersama komunitas trading.</p><Link className="gb-link" href="/community/settings">Pengaturan profil & privasi →</Link></header>
+    <header className="gb-pagehead"><span className="gb-eyebrow">Mystery Gacha</span><h1>Community Hub</h1><p>Berbagi ide, berdiskusi, dan belajar bersama komunitas trading.</p><div className="row"><Link className="gb-link" href="/community/settings">Pengaturan profil & privasi →</Link><Link className="gb-link" href="/community/requests">Permintaan follow →</Link></div></header>
     {!user ? <div className="gb-panel"><p>Masuk untuk bergabung dengan komunitas.</p><button className="btn btn-primary" onClick={login}>Masuk</button></div> : <>
       <section className="gb-panel community-composer">
         <div className="gb-panel-head"><b>Buat postingan</b><span className="gb-muted">Maksimal 3 gambar · 2 MB/gambar</span></div>
@@ -27,7 +27,7 @@ export default function CommunityPage() {
         <div className="row space"><span className="gb-muted">{body.length}/3000 · {files.length}/3 gambar</span><button className="btn btn-primary" disabled={busy || (!body.trim()&&!files.length)} onClick={()=>void publish()}>{busy?"Menerbitkan…":"Terbitkan"}</button></div>
       </section>
       <section className="community-feed">{items.map(p=><article className="gb-panel community-post" key={p.id}>
-        <div className="gb-panel-head"><div><b>{p.author.nickname}</b><div className="gb-muted">{p.author.username ? "@"+p.author.username+" · " : ""}{p.type}</div></div><span className="gb-muted">{new Date(p.createdAt).toLocaleDateString("id-ID")}</span></div>
+        <div className="gb-panel-head"><div><Link href={"/community/u/"+p.author.username} className="gb-link"><b>{p.author.nickname}</b></Link><div className="gb-muted">{p.author.username ? "@"+p.author.username+" · " : ""}{p.type}</div></div><span className="gb-muted">{new Date(p.createdAt).toLocaleDateString("id-ID")}</span></div>
         <p className="community-post-body">{p.body}</p>
         {p.imageKeys?.length>0&&<div className="community-post-images">{p.imageKeys.map((key,i)=><CommunityImage key={key} imageKey={key} alt={"Lampiran postingan "+(i+1)}/>)}</div>}
         <div className="row space"><button className="btn btn-ghost btn-sm" onClick={()=>void like(p)}>{p.liked?"♥ Disukai":"♡ Suka"} · {p.likeCount}</button><span className="gb-muted">{p.commentCount} komentar</span><button className="btn btn-ghost btn-sm" onClick={()=>void navigator.clipboard.writeText(location.origin+"/community?post="+p.id)}>Bagikan</button></div>

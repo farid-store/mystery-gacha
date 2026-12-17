@@ -14,7 +14,7 @@ export async function GET(req: Request) {
       if (post.status !== "active") continue;
       const profileSnap = await db.collection("communityProfiles").doc(String(post.authorUid)).get();
       const profile = profileSnap.data() ?? {};
-      if (profile.visibility === "private" && post.authorUid !== user.uid) continue;
+      if (profile.visibility === "private" && post.authorUid !== user.uid) { const follow = await db.collection("communityFollows").doc(user.uid + "_" + String(post.authorUid)).get(); if (follow.data()?.status !== "active") continue; }
       const [like, comments] = await Promise.all([
         doc.ref.collection("likes").doc(user.uid).get(),
         doc.ref.collection("comments").orderBy("createdAt", "desc").limit(3).get(),

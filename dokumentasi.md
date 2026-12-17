@@ -1844,3 +1844,12 @@ DM sengaja belum dibuka. Pengaturan `dmPolicy` baru menyimpan preferensi akun. P
 - File diperiksa MIME, ukuran, dan signature dasar di server. Metadata key disimpan pada dokumen postingan.
 - Media disajikan melalui endpoint terautentikasi. Postingan private hanya dapat menampilkan media kepada pemilik sampai sistem persetujuan follower selesai.
 - Batasan: belum ada kompresi/resizing otomatis di browser, penghapusan orphan upload saat posting gagal, moderation queue/report, dan cleanup terjadwal. Jangan pasang lifecycle rule bucket secara global; setiap pembersihan harus dibatasi prefix `community/` dan memeriksa referensi Firestore.
+
+
+## Community Hub — Profil dan relasi follower (17 Desember 2026)
+- Halaman profil publik tersedia di `/community/u/{username}` dengan bio, jumlah follower/following, dan postingan.
+- Profil private menampilkan halaman terkunci sampai permintaan follow disetujui.
+- Permintaan follow private dapat dilihat di `/community/requests`, lalu diterima atau ditolak.
+- Relasi follower menggunakan dokumen `communityFollows/{followerUid}_{followingUid}` dengan status `pending` atau `active`.
+- Feed dan media privat kini memeriksa status follow aktif sebelum menampilkan konten profil private.
+- Catatan operasional: query agregasi follower dan query daftar postingan perlu diperiksa terhadap Firestore indexes pada deploy; persetujuan follow dan akses konten perlu diuji dengan dua akun berbeda.
