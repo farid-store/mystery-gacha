@@ -42,6 +42,7 @@ export async function POST(req: Request) {
     await ref.collection("messages").add({
       sender: "user", senderUid: user?.uid ?? null, message, createdAt: now,
     });
+    await notifyAdmins({ title: "Chat baru dari pengunjung", body: `${user?.name ?? user?.email ?? guestName ?? "Pengunjung"} memulai percakapan Live Chat.`, category: "live_chat", deepLink: "/dashboard/chat" });
     return Response.json({ id: ref.id, accessToken });
   } catch (e) { return handleError(e); }
 }

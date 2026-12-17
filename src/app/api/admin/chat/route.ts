@@ -11,6 +11,8 @@ export async function GET(req: Request) {
       const x = d.data();
       return { id: d.id, userId: x.userId ?? null, userName: x.userName ?? "Pengunjung", userEmail: x.userEmail ?? null, status: x.status, lastMessage: x.lastMessage ?? "", messageCount: x.messageCount ?? 0, adminUnread: x.adminUnread === true, createdAt: x.createdAt, updatedAt: x.updatedAt };
     });
-    return Response.json({ items, openCount: items.filter((x) => x.status !== "closed").length, unreadCount: items.filter((x) => x.adminUnread).length });
+    const adminSnap = await adminDb().collection("users").where("isAdmin", "==", true).limit(100).get();
+    const admins = adminSnap.docs.map((d) => ({ uid: d.id, name: d.data().name ?? d.data().email ?? "Admin" }));
+    return Response.json({ admins, items, openCount: items.filter((x) => x.status !== "closed").length, unreadCount: items.filter((x) => x.adminUnread).length });
   } catch (e) { return handleError(e); }
 }
