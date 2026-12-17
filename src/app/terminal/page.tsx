@@ -55,7 +55,7 @@ export default function TerminalHubPage() {
       <div className="gb-pagehead">
         <span className="gb-eyebrow">Alat Trading</span>
         <h1>Alat trading Golden Break</h1>
-        <p>Pilih alat yang ingin Anda buka. Akses ditentukan oleh level akun Anda dan diperiksa di server.</p>
+        <p>Pilih alat yang ingin Anda buka. Setiap alat memiliki ruang kerja tersendiri dengan akses sesuai level akun.</p>
       </div>
 
       {isAdmin && (

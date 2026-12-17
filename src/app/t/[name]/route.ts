@@ -39,7 +39,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   if (!/^[a-z0-9-]{1,40}$/.test(name)) return new Response("Modul tidak ditemukan.", { status: 404 });
 
   const mod = MODULES.find((m) => m.key === name);
-  const html = PAGES[name];
+  const html = PAGES[mod?.pageKey ?? name];
   if (!mod || !mod.ready || !html) return new Response("Modul tidak ditemukan.", { status: 404 });
 
   const origin = new URL(req.url).origin;
@@ -68,7 +68,31 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     if (!atLeast(effectiveLevel(snap.data()), mod.minLevel)) return go(`/member?butuh=${mod.minLevel}`);
   }
 
-  return new Response(withApiBase(html), {
+  // Alias alat akun memakai dokumen dan runtime asli yang sama. Hanya tab yang
+  // ditampilkan/diaktifkan yang dibatasi; seluruh ID, event, data, dan kalkulasi tetap.
+  const views = mod.views;
+  let output = withApiBase(html);
+  if (views?.length) {
+    const allowed = views.map((v) => `[data-view="${v}"]`).join(",");
+    const allowedViews = views.map((v) => `#view-${v}`).join(",");
+    const startup = `<style id="gb-tool-scope">
+      .nav .tab:not(${allowed}){display:none!important}
+      .layout .view:not(${allowedViews}){display:none!important}
+    </style>
+    <script id="gb-tool-start">
+      (function(){
+        var views=${JSON.stringify(views)};
+        function activate(){
+          var target=document.querySelector('.nav .tab[data-view="'+views[0]+'"]');
+          if(target && !target.classList.contains('active')) target.click();
+        }
+        if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',activate,{once:true});
+        else setTimeout(activate,0);
+      })();
+    </script>`;
+    output = output.replace("</head>", startup + "</head>");
+  }
+  return new Response(output, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-store",
