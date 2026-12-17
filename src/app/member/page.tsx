@@ -226,6 +226,7 @@ export default function MemberPage() {
           <div className="gb-stat"><span className="gb-muted">PDF Starter</span><b>{pdfAccess.starter ? "Akses aktif" : "Belum terbuka"}</b><Link href="/pdf-module" className="small">Buka PDF Module →</Link></div>
           <div className="gb-stat"><span className="gb-muted">PDF Advance</span><b>{pdfAccess.advance ? "Akses aktif" : "Belum terbuka"}</b><Link href="/pdf-module" className="small">Lihat akses →</Link></div>
           <div className="gb-stat"><span className="gb-muted">Notifikasi</span><b>{unread} belum dibaca</b><Link href="/notifications" className="small">Buka inbox →</Link></div>
+          <div className="gb-stat"><span className="gb-muted">Saldo reward</span><b>{me?.credits ?? 0} kredit</b><Link href="/rewards" className="small">Kelola bonus &amp; reward →</Link></div>
         </div>
       </section>
 
