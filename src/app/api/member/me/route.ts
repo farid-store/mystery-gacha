@@ -38,7 +38,8 @@ export async function GET(req: Request) {
       name: name ?? null,
       level: effectiveLevel(d),
       levelExpiresAt: (d.levelExpiresAt as string | null) ?? null,
-      isAdmin: isSuperAdmin(user),\n      isModerator: await isModerator(user),
+      isAdmin: isSuperAdmin(user),
+      isModerator: await isModerator(user),
       credits: typeof d.credits === "number" ? d.credits : 0,
       ib: { pending, approved },
     });
