@@ -6,6 +6,7 @@ import type { PoolEntry } from "@/lib/server/gacha";
 import {
   readReward, applyReward, creditAmount, creditsOf, ownedCounts, progressOf, type RewardRead,
 } from "@/lib/server/rewards";
+import { notifyUser } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
