@@ -17,6 +17,7 @@ export default function TerminalHubPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [viewAs, setViewAs] = useState<ViewAs>("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [minLevels, setMinLevels] = useState<Record<string, LevelKey>>({});
 
   useEffect(() => {
     setViewAs(getViewAs());
@@ -24,10 +25,11 @@ export default function TerminalHubPage() {
 
   useEffect(() => {
     if (!user) return;
-    apiFetch<{ level: LevelKey; isAdmin: boolean }>(user, "/api/member/me")
+    apiFetch<{ level: LevelKey; isAdmin: boolean; minLevels: Record<string, LevelKey> }>(user, "/api/member/tool-access")
       .then((m) => {
         setLevel(m.level);
         setIsAdmin(m.isAdmin);
+        setMinLevels(m.minLevels);
       })
       .catch(() => {});
   }, [user]);
@@ -80,8 +82,9 @@ export default function TerminalHubPage() {
 
       <div className="gb-grid-2">
         {MODULES.filter((m) => m.ready).map((m) => {
-          const locked = LEVEL_RANK[m.minLevel] > rank;
-          const need = levelInfo(m.minLevel);
+          const minLevel = minLevels[m.key] ?? m.minLevel;
+          const locked = LEVEL_RANK[minLevel] > rank;
+          const need = levelInfo(minLevel);
           return (
             <article className={`gb-tool ${locked ? "locked" : ""}`} key={m.key}>
               <div className="gb-tool-head">
