@@ -24,7 +24,7 @@ const TABS: { href: string; label: string; icon: IconName; match: (p: string) =>
   { href: "/", label: "Beranda", icon: "home", match: (p) => p === "/" },
   { href: "/terminal", label: "Alat", icon: "candles", match: (p) => p.startsWith("/terminal") || p.startsWith("/t/") },
   { href: "/partner", label: "Partner", icon: "link", match: (p) => p.startsWith("/partner") },
-  { href: "/pdf-module", label: "PDF", icon: "book-open", match: (p) => p.startsWith("/pdf-module") },
+  { href: "/pdf-module", label: "PDF", icon: "book", match: (p) => p.startsWith("/pdf-module") },
   { href: "/hiburan", label: "Rewards", icon: "gift", match: (p) => REWARD_PATHS.some((x) => p.startsWith(x)) },
   { href: "/member", label: "Akun", icon: "user", match: (p) => ACCOUNT_PATHS.some((x) => p.startsWith(x)) },
 ];
@@ -172,7 +172,7 @@ export function Nav() {
                         <Icon name="bell" size={17} /> Notifikasi
                       </Link>
                       <Link href="/pdf-module" className="gb-menu-item" role="menuitem">
-                        <Icon name="book-open" size={17} /> PDF Module
+                        <Icon name="book" size={17} /> PDF Module
                       </Link>
                       <Link href="/rewards" className="gb-menu-item" role="menuitem">
                         <Icon name="gift" size={17} /> Bonus dan check-in
