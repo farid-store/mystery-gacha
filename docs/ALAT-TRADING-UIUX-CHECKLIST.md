@@ -305,7 +305,7 @@ Sumber utama: `src/terminal/pages/akun.ts` (HTML runtime bersama) dan konfiguras
 | View sumber | Konten inti | Pemilik yang ditetapkan | Keputusan |
 |---|---|---|---|
 | `overview` | KPI akun, equity/balance, koneksi, kalender ekonomi, trend/sesi, guard, posisi ringkas | Account Dashboard + News (kalender) + Market Analysis (trend) + Risk (guard) + Trade Management (posisi) | Pecah berdasarkan fungsi; node asli dipindah atau disembunyikan secara terkontrol |
-| `control` | Master Switch, tutup posisi, order manual, command log | Trade Management | Dipindahkan ke tab pertama Trade Management; sebelumnya belum terpetakan di daftar view modul |
+| `control` | Master Switch, tutup posisi, order manual, command log | Trade Management (owner-only) | Tetap di Trade Management, tetapi hanya superadmin yang dapat melihat tab dan view ini; akun member/verified tidak boleh mendapat akses |
 | `positions` | Open Positions | Trade Management | Pertahankan |
 | `orders` | Pending Orders | Trade Management | Pertahankan |
 | `history` | Trade History | Trade Management | Pertahankan |
@@ -327,9 +327,9 @@ Sumber utama: `src/terminal/pages/akun.ts` (HTML runtime bersama) dan konfiguras
 | `intel` | Data Integrity, Prop Firm Survival, Market Alignment, Performance Intelligence, Market Replay, Trading Cost/ROI, private tracker | Command Intelligence | Audit subfitur satu per satu; beberapa berpotensi overlap dengan Risk, Market Analysis, Performance, Backtest, dan Capital Tracker |
 
 ### Keputusan temuan penting
-- [x] `control` tidak tercantum pada konfigurasi view Trade Management sebelumnya. Sekarang ditambahkan sebagai tab pertama agar Master Switch, order manual, close-position, dan command log tidak menjadi view yatim.
+- [x] `control` tetap dipetakan di Trade Management, tetapi aksesnya dibatasi ke superadmin. Route menyaring view ini untuk pengguna biasa dan hanya membuka override tampilan bagi superadmin; aturan CSS owner-only bawaan tetap dipertahankan untuk non-admin.
 - [~] `intel` tetap dipertahankan sebagai Command Intelligence sampai setiap subfitur dan dependensinya dipetakan. Jangan hapus atau pindahkan subfitur hanya berdasarkan kemiripan nama.
-- [~] Key Levels muncul di `sig` dan `kl`; tentukan perbedaan peran (level pemicu sinyal vs peta level pasar) setelah audit komponen dan kalkulasi.
+- [x] Key Levels di `sig` dan `kl` memiliki peran berbeda: `sig` menampilkan panel level (`#lvPanel`) sebagai konteks konfluensi/penalti pada radar dan evaluasi sinyal EA; `kl` adalah peta level pasar independen berbasis Binance dengan canvas, zona konfluensi, VWAP, previous H/L/C, sesi, dan volume profile proxy. Keduanya dipertahankan, tetapi label dan deskripsi perlu menegaskan perbedaan agar tidak dianggap duplikasi.
 - [~] Portfolio/Balance Curve di Performance dan KPI/Equity chart di Account Dashboard perlu dibedakan sebagai ringkasan live vs analitik historis.
 - [ ] Uji setiap tab hasil perubahan pada desktop dan mobile serta verifikasi listener, updater, API, dan hak akses.
 
@@ -348,5 +348,5 @@ Sumber utama: `src/terminal/pages/akun.ts` (HTML runtime bersama) dan konfiguras
 **Catatan keputusan:** `Capital Flow`, `Insight Otomatis`, `Alokasi Modal Trading`, `Efisiensi Biaya`, `Akumulasi Modal`, `Status Akun`, `Payback vs Break-even`, `Log Withdrawal`, `Performa per Prop Firm`, dan `Ledger Akun` merupakan panel dalam satu tracker privat, bukan fitur yang harus disebar ke banyak alat. Tombol tambah akun, withdrawal, sync, export, backup/import, reset, dan kurs USD/IDR adalah kontrol tracker yang harus tetap satu kelompok. Data tracker saat ini menyatakan tersimpan lokal di browser dengan opsi sync; jangan mengasumsikan data sudah cloud-only.
 
 ### Trade Management — tab kontrol
-- [x] Tambahkan view `control` sebagai tab pertama Trade Management agar Master Switch, EA sync switch, tutup posisi, order manual, dan log perintah tidak tertinggal di view yang tidak dapat diakses.
-- [ ] QA setiap aksi berisiko tinggi, konfirmasi, state disabled/loading, dan log hasil sebelum menandai selesai. Tidak ada perubahan pada perilaku eksekusi atau API dalam commit pemetaan ini.
+- [x] View `control` tetap menjadi tab pertama khusus superadmin; tidak ditampilkan kepada member/verified.
+- [~] Aksi berisiko tinggi tetap memakai runtime dan handler asli. QA konfirmasi, state disabled/loading, dan log hasil masih wajib sebelum dinyatakan selesai.
