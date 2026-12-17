@@ -55,17 +55,21 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     return go("/member?masuk=1");
   }
 
+  const accessSnap = await adminDb().collection("siteSettings").doc("tradingTools").get();
+  const configured = (accessSnap.data()?.minLevels ?? {}) as Record<string, LevelKey>;
+  const configuredLevel = configured[mod.key];
+  const minLevel: LevelKey = configuredLevel && configuredLevel in LEVEL_RANK ? configuredLevel : mod.minLevel;
+
   if (isSuperAdmin(decoded)) {
-    // Admin boleh membuka semua modul. Untuk menguji penguncian, admin dapat memilih
-    // "Lihat sebagai" Member/Verified/VIP (cookie gb_viewas); server menghormatinya
-    // HANYA untuk akun admin.
+    // Admin dapat membuka semua modul. Mode "Lihat sebagai" mengikuti aturan akses
+    // terbaru yang disimpan admin untuk masing-masing alat.
     const va = cookieOf(req, "gb_viewas");
     if (va === "member" || va === "verified" || va === "vip") {
-      if (LEVEL_RANK[va as LevelKey] < LEVEL_RANK[mod.minLevel]) return go(`/member?butuh=${mod.minLevel}`);
+      if (LEVEL_RANK[va as LevelKey] < LEVEL_RANK[minLevel]) return go(`/member?butuh=${minLevel}`);
     }
   } else {
     const snap = await adminDb().collection("users").doc(decoded.uid).get();
-    if (!atLeast(effectiveLevel(snap.data()), mod.minLevel)) return go(`/member?butuh=${mod.minLevel}`);
+    if (!atLeast(effectiveLevel(snap.data()), minLevel)) return go(`/member?butuh=${minLevel}`);
   }
 
   // Alias alat akun memakai dokumen dan runtime asli yang sama. Hanya tab yang
