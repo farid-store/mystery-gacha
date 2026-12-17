@@ -11,8 +11,8 @@ export async function GET(req: Request) {
       adminUnread: x.adminUnread === true, assignedAdminUid: x.assignedAdminUid ?? null,
       assignedAdminName: x.assignedAdminName ?? null, createdAt: x.createdAt, updatedAt: x.updatedAt,
     }; });
-    const adminSnap = await db.collection("users").where("isAdmin", "==", true).limit(100).get();
-    const admins = adminSnap.docs.map((d) => ({ uid: d.id, name: d.data().name ?? d.data().email ?? "Admin" }));
+    const adminSnap = await db.collection("chatPresence").get();
+    const admins = adminSnap.docs.map((d) => ({ uid: d.id, name: d.data().name ?? "Admin" }));
     return Response.json({ admins, items, openCount: items.filter((x) => x.status !== "closed").length, unreadCount: items.filter((x) => x.adminUnread).length });
   } catch (e) { return handleError(e); }
 }

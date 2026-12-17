@@ -42,9 +42,9 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     if (status) patch.status = status;
     if (assignedAdminUid !== undefined) {
       if (assignedAdminUid) {
-        const assigned = await db.collection("users").doc(assignedAdminUid).get();
-        if (!assigned.exists || assigned.data()?.isAdmin !== true) return new Response("Admin tujuan tidak valid.", { status: 400 });
-        patch.assignedAdminName = assigned.data()?.name ?? assigned.data()?.email ?? "Admin";
+        const assigned = await db.collection("chatPresence").doc(assignedAdminUid).get();
+        if (!assigned.exists) return new Response("Admin tujuan belum terdaftar pada sistem Live Chat.", { status: 400 });
+        patch.assignedAdminName = assigned.data()?.name ?? "Admin";
       } else patch.assignedAdminName = null;
       patch.assignedAdminUid = assignedAdminUid || null;
     }
