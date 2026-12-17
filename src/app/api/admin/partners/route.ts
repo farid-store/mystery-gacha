@@ -63,18 +63,38 @@ export async function POST(req: Request) {
   }
 }
 
-// { id, active }
+// PATCH: edit detail partner atau ubah status aktif.
 export async function PATCH(req: Request) {
   try {
     const admin = await requireAdmin(req);
     const b = await readJson(req);
     const id = str(b.id, 100, "id");
     if (id.includes("/")) bad("id tidak valid.");
-    if (typeof b.active !== "boolean") bad("active harus true/false.");
     const ref = adminDb().collection("partners").doc(id);
     if (!(await ref.get()).exists) bad("Partner tidak ditemukan.");
-    await ref.update({ active: b.active });
-    await log(admin.uid, `partner.active:${b.active}`, id);
+
+    if (typeof b.active === "boolean" && Object.keys(b).length === 2) {
+      await ref.update({ active: b.active });
+      await log(admin.uid, `partner.active:${b.active}`, id);
+      return Response.json({ ok: true });
+    }
+
+    const url = httpsUrl(b.url, "Link IB");
+    if (!url) bad("Link IB wajib diisi.");
+    const updates = {
+      name: str(b.name, 60, "Nama"),
+      kind: oneOf(b.kind, KINDS, "Jenis"),
+      url,
+      tagline: str(b.tagline, 120, "Keunggulan", false),
+      code: str(b.code, 40, "Kode promo", false),
+      logo: httpsUrl(b.logo, "URL logo") ?? "",
+      instructions: str(b.instructions, 500, "Petunjuk", false),
+      grantLevel: oneOf(b.grantLevel ?? "verified", GRANTS, "Level yang diberikan"),
+      grantDays: optInt(b.grantDays, 0, 3650, "Masa berlaku"),
+      bonusCredits: optInt(b.bonusCredits, 0, 100000, "Bonus kredit"),
+    };
+    await ref.update(updates);
+    await log(admin.uid, "partner.update", id);
     return Response.json({ ok: true });
   } catch (e) {
     return handleError(e);
