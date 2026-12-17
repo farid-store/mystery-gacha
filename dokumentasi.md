@@ -7,7 +7,7 @@
 - Repository: https://github.com/farid-store/mystery-gacha
 - Website yang diminta: https://golden-break-capital.vercel.app/
 - Branch yang diperiksa: `main`
-- Snapshot source code: commit `80b272cf80625d5f4c33f164aed751ab764c867d` (17 Desember 2026)
+- Snapshot source code: commit `71fff904ba7292b912921a02d2a08bf6bd0ec8b2` (17 Desember 2026)
 - Framework: Next.js 15.5.7, React 19, TypeScript 5.6
 - Database / Auth: Firebase Authentication, Cloud Firestore, Firebase Admin SDK
 - Deployment target yang tersirat dari konfigurasi: Vercel / Next.js runtime
