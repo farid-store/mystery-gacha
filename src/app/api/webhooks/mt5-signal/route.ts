@@ -32,7 +32,11 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = (await req.json()) as {
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return Response.json({ ok: false, error: "Invalid request body." }, { status: 400 });
+    }
+    const body = parsed as {
       accountId?: unknown;
       stateHash?: unknown;
       retryOnly?: unknown;
