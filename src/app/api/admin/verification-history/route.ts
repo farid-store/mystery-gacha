@@ -20,7 +20,7 @@ type HistoryItem = {
 
 async function reviewedItems(collection: string, category: string, title: string): Promise<HistoryItem[]> {
   const db = adminDb();
-  const snap = await db.collection(collection).where("status", "in", ["approved", "rejected"]).orderBy("reviewedAt", "desc").limit(100).get();
+  const snap = await db.collection(collection).where("status", "in", ["approved", "rejected"]).limit(200).get();
   return snap.docs.map((doc) => {
     const x = doc.data();
     return {
@@ -49,7 +49,7 @@ export async function GET(req: Request) {
       reviewedItems("challengeSubmissions", "challenge", "Verifikasi Challenge"),
       reviewedItems("vipIndicatorRequests", "vip_indicator", "VIP Indicator · TradingView"),
       reviewedItems("pdfAdvancePayments", "pdf_advance", "Pembayaran PDF Advance"),
-      db.collection("adminLogs").where("targetType", "==", "user").orderBy("createdAt", "desc").limit(200).get(),
+      db.collection("adminLogs").where("targetType", "==", "user").limit(200).get(),
     ]);
 
     const levelLogs = logs.docs
