@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { apiFetch } from "@/lib/api";
+import { Icon, type IconName } from "@/components/Icon";
 
 type Stats = {
   users: number;
@@ -16,18 +17,18 @@ type Stats = {
 };
 
 const TILES = [
-  { href: "/dashboard/members", icon: "👥", title: "Member", text: "Cari member, ubah level, masa berlaku" },
-  { href: "/dashboard/ib", icon: "🤝", title: "IB & Partner", text: "Verifikasi akun broker, link partner" },
-  { href: "/dashboard/gacha", icon: "🎁", title: "Paket Gacha", text: "Buat paket, isi kartu, atur peluang" },
-  { href: "/dashboard/redemptions", icon: "🔁", title: "Penukaran Kartu", text: "Kartu → hadiah, bonus set" },
-  { href: "/dashboard/rewards", icon: "🔐", title: "Hadiah Rahasia", text: "Kode, link, gambar/barcode, kredit" },
-  { href: "/dashboard/promos", icon: "🎟️", title: "Kode Promo", text: "Kode kredit gratis" },
-  { href: "/dashboard/challenges", icon: "🎯", title: "Misi", text: "Buat misi dan tugas" },
-  { href: "/dashboard/submissions", icon: "✅", title: "Review Bukti", text: "Setujui atau tolak bukti misi dan PDF Advance" },
-  { href: "/dashboard/pdf", icon: "📚", title: "PDF Module", text: "Unggah dan kelola materi Starter & Advance" },
-  { href: "/dashboard/partner-banner", icon: "🖼️", title: "Banner Partner", text: "Atur gambar iklan dan link affiliate homepage" },
-  { href: "/dashboard/events", icon: "🎉", title: "Event", text: "Event dan giveaway" },
-  { href: "/dashboard/notifications", icon: "📣", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
+  { href: "/dashboard/members", icon: "users", title: "Member", text: "Cari member, ubah level, masa berlaku" },
+  { href: "/dashboard/ib", icon: "link", title: "IB & Partner", text: "Verifikasi akun broker, link partner" },
+  { href: "/dashboard/gacha", icon: "gift", title: "Paket Gacha", text: "Buat paket, isi kartu, atur peluang" },
+  { href: "/dashboard/redemptions", icon: "layers", title: "Penukaran Kartu", text: "Kartu → hadiah, bonus set" },
+  { href: "/dashboard/rewards", icon: "lock", title: "Hadiah Rahasia", text: "Kode, link, gambar/barcode, kredit" },
+  { href: "/dashboard/promos", icon: "percent", title: "Kode Promo", text: "Kode kredit gratis" },
+  { href: "/dashboard/challenges", icon: "target", title: "Misi", text: "Buat misi dan tugas" },
+  { href: "/dashboard/submissions", icon: "check", title: "Review Bukti", text: "Setujui atau tolak bukti misi dan PDF Advance" },
+  { href: "/dashboard/pdf", icon: "book", title: "PDF Module", text: "Unggah dan kelola materi Starter & Advance" },
+  { href: "/dashboard/partner-banner", icon: "layout", title: "Banner Partner", text: "Atur gambar iklan dan link affiliate homepage" },
+  { href: "/dashboard/events", icon: "calendar", title: "Event", text: "Event dan giveaway" },
+  { href: "/dashboard/notifications", icon: "megaphone", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
 ];
 
 export default function DashboardPage() {
@@ -73,13 +74,13 @@ export default function DashboardPage() {
 
       {ibPending > 0 && (
         <Link href="/dashboard/ib" className="alert row space">
-          <b>🤝 {ibPending} akun broker menunggu verifikasi</b>
+          <b><Icon name="link" size={16} /> {ibPending} akun broker menunggu verifikasi</b>
           <span className="btn btn-sm btn-primary">Periksa sekarang</span>
         </Link>
       )}
       {stats && stats.pending > 0 && (
         <Link href="/dashboard/submissions" className="alert row space">
-          <b>🔔 {stats.pending} bukti misi menunggu review</b>
+          <b><Icon name="bell" size={16} /> {stats.pending} bukti misi menunggu review</b>
           <span className="btn btn-sm btn-primary">Review sekarang</span>
         </Link>
       )}
@@ -97,7 +98,7 @@ export default function DashboardPage() {
       <div className="grid">
         {TILES.map((t) => (
           <Link key={t.href} href={t.href} className="tile">
-            <span className="ic">{t.icon}</span>
+            <span className="ic"><Icon name={t.icon} size={22} /></span>
             <h3>{t.title}</h3>
             <p>{t.text}</p>
           </Link>
