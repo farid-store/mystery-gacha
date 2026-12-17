@@ -51,7 +51,7 @@ export default function TerminalHubPage() {
   }
 
   return (
-    <div className="gb-page">
+    <div className="gb-page gb-terminal-page">
       <div className="gb-pagehead">
         <span className="gb-eyebrow">Alat Trading</span>
         <h1>Alat trading Golden Break</h1>
@@ -104,6 +104,15 @@ export default function TerminalHubPage() {
             </article>
           );
         })}
+        <Link href="/pdf-module" className="gb-tool gb-learning-tool">
+          <div className="gb-tool-head">
+            <span className="gb-feature-icon"><Icon name="book" size={26} /></span>
+            <span className="badge">E-LEARNING</span>
+          </div>
+          <h3>PDF Learning Module</h3>
+          <p>Akses materi Starter dan Advance, pelajari modul trading, serta lanjutkan pembelajaran Anda.</p>
+          <span className="btn btn-outline">Buka materi <Icon name="arrow-right" size={16} /></span>
+        </Link>
       </div>
     </div>
   );

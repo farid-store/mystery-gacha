@@ -7,7 +7,7 @@ export function Footer() {
       <div className="gb-footer-inner">
         <div className="gb-footer-brand">
           <div className="gb-logo-static">
-            <span className="gb-logo-mark" aria-hidden="true">GB</span>
+            
             <b>{BRAND.name}</b>
           </div>
           <p>{BRAND.tagline}</p>

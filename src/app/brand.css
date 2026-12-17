@@ -2634,3 +2634,107 @@ details[open] > summary { color: #e9c46b; }
 .gb-footer-note p{margin-top:6px;font-size:11px;line-height:1.55}
 @media(max-width:900px){.gb-footer-inner{grid-template-columns:1fr 1fr;gap:16px;padding:20px 16px}.gb-footer-note{grid-column:1/-1}}
 @media(max-width:520px){.gb-footer-inner{grid-template-columns:1fr 1fr;gap:12px;padding:17px 13px}.gb-footer-brand p{font-size:10px}.gb-footer-links{font-size:11px;gap:6px}.gb-footer-links b,.gb-footer-note b{font-size:10px}.gb-footer-note p{font-size:10px;line-height:1.5}}
+
+
+/* Global density pass: compact, consistent spacing and seven-item mobile navigation. */
+@media (max-width: 900px) {
+  .gb-tabbar {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: end;
+    gap: 2px;
+    padding: 5px 5px calc(5px + env(safe-area-inset-bottom));
+    min-height: calc(62px + env(safe-area-inset-bottom));
+    background: rgba(13, 17, 24, .96);
+    border-top-color: rgba(197, 164, 109, .2);
+    backdrop-filter: blur(18px);
+  }
+  .gb-tab {
+    min-width: 0;
+    gap: 3px;
+    padding: 5px 1px 4px;
+    font-size: clamp(8px, 2.2vw, 10px);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .gb-tab svg { width: 19px; height: 19px; }
+  .gb-tab:nth-child(4) { color: #d6b66f; }
+  .gb-tab:nth-child(4) svg {
+    width: 42px;
+    height: 42px;
+    padding: 10px;
+    margin-top: -23px;
+    border-radius: 50%;
+    color: #10151d;
+    background: linear-gradient(145deg, #e4c77e, #a47c3b);
+    box-shadow: 0 5px 16px rgba(197, 164, 109, .24);
+    stroke-width: 2.4;
+  }
+  .gb-tab:nth-child(4) span { font-weight: 750; }
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 360px) {
+  .gb-tab { font-size: 8px; }
+  .gb-tab svg { width: 17px; height: 17px; }
+  .gb-tab:nth-child(4) svg { width: 38px; height: 38px; padding: 9px; }
+}
+
+/* Use available width more efficiently without turning every card into a full-screen panel. */
+.gb-page { gap: clamp(22px, 3vw, 34px); }
+.gb-pagehead { gap: 7px; }
+.gb-panel { padding: clamp(16px, 2vw, 22px); }
+.gb-footer { margin-top: 22px; }
+.gb-footer-inner {
+  padding: 24px 24px;
+  gap: 24px;
+  grid-template-columns: 1.1fr .7fr 1.3fr;
+}
+.gb-footer-brand p { margin-top: 6px; font-size: 12px; line-height: 1.5; }
+.gb-footer-links { gap: 7px; }
+.gb-footer-note p { font-size: 11px; line-height: 1.5; }
+@media (max-width: 900px) {
+  .gb-page { gap: 24px; }
+  .gb-footer-inner { padding: 20px 16px; gap: 16px; }
+}
+@media (max-width: 640px) {
+  .gb-footer { margin-top: 14px; }
+  .gb-footer-inner {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    padding: 18px 16px 22px;
+  }
+  .gb-footer-brand { grid-column: 1 / -1; }
+  .gb-footer-note { grid-column: 1 / -1; }
+  .gb-footer-note p { max-width: 100%; }
+}
+
+/* Community uses the same global navigation; remove duplicate bell and secondary mobile bar. */
+body:has(.community-shell) .gb-header,
+body:has(.community-shell) .gb-tabbar,
+body:has(.community-subpage) .gb-header,
+body:has(.community-subpage) .gb-tabbar { display: revert !important; }
+.gb-shell:has(.community-shell) .gb-footer,
+.gb-shell:has(.community-subpage) .gb-footer { display: block !important; }
+.community-shell { padding-bottom: 18px; }
+.community-topline { display: none; }
+.community-mobile-nav { display: none !important; }
+.community-subnav-bell { display: none !important; }
+.community-subnav { top: 60px; }
+@media (max-width: 900px) {
+  .community-subnav { top: 0; height: auto; min-height: 48px; padding: 6px 12px; }
+  .community-subnav nav { overflow-x: auto; min-width: 0; }
+  .community-subnav nav a { white-space: nowrap; }
+  .community-subpage { padding-bottom: 18px; }
+}
+
+/* Trading tool tiles stay in a compact two-column layout on phones. */
+.gb-terminal-page .gb-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.gb-terminal-page .gb-tool { min-width: 0; padding: 15px; border-radius: 14px; }
+.gb-terminal-page .gb-tool h3 { font-size: 14px; line-height: 1.3; }
+.gb-terminal-page .gb-tool p { font-size: 11px; line-height: 1.45; }
+.gb-terminal-page .gb-tool .btn { width: 100%; padding: 9px 8px; font-size: 11px; }
+.gb-terminal-page .gb-feature-icon { width: 38px; height: 38px; }
+.gb-terminal-page .gb-learning-tool { border-color: rgba(197,164,109,.38); }
+@media (max-width: 360px) {
+  .gb-terminal-page .gb-grid-2 { gap: 8px; }
+  .gb-terminal-page .gb-tool { padding: 11px; }
+}

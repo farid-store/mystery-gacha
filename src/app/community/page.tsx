@@ -19,7 +19,7 @@ export default function CommunityPage() {
   async function replyComment(p:Post,c:{id:string}){const key=p.id+":"+c.id;if(!user||!reply[key]?.trim())return;await apiFetch(user,"/api/community/posts/"+p.id,{method:"POST",body:JSON.stringify({action:"reply",commentId:c.id,body:reply[key]})});setReply({...reply,[key]:""});await load();}
   async function reportContent(targetType:"post"|"comment",postId:string,commentId?:string){if(!user)return;const detail=window.prompt("Jelaskan alasan laporan (maksimal 500 karakter):");if(detail===null||!detail.trim())return;const ok=window.confirm("Kirim laporan ini ke tim moderasi?");if(!ok)return;await apiFetch(user,"/api/community/reports",{method:"POST",body:JSON.stringify({targetType,postId,commentId,reason:"other",detail})});window.alert("Laporan terkirim. Terima kasih sudah membantu menjaga komunitas.");}
   return <div className="community-shell">
-    <div className="community-topline"><div className="community-brand"><span className="community-brand-mark">GB</span><div><b>Community</b><small>Trader network</small></div></div><div className="community-top-actions"><Link href="/notifications" aria-label="Notifikasi" title="Notifikasi"><Icon name="bell" size={19}/></Link></div></div>
+    <div className="community-topline"><div className="community-brand"><span className="community-brand-mark">GB</span><div><b>Community</b><small>Golden Break Capital</small></div></div></div>
     <div className="community-layout">
       <aside className="community-left">
         <div className="community-nav-card">

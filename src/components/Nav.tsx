@@ -23,11 +23,12 @@ const TOP_LINKS: { href: string; label: string; match: (p: string) => boolean }[
 ];
 
 const TABS: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
-  { href: "/", label: "Beranda", icon: "home", match: (p) => p === "/" },
-  { href: "/terminal", label: "Alat", icon: "candles", match: (p) => p.startsWith("/terminal") || p.startsWith("/t/") },
-  { href: "/partner", label: "Partner", icon: "link", match: (p) => p.startsWith("/partner") },
-  { href: "/pdf-module", label: "PDF", icon: "book", match: (p) => p.startsWith("/pdf-module") },
+  { href: "/community", label: "Community", icon: "users", match: (p) => p.startsWith("/community") },
   { href: "/hiburan", label: "Rewards", icon: "gift", match: (p) => REWARD_PATHS.some((x) => p.startsWith(x)) },
+  { href: "/partner", label: "Partner", icon: "link", match: (p) => p.startsWith("/partner") },
+  { href: "/", label: "Home", icon: "home", match: (p) => p === "/" },
+  { href: "/terminal", label: "Alat", icon: "candles", match: (p) => p.startsWith("/terminal") || p.startsWith("/t/") },
+  { href: "/pdf-module", label: "E-Learning", icon: "book", match: (p) => p.startsWith("/pdf-module") },
   { href: "/member", label: "Akun", icon: "user", match: (p) => ACCOUNT_PATHS.some((x) => p.startsWith(x)) },
 ];
 
