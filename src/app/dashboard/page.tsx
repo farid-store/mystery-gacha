@@ -17,7 +17,7 @@ type Stats = {
 };
 
 const TILES: { href: string; icon: IconName; title: string; text: string }[] = [
-  { href: "/dashboard/members", icon: "users", title: "Member", text: "Cari member, ubah level, masa berlaku" },
+  { href: "/dashboard/members", icon: "users", title: "Member & Moderator", text: "Cari member, ubah level, kelola akses moderator support" },
   { href: "/dashboard/ib", icon: "link", title: "IB & Partner", text: "Verifikasi akun broker, link partner" },
   { href: "/dashboard/gacha", icon: "gift", title: "Paket Gacha", text: "Buat paket, isi kartu, atur peluang" },
   { href: "/dashboard/redemptions", icon: "layers", title: "Penukaran Kartu", text: "Kartu → hadiah, bonus set" },
