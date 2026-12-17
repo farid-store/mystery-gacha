@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { requireUser, isSuperAdmin, handleError } from "@/lib/auth/server";
+import { requireUser, isSuperAdmin, isModerator, handleError } from "@/lib/auth/server";
 import { touchMember, effectiveLevel } from "@/lib/server/members";
 import { notifyUser } from "@/lib/server/notifications";
 
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
       name: name ?? null,
       level: effectiveLevel(d),
       levelExpiresAt: (d.levelExpiresAt as string | null) ?? null,
-      isAdmin: isSuperAdmin(user),
+      isAdmin: isSuperAdmin(user),\n      isModerator: await isModerator(user),
       credits: typeof d.credits === "number" ? d.credits : 0,
       ib: { pending, approved },
     });
