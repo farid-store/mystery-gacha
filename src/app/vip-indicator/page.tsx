@@ -15,6 +15,7 @@ export default function VipIndicatorPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [viewAs, setViewAs] = useState<ViewAs>("");
   const [checkingRole, setCheckingRole] = useState(false);
+  const [minLevel, setMinLevel] = useState<LevelKey>("vip");
 
   useEffect(() => {
     setViewAs(getViewAs());
@@ -27,10 +28,11 @@ export default function VipIndicatorPage() {
       return;
     }
     setCheckingRole(true);
-    apiFetch<{ level: LevelKey; isAdmin: boolean }>(user, "/api/member/me")
+    apiFetch<{ level: LevelKey; isAdmin: boolean; minLevels: Record<string, LevelKey> }>(user, "/api/member/tool-access")
       .then((m) => {
         setLevel(m.level);
         setIsAdmin(m.isAdmin);
+        setMinLevel(m.minLevels["golden-zone-vip"] ?? "vip");
       })
       .catch(() => {})
       .finally(() => setCheckingRole(false));
@@ -40,7 +42,7 @@ export default function VipIndicatorPage() {
     ? viewAs || "vip"
     : level;
   const hasVipAccess =
-    Boolean(user) && LEVEL_RANK[effectiveLevel] >= LEVEL_RANK.vip;
+    Boolean(user) && LEVEL_RANK[effectiveLevel] >= LEVEL_RANK[minLevel];
 
   return (
     <main
@@ -97,15 +99,15 @@ export default function VipIndicatorPage() {
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
             <Icon name="lock" size={20} />
-            <LevelBadge level="vip" size={15} />
+            <LevelBadge level={minLevel} size={15} />
           </div>
           <h2 style={{ margin: "0 0 8px", fontSize: 20, color: "#F2EFE8" }}>
-            Akses Terkunci — Khusus Member VIP
+            Akses Terkunci — Level {levelInfo(minLevel).name}
           </h2>
           <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "#A5A7A8", lineHeight: 1.6 }}>
             Level akun Anda saat ini adalah <b>{levelInfo(effectiveLevel).name}</b>.
             Tautan dan aktivasi indikator <b>Golden Zone Confluence [SMC · OTE · FVG]</b>{" "}
-            hanya terbuka untuk level VIP.
+            hanya terbuka mulai level {levelInfo(minLevel).name}.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             <Link href="/member" className="btn btn-primary">
