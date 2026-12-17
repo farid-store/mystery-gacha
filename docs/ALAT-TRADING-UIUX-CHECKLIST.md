@@ -119,6 +119,7 @@ Fokus: radar dan evaluasi sinyal.
 - [ ] Sinyal aktif, historis, dan statusnya dibedakan jelas.
 - [ ] Detail sinyal tidak tercampur dengan riwayat posisi akun.
 - [ ] Filter simbol/timeframe/status berfungsi.
+- [~] Panel `lvPanel` diberi label Level Konfluensi Sinyal dan tautan konteks ke Market Analysis → Key Levels; sumber EA dan kalkulasi tidak diubah.
 - [ ] QA data sinyal dan tampilan mobile.
 
 ### 7. Trading Journal — `trading-journal`
