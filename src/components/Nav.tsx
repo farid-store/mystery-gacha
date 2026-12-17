@@ -41,7 +41,8 @@ export function Nav() {
   const { user, loading, login, logout } = useAuth();
   const path = usePathname();
   const [unread, setUnread] = useState(0);
-  const [isAdmin, setIsAdmin] = useState(false);\n  const [isModerator, setIsModerator] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isModerator, setIsModerator] = useState(false);
   const [level, setLevel] = useState<LevelKey | null>(null);
   const [open, setOpen] = useState(false);
   const [viewAs, setView] = useState<ViewAs>("");
@@ -179,7 +180,8 @@ export function Nav() {
                       <Link href="/rewards" className="gb-menu-item" role="menuitem">
                         <Icon name="gift" size={17} /> Bonus dan check-in
                       </Link>
-                      {isModerator && !isAdmin && <Link href="/moderator" className="gb-menu-item" role="menuitem"><Icon name="users" size={17} /> Panel Moderator</Link>}\n                      {isAdmin && (
+                      {isModerator && !isAdmin && <Link href="/moderator" className="gb-menu-item" role="menuitem"><Icon name="users" size={17} /> Panel Moderator</Link>}
+                      {isAdmin && (
                         <>
                           <Link href="/dashboard" className="gb-menu-item" role="menuitem">
                             <Icon name="sliders" size={17} /> Dashboard Admin
