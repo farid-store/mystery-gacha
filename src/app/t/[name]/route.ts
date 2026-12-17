@@ -225,7 +225,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
         var card=document.querySelector("#view-overview #trendBadgeWrap")?.closest(".card");
         var target=document.getElementById("view-mtf");
         var news=document.getElementById("newsInfoWrap");
-        if(news)news.remove();
+        if(news)news.style.display="none";
         if(card&&target){
           var mtfCards=document.getElementById("mtfCards");
           if(mtfCards)mtfCards.after(card);else target.appendChild(card);
