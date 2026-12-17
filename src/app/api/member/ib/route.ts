@@ -26,6 +26,7 @@ export async function GET(req: Request) {
           status: x.status as string,
           reason: (x.reviewReason as string) ?? "",
           createdAt: x.createdAt as string,
+          reviewedAt: (x.reviewedAt as string | null) ?? null,
         };
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));

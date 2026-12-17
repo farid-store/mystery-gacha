@@ -15,7 +15,11 @@ type Me = {
   credits: number;
   ib: { pending: number; approved: number };
 };
-type Sub = { id: string; requestId?: string; featureType?: string; partnerName: string; accountNo: string; status: string; reason: string; createdAt: string };
+type Sub = { id: string; requestId?: string; featureType?: string; partnerName: string; accountNo: string; status: string; reason: string; createdAt: string; reviewedAt?: string | null };
+type PdfItem = { id: string; title: string; tier: string; pageCount: number; accessible: boolean };
+type Notice = { id: string; title: string; body: string; createdAt: string; read: boolean };
+type RewardActivity = { id: string; packageName: string; reward: { title: string; rarity: string }; createdAt: string };
+type SupportTicket = { id: string; subject: string; status: string; updatedAt: string; userUnread?: boolean };
 type PdfAccess = { starter: boolean; advance: boolean };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -33,6 +37,10 @@ export default function MemberPage() {
   const [subs, setSubs] = useState<Sub[]>([]);
   const [pdfAccess, setPdfAccess] = useState<PdfAccess>({ starter: false, advance: false });
   const [unread, setUnread] = useState(0);
+  const [pdfItems, setPdfItems] = useState<PdfItem[]>([]);
+  const [recentNotifications, setRecentNotifications] = useState<Notice[]>([]);
+  const [rewardActivity, setRewardActivity] = useState<RewardActivity[]>([]);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   const [busy, setBusy] = useState(false);
   const [need, setNeed] = useState<LevelKey | null>(null);
 
@@ -55,16 +63,22 @@ export default function MemberPage() {
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const [m, s, pdf, notifications] = await Promise.all([
+      const [m, s, pdf, notifications, support, activity] = await Promise.all([
         apiFetch<Me>(user, "/api/member/me"),
         apiFetch<{ items: Sub[] }>(user, "/api/member/ib"),
-        apiFetch<{ access: PdfAccess }>(user, "/api/member/pdf"),
-        apiFetch<{ unread: number }>(user, "/api/notifications"),
+        apiFetch<{ access: PdfAccess; items: PdfItem[] }>(user, "/api/member/pdf"),
+        apiFetch<{ unread: number; items: Notice[] }>(user, "/api/notifications"),
+        apiFetch<{ items: SupportTicket[] }>(user, "/api/member/support"),
+        apiFetch<{ items: RewardActivity[] }>(user, "/api/gacha/history"),
       ]);
       setMe(m);
       setSubs(s.items);
       setPdfAccess(pdf.access);
+      setPdfItems(pdf.items);
       setUnread(notifications.unread);
+      setRecentNotifications(notifications.items.slice(0, 3));
+      setSupportTickets(support.items);
+      setRewardActivity(activity.items.slice(0, 3));
     } catch (e) {
       toast((e as Error).message, "err");
     }
@@ -271,6 +285,26 @@ export default function MemberPage() {
         )}
       </section>
 
+      <section className="gb-panel">
+        <div className="gb-panel-head"><b>Materi yang tersedia untuk akun Anda</b><Link href="/pdf-module" className="small">Buka PDF Module →</Link></div>
+        {pdfItems.length === 0 ? <p className="gb-muted">Belum ada dokumen yang diterbitkan.</p> : <div className="gb-list">{pdfItems.slice(0, 5).map((item) => <div className="gb-list-row" key={item.id}><div><b>{item.title}</b><span className="gb-muted">{item.tier.toUpperCase()} · {item.pageCount} halaman</span></div><span className={"badge " + (item.accessible ? "badge-active" : "")}>{item.accessible ? "Dapat diakses" : "Terkunci"}</span></div>)}</div>}
+      </section>
+      <div className="gb-account-grid">
+        <section className="gb-panel">
+          <div className="gb-panel-head"><b>Notifikasi terbaru</b><span className="badge">{unread} belum dibaca</span></div>
+          {recentNotifications.length === 0 ? <p className="gb-muted">Belum ada notifikasi.</p> : <div className="gb-list">{recentNotifications.map((n) => <div className="gb-list-row" key={n.id}><div><b>{n.title}</b><span className="gb-muted">{n.body}</span><span className="gb-muted">{formatDate(n.createdAt)}</span></div><span className={"badge " + (!n.read ? "badge-scheduled" : "")}>{n.read ? "Dibaca" : "Baru"}</span></div>)}</div>}
+          <Link href="/notifications" className="btn btn-outline btn-sm">Buka semua notifikasi</Link>
+        </section>
+        <section className="gb-panel">
+          <div className="gb-panel-head"><b>Aktivitas reward terbaru</b><Link href="/rewards" className="small">Buka reward →</Link></div>
+          {rewardActivity.length === 0 ? <p className="gb-muted">Belum ada aktivitas gacha.</p> : <div className="gb-list">{rewardActivity.map((r) => <div className="gb-list-row" key={r.id}><div><b>{r.reward?.title ?? "Hadiah"}</b><span className="gb-muted">{r.packageName} · {r.reward?.rarity ?? "Reward"}</span><span className="gb-muted">{formatDate(r.createdAt)}</span></div></div>)}</div>}
+        </section>
+      </div>
+      <section className="gb-panel">
+        <div className="gb-panel-head"><div><b>Ticket Support</b><p className="gb-muted">Pusat bantuan untuk semua kendala akun dan penggunaan website.</p></div><span className="badge">{supportTickets.filter((t) => t.status !== "resolved").length} aktif</span></div>
+        {supportTickets.length > 0 && <div className="gb-list">{supportTickets.slice(0, 3).map((t) => <div className="gb-list-row" key={t.id}><div><b>{t.subject}</b><span className="gb-muted">Diperbarui {formatDate(t.updatedAt)}</span></div><span className="badge">{t.status === "resolved" ? "Selesai" : t.status === "waiting_user" ? "Menunggu Anda" : "Diproses"}</span></div>)}</div>}
+        <Link href="/support" className="btn btn-primary"><Icon name="info" size={16} /> Buka Ticket Support</Link>
+      </section>
       <div className="gb-cta-row">
         <Link href="/terminal" className="btn btn-outline">Alat Trading</Link>
         <Link href="/rewards" className="btn btn-ghost">Bonus dan check-in</Link>

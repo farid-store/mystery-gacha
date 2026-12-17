@@ -29,6 +29,7 @@ const TILES = [
   { href: "/dashboard/partner-banner", icon: "layout", title: "Banner Partner", text: "Atur gambar iklan dan link affiliate homepage" },
   { href: "/dashboard/events", icon: "calendar", title: "Event", text: "Event dan giveaway" },
   { href: "/dashboard/notifications", icon: "megaphone", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
+  { href: "/dashboard/support", icon: "info", title: "Ticket Support", text: "Kelola aduan, balas pengguna, dan pantau status tiket" },
 ];
 
 export default function DashboardPage() {

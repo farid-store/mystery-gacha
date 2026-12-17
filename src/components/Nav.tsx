@@ -10,7 +10,7 @@ import { Icon, LevelBadge, type IconName } from "@/components/Icon";
 import { getViewAs, setViewAs, type ViewAs } from "@/lib/viewas";
 
 const REWARD_PATHS = ["/hiburan", "/gacha", "/challenges", "/collection", "/rewards", "/events"];
-const ACCOUNT_PATHS = ["/member", "/notifications", "/dashboard"];
+const ACCOUNT_PATHS = ["/member", "/notifications", "/support", "/dashboard"];
 
 const TOP_LINKS: { href: string; label: string; match: (p: string) => boolean }[] = [
   { href: "/", label: "Beranda", match: (p) => p === "/" },
@@ -18,6 +18,7 @@ const TOP_LINKS: { href: string; label: string; match: (p: string) => boolean }[
   { href: "/partner", label: "Partner", match: (p) => p.startsWith("/partner") },
   { href: "/pdf-module", label: "PDF Module", match: (p) => p.startsWith("/pdf-module") },
   { href: "/hiburan", label: "Rewards", match: (p) => REWARD_PATHS.some((x) => p.startsWith(x)) },
+  { href: "/support", label: "Support", match: (p) => p.startsWith("/support") },
 ];
 
 const TABS: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
@@ -168,6 +169,7 @@ export function Nav() {
                       <Link href="/member" className="gb-menu-item" role="menuitem">
                         <Icon name="user" size={17} /> Akun Member
                       </Link>
+                      <Link href="/support" className="gb-menu-item" role="menuitem"><Icon name="info" size={17} /> Ticket Support</Link>
                       <Link href="/notifications" className="gb-menu-item" role="menuitem">
                         <Icon name="bell" size={17} /> Notifikasi
                       </Link>

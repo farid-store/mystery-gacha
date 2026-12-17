@@ -2570,3 +2570,19 @@ details[open] > summary { color: #e9c46b; }
   .gb-stat { padding: 13px; }
   .gb-stat > b { font-size: 15px; }
 }
+
+
+/* Ticket support and member activity */
+.gb-request-id { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.gb-ticket-row { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-width:0; padding:13px 14px; text-align:left; color:var(--text); background:var(--panel-2); border:1px solid var(--line); border-radius:12px; cursor:pointer; }
+.gb-ticket-row > span { display:grid; gap:4px; min-width:0; }
+.gb-ticket-row small { color:var(--muted); overflow-wrap:anywhere; }
+.gb-ticket-row.is-selected { border-color:rgba(224,179,58,.58); background:rgba(224,179,58,.08); }
+.gb-ticket-thread { display:grid; gap:12px; max-height:480px; overflow:auto; padding:3px; }
+.gb-ticket-message { max-width:min(92%,680px); padding:13px 15px; border:1px solid var(--line); border-radius:13px; background:var(--panel-2); }
+.gb-ticket-message.from-admin { justify-self:start; border-color:rgba(90,145,220,.28); }
+.gb-ticket-message.from-user { justify-self:end; border-color:rgba(224,179,58,.25); }
+.gb-ticket-message p { margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.gb-ticket-message small { color:var(--muted); }
+.gb-support-admin-grid { display:grid; grid-template-columns:minmax(280px,.9fr) minmax(0,1.4fr); gap:16px; align-items:start; }
+@media (max-width:760px) { .gb-support-admin-grid { grid-template-columns:minmax(0,1fr); } .gb-ticket-message { max-width:100%; } }
