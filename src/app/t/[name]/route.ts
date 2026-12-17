@@ -113,6 +113,51 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     </script>`;
     output = output.replace("</head>", startup + "</head>");
   }
+
+  // Account Dashboard: tampilkan hanya ringkasan akun dan konektivitas.
+  // Elemen yang dipakai bersama runtime tetap berada di DOM agar listener/data lama
+  // tidak terputus; komponen milik News, Market Analysis, Performance, Risk, dan
+  // Trade Management disembunyikan khusus pada halaman dashboard.
+  if (mod.key === "account-dashboard") {
+    const dashboardScope = `<style id="gb-account-dashboard-scope">
+      .app>.layout{width:min(100% - 28px,1500px);margin:14px auto 30px}
+      .app>.layout>.nav{display:none!important}
+      #view-overview{display:block!important;min-width:0}
+      #view-overview>#integrityCard{display:none!important}
+      #view-overview>#ovCalCard{display:none!important}
+      #view-overview>.grid2:has(#trendBadgeWrap){grid-template-columns:minmax(0,1fr)!important}
+      #view-overview>.grid2:has(#trendBadgeWrap)>.card:has(#trendBadgeWrap){display:none!important}
+      #view-overview>.grid2:has(#liveMaxFLMetrics)>.card:has(#liveMaxFLMetrics){display:none!important}
+      #view-overview>.grid2:has(#liveMaxFLMetrics){grid-template-columns:minmax(0,1fr)!important}
+      #view-overview>.grid2:has(#performanceMetrics){display:none!important}
+      #view-overview>.section-head:has([data-jump="positions"]),
+      #view-overview>.table-card:has(#overviewPos){display:none!important}
+      #view-overview>.section-head{margin:18px 0 10px!important}
+      #view-overview>.section-head h2{font:650 15px/1.35 "DM Sans",system-ui,sans-serif;letter-spacing:.01em}
+      #view-overview>.section-head p{font:400 11px/1.5 "DM Sans",system-ui,sans-serif;color:#8f9db1}
+      #view-overview>.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+      #view-overview>.arena{margin-bottom:14px;min-width:0;overflow:hidden}
+      #view-overview .card.panel{min-width:0;border-radius:12px}
+      #view-overview .panel-title{gap:10px;flex-wrap:wrap}
+      #view-overview .chart{min-width:0;max-width:100%;overflow:hidden}
+      @media(max-width:900px){
+        .app>.layout{width:calc(100% - 22px);margin:10px auto 22px}
+        #view-overview>.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      }
+      @media(max-width:600px){
+        .app>.layout{width:calc(100% - 16px);margin:8px auto 18px}
+        #view-overview>.section-head{margin:14px 0 8px!important}
+        #view-overview>.section-head h2{font-size:14px}
+        #view-overview>.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+        #view-overview>.arena{margin-bottom:10px;border-radius:11px}
+        #view-overview .card.panel{padding:12px}
+        #view-overview .panel-title h3{font-size:12px}
+      }
+    </style>`;
+    output = output.replace("</head>", dashboardScope + "</head>");
+    output = output.replace("Risk &amp; Sync Status", "Account Connection &amp; Sync");
+  }
+
   // Tool alias berbagi runtime akun, tetapi tidak boleh membawa chrome Account Dashboard.
   // Sembunyikan HUD dan strip global untuk setiap alat mandiri; view yang diizinkan
   // tetap dirender dari runtime asli agar data, event, dan kalkulasi tidak diduplikasi.
