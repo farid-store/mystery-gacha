@@ -1078,7 +1078,11 @@ export function RealtimeSignalsSection({
         if (!active || !token) return;
         const status = await apiFetch<{ registered: boolean }>(
           user,
-          `/api/member/push-token?token=${encodeURIComponent(token)}`
+          "/api/member/push-token",
+          {
+            method: "POST",
+            body: JSON.stringify({ token, checkOnly: true }),
+          }
         );
         if (active && status.registered) setCurrentFcmToken(token);
       })
@@ -1228,14 +1232,29 @@ export function RealtimeSignalsSection({
       let token = currentFcmToken;
       if (!token) {
         token = await requestVipFcmToken().catch(() => null);
-        if (token) setCurrentFcmToken(token);
       }
+
+      // The test must target this browser/PWA and register it for real events.
+      // Never fall back to another device's stored token and report false success.
+      if (!token) {
+        setPushMsg(
+          "Perangkat ini belum memperoleh token FCM. Izinkan notifikasi dan pastikan PWA/browser mendukung push."
+        );
+        return;
+      }
+
+      await apiFetch(user, "/api/member/push-token", {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      });
+      setCurrentFcmToken(token);
+
       const res = await apiFetch<{ ok: boolean; message: string }>(
         user,
         "/api/member/test-push",
         {
           method: "POST",
-          body: JSON.stringify({ token: token || "" }),
+          body: JSON.stringify({ token }),
         }
       );
       setPushMsg(res.message || "Tes notifikasi terkirim!");
