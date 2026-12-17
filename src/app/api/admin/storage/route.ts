@@ -34,7 +34,7 @@ export async function GET(req: Request) {
           uploadedBy = String(doc.createdBy ?? "Admin (lama)");
           ownerType = "admin";
           title = String(doc.title ?? title);
-          active = doc.active === true;
+          active = true;
         } else {
           source = "File PDF tidak tertaut";
         }
