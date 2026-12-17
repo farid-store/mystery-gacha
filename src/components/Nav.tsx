@@ -179,7 +179,7 @@ export function Nav() {
                       <Link href="/rewards" className="gb-menu-item" role="menuitem">
                         <Icon name="gift" size={17} /> Bonus dan check-in
                       </Link>
-                      {isAdmin && (
+                      {isModerator && !isAdmin && <Link href="/moderator" className="gb-menu-item" role="menuitem"><Icon name="users" size={17} /> Panel Moderator</Link>}\n                      {isAdmin && (
                         <>
                           <Link href="/dashboard" className="gb-menu-item" role="menuitem">
                             <Icon name="sliders" size={17} /> Dashboard Admin
