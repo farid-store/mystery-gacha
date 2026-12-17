@@ -78,16 +78,17 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   let output = withApiBase(html);
   if (mod.pageKey === "akun") {
     const workspaceNav = `<style id="gb-workspace-nav">
-      .gbx-bar{position:sticky;top:0;z-index:80;min-height:54px;padding:8px clamp(12px,2vw,24px);gap:12px;background:rgba(9,14,22,.96);border-bottom:1px solid rgba(224,179,58,.2);box-shadow:0 8px 24px rgba(0,0,0,.18);font:600 13px/1.2 'DM Sans',system-ui,sans-serif}
-      .gbx-bar b{color:#edf1f7;letter-spacing:.02em}
-      .gbx-bar a{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid rgba(126,145,175,.22);border-radius:9px;background:rgba(20,27,40,.72);color:#d7c18b;font-size:12px;transition:border-color .15s,background .15s}
-      .gbx-bar a:hover{border-color:rgba(224,179,58,.55);background:rgba(224,179,58,.08)}
-      .layout>.nav{display:flex;align-items:center;gap:6px;padding:9px 10px;margin:12px 0 16px;border:1px solid rgba(126,145,175,.17);border-radius:13px;background:rgba(12,18,28,.9);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-      .layout>.nav .tab{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#9eabc0;font:600 12px/1.2 'DM Sans',system-ui,sans-serif;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
-      .layout>.nav .tab:hover{color:#edf1f7;background:rgba(126,145,175,.09)}
-      .layout>.nav .tab.active{color:#f0d58e;border-color:rgba(224,179,58,.24);background:rgba(224,179,58,.1);box-shadow:none}
-      .layout>.nav .tab .tico{width:25px;height:25px;flex:0 0 25px}
-      @media(max-width:760px){.gbx-bar{min-height:48px;padding:7px 10px;font-size:12px}.gbx-bar a{padding:7px 9px;font-size:11px}.layout>.nav{gap:5px;padding:7px;margin:8px 0 12px;border-radius:11px}.layout>.nav .tab{min-height:35px;padding:7px 9px;font-size:11px}.layout>.nav .tab .tico{width:22px;height:22px;flex-basis:22px}}
+      .gbx-bar{position:sticky;top:0;z-index:80;display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:7px clamp(12px,2vw,22px);gap:10px;background:rgba(10,16,26,.96);border-bottom:1px solid rgba(148,163,184,.16);box-shadow:0 5px 18px rgba(0,0,0,.14);font:600 12px/1.2 "DM Sans",system-ui,sans-serif;backdrop-filter:blur(12px)}
+      .gbx-bar b{color:#e8edf5;letter-spacing:.035em;font-size:12px}
+      .gbx-bar a{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid rgba(148,163,184,.2);border-radius:8px;background:rgba(30,41,59,.42);color:#c9d3e2;font-size:11px;text-decoration:none;transition:border-color .15s,background .15s}
+      .gbx-bar a:hover{border-color:rgba(214,177,95,.48);background:rgba(214,177,95,.08);color:#f0dcae}
+      .layout>.nav{display:flex;align-items:center;gap:4px;padding:6px 7px;margin:10px 0 14px;border:1px solid rgba(148,163,184,.14);border-radius:10px;background:rgba(13,20,31,.88);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+      .layout>.nav .tab{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:#9eacbf;font:600 11px/1.2 "DM Sans",system-ui,sans-serif;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+      .layout>.nav .tab:hover{color:#edf1f7;background:rgba(148,163,184,.08)}
+      .layout>.nav .tab.active{color:#e8d19b;border-color:rgba(214,177,95,.24);background:rgba(214,177,95,.09);box-shadow:none}
+      .layout>.nav .tab .tico{width:20px;height:20px;flex:0 0 20px}
+      .layout>.nav .tab .tico span{font-size:12px}
+      @media(max-width:760px){.gbx-bar{min-height:44px;padding:6px 9px;font-size:11px}.gbx-bar a{padding:6px 8px;font-size:10px}.layout>.nav{gap:3px;padding:5px;margin:7px 0 10px;border-radius:9px}.layout>.nav .tab{min-height:32px;padding:6px 8px;font-size:10px}.layout>.nav .tab .tico{width:18px;height:18px;flex-basis:18px}}
     </style>`;
     output = output.replace("</head>", workspaceNav + "</head>");
   }
@@ -110,6 +111,19 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       })();
     </script>`;
     output = output.replace("</head>", startup + "</head>");
+  }
+  if (mod.key === "economic-news") {
+    const economicNewsView = `<style id="gb-economic-news-view">
+      #view-overview{padding-top:0!important}
+      #view-overview>*:not(#ovCalCard){display:none!important}
+      #view-overview #ovCalCard{display:block!important;margin:0!important;width:100%;max-width:none;border:1px solid rgba(148,163,184,.18);border-radius:13px;background:rgba(13,20,31,.94);box-shadow:0 12px 30px rgba(0,0,0,.16)}
+      #view-overview #ovCalCard>.panel-title{padding:14px 16px;border-bottom:1px solid rgba(148,163,184,.14)}
+      #view-overview #ovCalCard>.panel-title h3{font:600 16px/1.3 "DM Sans",system-ui,sans-serif;color:#e8edf5}
+      #view-overview #ovCalCard #calBody{padding:10px 14px}
+      .layout>.nav{display:none!important}
+      @media(max-width:760px){#view-overview #ovCalCard>.panel-title{padding:12px}#view-overview #ovCalCard #calBody{padding:8px}}
+    </style>`;
+    output = output.replace("</head>", economicNewsView + "</head>");
   }
   return new Response(output, {
     headers: {
