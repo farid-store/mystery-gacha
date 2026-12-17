@@ -74,7 +74,14 @@ export async function POST(req: Request) {
       },
       webpush: {
         headers: { Urgency: "high" },
-        fcmOptions: { link: "/" },
+        notification: {
+          title,
+          body: bodyText,
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
+          tag,
+          data: { url: "/" },
+        },
       },
       apns: {
         headers: { "apns-priority": "10" },

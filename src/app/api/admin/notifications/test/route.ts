@@ -117,7 +117,14 @@ export async function POST(req: Request) {
         // VIP device test. The service worker owns notification display.
         webpush: {
           headers: { Urgency: "high" },
-          fcmOptions: { link: "/notifications" },
+          notification: {
+            title,
+            body: messageBody,
+            icon: "/icons/icon-192.png",
+            badge: "/icons/icon-192.png",
+            tag,
+            data: { url: "/notifications" },
+          },
         },
         apns: {
           headers: { "apns-priority": "10" },

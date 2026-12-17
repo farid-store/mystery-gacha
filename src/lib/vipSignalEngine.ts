@@ -1013,7 +1013,14 @@ async function processVipSignalPushQueue(
           },
           webpush: {
             headers: { Urgency: "high" },
-            fcmOptions: { link: "/" },
+            notification: {
+              title: claimed.title,
+              body: claimed.body,
+              icon: "/icons/icon-192.png",
+              badge: "/icons/icon-192.png",
+              tag: claimed.eventKey,
+              data: { url: "/" },
+            },
           },
           apns: {
             headers: { "apns-priority": "10" },

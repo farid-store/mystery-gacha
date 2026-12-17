@@ -1,4 +1,4 @@
-/* Golden Break Capital - Web Push Service Worker (FCM Data Payload) */
+/* Golden Break Capital - Web Push Service Worker (FCM Data + Notification Payloads) */
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -8,40 +8,77 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener("push", (event) => {
-  let payload = {};
+function readPayload(event) {
+  if (!event.data) return {};
+  const raw = event.data.text();
+  if (!raw) return {};
   try {
-    payload = event.data ? event.data.json() : {};
+    return JSON.parse(raw);
   } catch {
-    payload = {
+    return {
       data: {
         title: "Golden Break Capital",
-        body: event.data ? event.data.text() : "Update sinyal VIP baru.",
+        body: raw,
       },
     };
   }
+}
 
-  const data = payload.data || payload.notification || payload || {};
-  const title = data.title || "Golden Break Capital · VIP Signal";
-  const body = data.body || "Ada update sinyal baru. Buka portal untuk melihat detail.";
-  const url = data.url || "/";
-  const tag = data.tag || "gbc-vip-signal";
+function safeInternalUrl(rawUrl) {
+  try {
+    const url = new URL(typeof rawUrl === "string" && rawUrl ? rawUrl : "/", self.location.origin);
+    return url.origin === self.location.origin ? url.href : new URL("/", self.location.origin).href;
+  } catch {
+    return new URL("/", self.location.origin).href;
+  }
+}
 
-  event.waitUntil(
-    self.registration.showNotification(title, {
+self.addEventListener("push", (event) => {
+  const payload = readPayload(event);
+  const data = payload.data && typeof payload.data === "object" ? payload.data : {};
+  const notification =
+    payload.notification && typeof payload.notification === "object"
+      ? payload.notification
+      : {};
+  const notificationData =
+    notification.data && typeof notification.data === "object"
+      ? notification.data
+      : {};
+
+  const title =
+    data.title ||
+    notification.title ||
+    payload.title ||
+    "Golden Break Capital · VIP Signal";
+  const body =
+    data.body ||
+    notification.body ||
+    payload.body ||
+    "Ada update sinyal baru. Buka portal untuk melihat detail.";
+  const targetUrl = safeInternalUrl(data.url || notificationData.url || payload.url);
+  const tag = data.tag || notification.tag || payload.tag || "gbc-vip-signal";
+
+  const showPromise = self.registration
+    .showNotification(title, {
       body,
       tag,
       renotify: true,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
-      data: { url },
+      icon: notification.icon || data.icon || "/icons/icon-192.png",
+      badge: notification.badge || data.badge || "/icons/icon-192.png",
+      data: { url: targetUrl },
     })
-  );
+    .catch((error) => {
+      console.error("[GBC Push] Gagal menampilkan notifikasi:", error);
+    });
+
+  event.waitUntil(showPromise);
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/";
+  const targetUrl = safeInternalUrl(
+    event.notification.data && event.notification.data.url
+  );
 
   event.waitUntil(
     self.clients
@@ -53,10 +90,9 @@ self.addEventListener("notificationclick", (event) => {
             return client.focus();
           }
         }
-        if (self.clients.openWindow) {
-          return self.clients.openWindow(targetUrl);
-        }
-        return undefined;
+        return self.clients.openWindow
+          ? self.clients.openWindow(targetUrl)
+          : undefined;
       })
   );
 });

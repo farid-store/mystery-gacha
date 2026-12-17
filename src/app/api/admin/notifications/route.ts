@@ -81,8 +81,8 @@ export async function POST(req: Request) {
                 icon: "/icons/icon-192.png",
                 badge: "/icons/icon-192.png",
                 tag: `admin-notif-${ref.id}`,
+                data: { url: data.deepLink || "/notifications" },
               },
-              fcmOptions: { link: data.deepLink || "/notifications" },
             },
           });
           sentCount += result.successCount;
