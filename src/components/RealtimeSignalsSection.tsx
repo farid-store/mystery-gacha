@@ -1691,8 +1691,8 @@ export function RealtimeSignalsSection({
                     const isSelected = selectedHistoryId === item.id;
                     const bodyParts = item.body.split(" · ");
                     const lastBodyPart = bodyParts[bodyParts.length - 1]?.trim().toUpperCase();
-                    const tradeStatus = lastBodyPart === "TP" || lastBodyPart === "SL" ? bodyParts.pop() : "";
-                    const summaryBody = bodyParts.join(" · ").replace(/^Ticket\\s*/i, "");
+                    const tradeStatus = (lastBodyPart === "TP" || lastBodyPart === "SL" ? bodyParts.pop() : "") ?? "";
+                    const summaryBody = bodyParts.join(" · ").replace(/^Ticket\s*/i, "");
                     const statusStyle = tradeStatus.toUpperCase() === "TP"
                       ? { background: "rgba(45,245,163,.14)", color: "#2DF5A3", border: "1px solid rgba(45,245,163,.28)" }
                       : { background: "rgba(255,90,115,.13)", color: "#FF8A9B", border: "1px solid rgba(255,90,115,.28)" };
