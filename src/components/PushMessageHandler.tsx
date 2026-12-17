@@ -32,7 +32,6 @@ export function PushMessageHandler() {
             await registration.showNotification(title, {
               body,
               tag: data.tag || `gb-foreground-${Date.now()}`,
-              renotify: true,
               icon: "/icons/icon-192.png",
               badge: "/icons/icon-192.png",
               data: { url: new URL(targetUrl, window.location.origin).href },
