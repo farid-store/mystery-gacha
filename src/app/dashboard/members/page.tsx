@@ -17,6 +17,7 @@ type M = {
   credits: number;
   adminNote: string;
   createdAt: string;
+  isModerator?: boolean;
 };
 type Edit = { level: LevelKey; days: string; note: string };
 
