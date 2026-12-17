@@ -19,6 +19,7 @@ export async function POST(req: Request) {
     const admin = await requireAdmin(req);
     const body = await readJson(req);
     const category = oneOf(body.category, NOTIF_CATEGORIES, "Kategori");
+    const targetLevel = oneOf(body.targetLevel ?? "all", ["all", "member", "verified", "vip"] as const, "Target level");
     const label = CATEGORY_LABELS[category];
     const title = `[SYSTEM TEST] ${label}`;
     const messageBody = `Ini hanya test sistem, bukan notifikasi resmi. Push test untuk kategori ${label}.`;
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
 
     // Simpan juga ke inbox broadcast agar test terlihat pada halaman Notifikasi/lonceng.
     // Dokumen ini hanya penanda test; tidak memicu reward atau proses bisnis lain.
-    const inboxRef = await db.collection("notifications").add({
+    const inboxRef = targetLevel === "all" ? await db.collection("notifications").add({
       audience: "all",
       userId: null,
       title,
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
       systemTest: true,
       createdBy: admin.uid,
       createdAt: new Date().toISOString(),
-    });
+    }) : null;
 
     // Kumpulkan token unik dari semua user yang mengaktifkan browser push.
     const tokenOwners = new Map<string, Set<string>>();
@@ -52,7 +53,9 @@ export async function POST(req: Request) {
       cursor = users.docs[users.docs.length - 1];
 
       for (const doc of users.docs) {
-        const tokens: unknown = doc.data().fcmTokens;
+        const userData = doc.data();
+        if (targetLevel !== "all" && userData.level !== targetLevel) continue;
+        const tokens: unknown = userData.fcmTokens;
         if (!Array.isArray(tokens)) continue;
         for (const rawToken of tokens) {
           if (typeof rawToken !== "string" || !rawToken.trim()) continue;
@@ -72,14 +75,15 @@ export async function POST(req: Request) {
         action: "notification.system_test",
         targetType: "notification_category",
         targetId: category,
-        details: { inboxId: inboxRef.id, eligibleTokens: 0, sentCount: 0, failedCount: 0 },
+        details: { inboxId: inboxRef?.id ?? null, targetLevel, eligibleTokens: 0, sentCount: 0, failedCount: 0 },
         createdAt: new Date().toISOString(),
       });
       return Response.json({
         ok: true,
         category,
-        inboxCreated: true,
-        inboxId: inboxRef.id,
+        inboxCreated: Boolean(inboxRef),
+        inboxId: inboxRef?.id ?? null,
+        targetLevel,
         eligibleTokens: 0,
         sentCount: 0,
         failedCount: 0,
@@ -106,6 +110,7 @@ export async function POST(req: Request) {
           url: "/notifications",
           tag,
           category,
+          targetLevel,
           systemTest: "true",
         },
         webpush: {
@@ -164,21 +169,22 @@ export async function POST(req: Request) {
       action: "notification.system_test",
       targetType: "notification_category",
       targetId: category,
-      details: { inboxId: inboxRef.id, eligibleTokens: tokens.length, sentCount, failedCount },
+      details: { inboxId: inboxRef?.id ?? null, targetLevel, eligibleTokens: tokens.length, sentCount, failedCount },
       createdAt: new Date().toISOString(),
     });
 
     return Response.json({
       ok: true,
       category,
-      inboxCreated: true,
-      inboxId: inboxRef.id,
+      inboxCreated: Boolean(inboxRef),
+      inboxId: inboxRef?.id ?? null,
+      targetLevel,
       eligibleTokens: tokens.length,
       sentCount,
       failedCount,
       cleanedTokens: Array.from(staleByUid.values()).reduce((sum, set) => sum + set.size, 0),
       failureReasons: Array.from(failureCounts.entries()).map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count).slice(0, 5),
-      message: "Test push diproses dan notifikasi [SYSTEM TEST] disimpan ke inbox semua pengguna.",
+      message: targetLevel === "all" ? "Test push diproses untuk semua level dan notifikasi [SYSTEM TEST] disimpan ke inbox semua pengguna." : `Test push diproses khusus level ${targetLevel}; inbox broadcast tidak dibuat.`,
     });
   } catch (e) {
     return handleError(e);
