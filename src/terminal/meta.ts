@@ -24,6 +24,7 @@ const accountTools: TerminalModule[] = [
   { key: "account-manager", title: "Account Manager", iconName: "users", desc: "Kelola akun trading dan detail koneksi akun.", minLevel: "verified", ready: true, pageKey: "akun", views: ["accounts"] },
   { key: "command-intel", title: "Command Intelligence", iconName: "sparkles", desc: "Intel performa, market replay, prop firm survival, capital flow, dan insight.", minLevel: "verified", ready: true, pageKey: "akun", views: ["intel"] },
   { key: "share-center", title: "Share Center", iconName: "share", desc: "Buat dan bagikan recap kalender PnL.", minLevel: "verified", ready: true, pageKey: "akun", views: ["share"] },
+  { key: "economic-news", title: "News", iconName: "calendar", desc: "Kalender ekonomi realtime dari sinkronisasi MT5, lengkap dengan filter event dan dampak.", minLevel: "verified", ready: true, pageKey: "akun", views: ["overview"] },
 ];
 
 export const MODULES: TerminalModule[] = [
