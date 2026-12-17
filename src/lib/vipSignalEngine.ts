@@ -1117,6 +1117,10 @@ async function processVipSignalPushQueue(
   }
 }
 
+export async function retryVipSignalPushQueue(): Promise<void> {
+  await processVipSignalPushQueue(adminDb());
+}
+
 export async function syncAndDispatchVipAlerts(
   payload: RealtimeSignalsPayload,
   rawAccountData: Record<string, unknown> | null = null
