@@ -76,7 +76,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   // ditampilkan/diaktifkan yang dibatasi; seluruh ID, event, data, dan kalkulasi tetap.
   const views = mod.views;
   let output = withApiBase(html);
-  if (true) {
+  {
     const workspaceNav = `<style id="gb-workspace-nav">
       .app>.gbx-bar{position:sticky;top:0;z-index:80;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:46px;padding:6px clamp(12px,2vw,22px);gap:12px;background:rgba(11,18,29,.97);border-bottom:1px solid rgba(148,163,184,.14);box-shadow:0 4px 16px rgba(0,0,0,.16);font:600 12px/1.2 "DM Sans",system-ui,sans-serif;backdrop-filter:blur(14px)}
       .app>.gbx-bar b{grid-column:2;grid-row:1;color:#e7edf6;letter-spacing:.04em;font-size:12px;text-align:center;white-space:nowrap}
