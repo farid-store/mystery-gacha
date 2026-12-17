@@ -46,6 +46,30 @@ export interface AlertFeedEntry {
   at: string;
 }
 
+export interface DailyTradeDetail {
+  ticket: string;
+  dir: "BUY" | "SELL";
+  orderType: string;
+  entry: number;
+  close: number;
+  sl: number;
+  tp: number;
+  initialSl: number;
+  initialTp: number;
+  volume: number;
+  openTimeSec: number;
+  closeTimeSec: number;
+  durationSec: number;
+  profit: number;
+  swap: number;
+  commission: number;
+  netProfit: number;
+  initialRiskMoney: number;
+  rMultiple: number | null;
+  rNet: number | null;
+  exitReason: string;
+}
+
 export interface DailyActivityEntry {
   id: string;
   source: "Posisi" | "Order" | "History";
@@ -53,6 +77,7 @@ export interface DailyActivityEntry {
   body: string;
   symbol: string;
   at: string;
+  trade?: DailyTradeDetail;
 }
 
 export interface RealtimeSignalsPayload {
@@ -510,6 +535,8 @@ async function fetchTodayTradeActivity(
       const volume = num(h.volume, 0);
       const netProfit = num(h.netProfit ?? h.profit, 0);
       const reason = String(h.exitReason ?? h.reason ?? h.closeReason ?? "");
+      const openTimeSec = toSec(h.openTime);
+      const closeTimeSec = toSec(h.closeTime);
       addEntry(
         {
           id: `history-${historyId}`,
@@ -517,6 +544,29 @@ async function fetchTodayTradeActivity(
           title: `Trade ditutup · ${dir} ${symbol}`,
           symbol,
           body: `Ticket #${ticket} · ${entry || "—"} → ${close || "—"} · Lot ${volume || "—"} · P/L ${netProfit >= 0 ? "+" : "-"}${Math.abs(netProfit).toFixed(2)}${reason ? ` · ${reason}` : ""}`,
+          trade: {
+            ticket,
+            dir,
+            orderType: rawType || dir,
+            entry,
+            close,
+            sl: num(h.sl, 0),
+            tp: num(h.tp, 0),
+            initialSl: num(h.initialSl, 0),
+            initialTp: num(h.initialTp, 0),
+            volume,
+            openTimeSec,
+            closeTimeSec,
+            durationSec: num(h.durationSec, openTimeSec && closeTimeSec ? Math.max(0, closeTimeSec - openTimeSec) : 0),
+            profit: num(h.profit, 0),
+            swap: num(h.swap, 0),
+            commission: num(h.commission, 0),
+            netProfit,
+            initialRiskMoney: num(h.initialRiskMoney, 0),
+            rMultiple: Number.isFinite(Number(h.rMultiple)) ? num(h.rMultiple) : null,
+            rNet: Number.isFinite(Number(h.rNet)) ? num(h.rNet) : null,
+            exitReason: reason,
+          },
         },
         h.closeTime
       );
@@ -526,6 +576,121 @@ async function fetchTodayTradeActivity(
   }
 
   return entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4000);
+}
+
+
+export interface TradeReplayBar {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  symbol: string;
+  tf: string;
+}
+
+export async function fetchTradeDetailFromFj(ticket: string): Promise<{
+  trade: DailyTradeDetail | null;
+  bars: TradeReplayBar[];
+}> {
+  const { payload } = await fetchRealtimeSignalsFromFj(Date.now());
+  if (!payload?.accountId || !ticket) return { trade: null, bars: [] };
+
+  const accountId = payload.accountId;
+  const docUrl = `${FIRESTORE_BASE}/accounts/${encodeURIComponent(accountId)}/history/${encodeURIComponent(ticket)}?key=${FJ_API_KEY}`;
+  const tradeRes = await fetch(docUrl, { cache: "no-store" });
+  if (tradeRes.status === 404) return { trade: null, bars: [] };
+  if (!tradeRes.ok) throw new Error(`Firestore trade detail ${tradeRes.status}`);
+
+  const { data: h } = parseFsDoc((await tradeRes.json()) as Record<string, unknown>);
+  const symbol = String(h.symbol || "XAUUSD");
+  const rawType = String(h.type || "");
+  const dir: "BUY" | "SELL" = rawType.toLowerCase().includes("sell") ? "SELL" : "BUY";
+  const openTimeSec = toSec(h.openTime);
+  const closeTimeSec = toSec(h.closeTime);
+  const trade: DailyTradeDetail = {
+    ticket: String(h.ticket ?? ticket),
+    dir,
+    orderType: rawType || dir,
+    entry: num(h.openPrice ?? h.priceOpen, 0),
+    close: num(h.closePrice ?? h.priceClose, 0),
+    sl: num(h.sl, 0),
+    tp: num(h.tp, 0),
+    initialSl: num(h.initialSl, 0),
+    initialTp: num(h.initialTp, 0),
+    volume: num(h.volume, 0),
+    openTimeSec,
+    closeTimeSec,
+    durationSec: num(h.durationSec, openTimeSec && closeTimeSec ? Math.max(0, closeTimeSec - openTimeSec) : 0),
+    profit: num(h.profit, 0),
+    swap: num(h.swap, 0),
+    commission: num(h.commission, 0),
+    netProfit: num(h.netProfit ?? h.profit, 0),
+    initialRiskMoney: num(h.initialRiskMoney, 0),
+    rMultiple: Number.isFinite(Number(h.rMultiple)) ? num(h.rMultiple) : null,
+    rNet: Number.isFinite(Number(h.rNet)) ? num(h.rNet) : null,
+    exitReason: String(h.exitReason ?? h.reason ?? h.closeReason ?? ""),
+  };
+
+  if (!openTimeSec || !closeTimeSec) return { trade, bars: [] };
+  const padBefore = Math.max(3 * 3600, Math.min(86400 * 2, (closeTimeSec - openTimeSec) * 0.8));
+  const padAfter = Math.max(6 * 3600, Math.min(86400 * 2, (closeTimeSec - openTimeSec) * 2 + 6 * 3600));
+  const fromSec = Math.max(1, Math.floor(openTimeSec - padBefore));
+  const toSec = Math.ceil(closeTimeSec + padAfter);
+  const queryUrl = `${FIRESTORE_BASE}/accounts/${encodeURIComponent(accountId)}:runQuery?key=${FJ_API_KEY}`;
+  const query = async (limit: number, ranged: boolean) => {
+    const filters = ranged ? [
+      { fieldFilter: { field: { fieldPath: "time" }, op: "GREATER_THAN_OR_EQUAL", value: { integerValue: String(fromSec) } } },
+      { fieldFilter: { field: { fieldPath: "time" }, op: "LESS_THAN_OR_EQUAL", value: { integerValue: String(toSec) } } },
+    ] : [];
+    const structuredQuery: Record<string, unknown> = {
+      from: [{ collectionId: "marketBars" }],
+      orderBy: [{ field: { fieldPath: "time" }, direction: "ASCENDING" }],
+      limit,
+    };
+    if (filters.length) structuredQuery.where = { compositeFilter: { op: "AND", filters } };
+    const response = await fetch(queryUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({ structuredQuery }),
+    });
+    if (!response.ok) throw new Error(`Firestore marketBars ${response.status}`);
+    return (await response.json()) as Array<{ document?: Record<string, unknown> }>;
+  };
+
+  let rows: Array<{ document?: Record<string, unknown> }> = [];
+  try {
+    rows = await query(500, true);
+    if (!rows.some((row) => row.document)) rows = await query(250, false);
+  } catch (error) {
+    console.warn("Gagal membaca OHLC trade replay:", error);
+    try { rows = await query(250, false); } catch { rows = []; }
+  }
+
+  const normSymbol = (value: unknown) => String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const wanted = normSymbol(symbol);
+  const bars = rows.flatMap((row) => {
+    if (!row.document) return [];
+    const { data: b } = parseFsDoc(row.document);
+    const time = toSec(b.time ?? b.ts ?? b.t);
+    const open = num(b.open ?? b.o, NaN);
+    const high = num(b.high ?? b.h, NaN);
+    const low = num(b.low ?? b.l, NaN);
+    const close = num(b.close ?? b.c, NaN);
+    const barSymbol = String(b.symbol || "");
+    const got = normSymbol(barSymbol);
+    if (!time || ![open, high, low, close].every(Number.isFinite)) return [];
+    if (got && wanted && got !== wanted && !got.startsWith(wanted) && !wanted.startsWith(got)) return [];
+    if (time < fromSec || time > toSec) return [];
+    return [{
+      time, open, high, low, close,
+      symbol: barSymbol || symbol,
+      tf: String(b.timeframe ?? b.tf ?? "").toUpperCase(),
+    }];
+  }).sort((a, b) => a.time - b.time);
+
+  return { trade, bars };
 }
 
 export async function fetchRealtimeSignalsFromFj(
