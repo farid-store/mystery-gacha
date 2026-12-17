@@ -9,9 +9,14 @@ export async function GET(req: Request) {
     const user = await requireUser(req);
     const db = adminDb();
 
-    const [broadcast, personal, reads, deleted] = await Promise.all([
+    const userSnap = await db.collection("users").doc(user.uid).get();
+    const userData = userSnap.data() ?? {};
+    const canSeeVipSignals = userData.level === "vip" || userData.isAdmin === true;
+
+    const [broadcast, personal, vipSignals, reads, deleted] = await Promise.all([
       db.collection("notifications").where("audience", "==", "all").limit(100).get(),
       db.collection("notifications").where("userId", "==", user.uid).limit(100).get(),
+      db.collection("notifications").where("audience", "==", "vip").limit(100).get(),
       db.collection("notificationReads").where("userId", "==", user.uid).limit(500).get(),
       db.collection("notificationDeletes").where("userId", "==", user.uid).limit(500).get(),
     ]);
@@ -20,7 +25,13 @@ export async function GET(req: Request) {
     const deletedSet = new Set(deleted.docs.map((d) => d.data().notificationId as string));
 
     const map = new Map<string, Record<string, unknown>>();
-    for (const d of [...broadcast.docs, ...personal.docs]) {
+    const visibleDocs = [
+      ...broadcast.docs,
+      ...personal.docs,
+      ...(canSeeVipSignals ? vipSignals.docs : []),
+    ];
+
+    for (const d of visibleDocs) {
       if (deletedSet.has(d.id)) continue;
       const x = d.data();
       map.set(d.id, {
