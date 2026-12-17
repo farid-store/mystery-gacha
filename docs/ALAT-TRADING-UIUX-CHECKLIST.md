@@ -33,17 +33,18 @@ Keterangan: `[x]` selesai, `[~]` sebagian/perlu validasi, `[ ]` belum dikerjakan
 | Asal | Item / komponen | Keputusan sementara | Tujuan / kelompok | Status |
 |---|---|---|---|---|
 | Account Dashboard | Kalender ekonomi `#ovCalCard` | Jadikan alat tersendiri | **News** — `economic-news` | [~] Dipisahkan dari dashboard; validasi halaman News |
-| Account Dashboard | Trend & Sesi / `#trendBadgeWrap` | Kelompokkan | **Market Analysis** — tren dan kondisi sesi pasar | [ ] Belum dipindahkan/dirapikan |
-| Account Dashboard | Ringkasan News / `#newsInfoWrap` | Kelompokkan | **News** — ringkasan event kontekstual; kalender lengkap tetap di News | [ ] Perlu audit sumber dan duplikasi |
-| Account Dashboard | Max Floating Loss / `#liveMaxFLMetrics` | Kelompokkan | **Risk & Compliance** — pemantauan batas risiko | [~] Disembunyikan dari dashboard; tujuan akhir perlu QA |
+| Account Dashboard | Trend & Sesi / `#trendBadgeWrap`, `#sessionInfoWrap` | Pindahkan | **Market Analysis** — konteks tren dan sesi dipindahkan sebagai panel pada view Trend MTF | [~] Pemindahan DOM runtime diterapkan; QA updater dan layout perlu dilakukan |
+| Account Dashboard | Ringkasan News / `#newsInfoWrap` | Pindahkan | **News** — panel Market Context pada tab Event & Alert | [~] Pemindahan DOM runtime diterapkan; QA data dan layout perlu dilakukan |
+| Account Dashboard | Max Floating Loss / `#liveMaxFLMetrics` | Pindahkan | **Risk & Compliance** — panel EA Guard & Floating Exposure | [~] Pemindahan DOM runtime diterapkan; QA nilai live perlu dilakukan |
 | Account Dashboard | Status Sync / koneksi EA | Tetap di halaman asal | **Account Dashboard** — konektivitas akun dan EA | [~] Dipertahankan; perlu QA |
-| Account Dashboard | Trading Performance / `#performanceMetrics` | Kelompokkan | **Performance** — statistik dan analitik hasil | [~] Disembunyikan dari dashboard; tujuan akhir perlu QA |
-| Account Dashboard | Guard Status / `#guardMini` | Kelompokkan | **Risk & Compliance** — status proteksi dan kepatuhan | [~] Disembunyikan dari dashboard; tujuan akhir perlu QA |
+| Account Dashboard | Trading Performance / `#performanceMetrics` | Gabungkan | **Performance** — ringkasan performa diletakkan di atas Analytics sebagai KPI konteks | [~] Pemindahan DOM runtime diterapkan; QA kesesuaian angka perlu dilakukan |
+| Account Dashboard | Guard Status / `#guardMini` | Gabungkan | **Risk & Compliance** — disatukan dengan Max Floating Loss dalam panel EA Guard & Floating Exposure | [~] Pemindahan DOM runtime diterapkan; QA duplikasi dengan Risk Monitor perlu dilakukan |
 | Account Dashboard | Live Positions / `#overviewPos` | Kelompokkan | **Trade Management** — posisi, order, dan histori terperinci | [~] Detail disembunyikan dari dashboard; perlu pastikan tersedia di tujuan |
-| Account Dashboard | Integrity Card / `#integrityCard` | Belum diputuskan | Audit sumber dan makna; kemungkinan Risk & Compliance atau Account Dashboard | [ ] Jangan dihapus sebelum audit |
+| Account Dashboard | Integrity Card / `#integrityCard` | Gabungkan / deduplikasi | **Command Intelligence** — fungsi Data Integrity Guardian sudah tersedia di modul ini; kartu lama tidak ditampilkan di dashboard | [~] Diperlukan audit apakah masih ada informasi unik sebelum kode lama dihapus |
 | Account Dashboard | Balance, Equity, Floating, Margin, KPI akun | Tetap di halaman asal | **Account Dashboard** — ringkasan akun | [~] Dipertahankan; perlu QA |
 | Account Dashboard | Equity Chart / `#equityChart` | Tetap di halaman asal untuk ringkasan | **Account Dashboard** — grafik ringkas akun; analitik historis mendalam tetap di Performance | [~] Dipertahankan; perlu QA |
-| Account Dashboard | Quest Board dan visualisasi arena | Belum diputuskan | Audit apakah benar bagian dari ringkasan akun atau perlu kelompok/alat lain | [ ] Jangan dihapus sebelum audit |
+| Account Dashboard | Quest Board / `#questBoard` | Pindahkan | **Risk & Compliance → Challenge Tracker** — menjadi Personal Account Milestones dan dibedakan dari aturan prop firm | [~] Pemindahan DOM runtime diterapkan; QA perhitungan dan penyimpanan perlu dilakukan |
+| Account Dashboard | Citadel Arena / `#arena` | Kandidat hapus dari UI | Visualisasi 3D dekoratif tidak menjadi kontrol atau metrik inti; disembunyikan dari Account Dashboard untuk mengurangi clutter | [~] Disembunyikan pada dashboard; audit konsumsi CPU/runtime sebelum penghapusan kode |
 
 ### Status keputusan item
 - [x] **Dipetakan:** setiap item yang dikeluarkan dari dashboard memiliki baris inventaris.
@@ -73,8 +74,8 @@ Setiap kali audit menemukan item baru, tambahkan ke tabel ini sebelum memindahka
 Fokus: ringkasan akun dan kondisi akun trading.
 - [x] Scope dashboard dibatasi pada ringkasan akun dan konektivitas; navigasi tab alat lain disembunyikan.
 - [~] Ringkasan balance/equity/floating/margin, status koneksi/sinkronisasi, dan aktivitas akun perlu QA visual/data.
-- [x] Kalender ekonomi dan panel News disembunyikan dari Account Dashboard (DOM/runtime tetap dipertahankan agar listener bersama tidak terputus).
-- [~] Panel Trend/Market Analysis, Performance, Risk, dan Trade Management yang menumpang Overview sudah di-scope keluar; perlu QA untuk memastikan tidak ada widget bocor lain.
+- [x] Kalender ekonomi dan panel News dipindahkan ke alat News (DOM/runtime asli dipakai agar listener dan updater tetap terhubung).
+- [~] Trend & Sesi, Trading Performance, Max Floating Loss, Guard Status, dan Personal Milestones sudah dipetakan/dipindahkan ke alat pemiliknya; perlu QA untuk memastikan updater dan tampilan tujuan berjalan.
 - [x] Informasi posisi/order/riwayat detail dikeluarkan dari dashboard; detail ditempatkan pada Trade Management. QA ketersediaan dan akses data masih diperlukan.
 - [~] Header dipadatkan: ticker dan brand dekoratif disembunyikan, KPI akun dan kontrol akun diprioritaskan; layout max-width, KPI 4 kolom/2 kolom mobile, kartu dan spacing responsif. Redesign visual lanjutan dan uji perangkat belum selesai.
 - [ ] QA data dan status koneksi.
