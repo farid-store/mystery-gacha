@@ -26,6 +26,33 @@ Dokumen kerja induk untuk audit dan pembenahan seluruh halaman di menu **Alat Tr
 
 Keterangan: `[x]` selesai, `[~]` sebagian/perlu validasi, `[ ]` belum dikerjakan.
 
+## Inventaris item yang dipisahkan dan tujuan akhirnya
+
+**Aturan:** setiap item yang dikeluarkan dari suatu halaman wajib tetap tercatat di tabel ini sampai tujuan akhirnya terverifikasi. Status "disembunyikan" bukan berarti dihapus. Tidak ada item, data, endpoint, atau fungsi yang boleh dihapus hanya demi merapikan UI.
+
+| Asal | Item / komponen | Keputusan sementara | Tujuan / kelompok | Status |
+|---|---|---|---|---|
+| Account Dashboard | Kalender ekonomi `#ovCalCard` | Jadikan alat tersendiri | **News** — `economic-news` | [~] Dipisahkan dari dashboard; validasi halaman News |
+| Account Dashboard | Trend & Sesi / `#trendBadgeWrap` | Kelompokkan | **Market Analysis** — tren dan kondisi sesi pasar | [ ] Belum dipindahkan/dirapikan |
+| Account Dashboard | Ringkasan News / `#newsInfoWrap` | Kelompokkan | **News** — ringkasan event kontekstual; kalender lengkap tetap di News | [ ] Perlu audit sumber dan duplikasi |
+| Account Dashboard | Max Floating Loss / `#liveMaxFLMetrics` | Kelompokkan | **Risk & Compliance** — pemantauan batas risiko | [~] Disembunyikan dari dashboard; tujuan akhir perlu QA |
+| Account Dashboard | Status Sync / koneksi EA | Tetap di halaman asal | **Account Dashboard** — konektivitas akun dan EA | [~] Dipertahankan; perlu QA |
+| Account Dashboard | Trading Performance / `#performanceMetrics` | Kelompokkan | **Performance** — statistik dan analitik hasil | [~] Disembunyikan dari dashboard; tujuan akhir perlu QA |
+| Account Dashboard | Guard Status / `#guardMini` | Kelompokkan | **Risk & Compliance** — status proteksi dan kepatuhan | [~] Disembunyikan dari dashboard; tujuan akhir perlu QA |
+| Account Dashboard | Live Positions / `#overviewPos` | Kelompokkan | **Trade Management** — posisi, order, dan histori terperinci | [~] Detail disembunyikan dari dashboard; perlu pastikan tersedia di tujuan |
+| Account Dashboard | Integrity Card / `#integrityCard` | Belum diputuskan | Audit sumber dan makna; kemungkinan Risk & Compliance atau Account Dashboard | [ ] Jangan dihapus sebelum audit |
+| Account Dashboard | Balance, Equity, Floating, Margin, KPI akun | Tetap di halaman asal | **Account Dashboard** — ringkasan akun | [~] Dipertahankan; perlu QA |
+| Account Dashboard | Equity Chart / `#equityChart` | Tetap di halaman asal untuk ringkasan | **Account Dashboard** — grafik ringkas akun; analitik historis mendalam tetap di Performance | [~] Dipertahankan; perlu QA |
+| Account Dashboard | Quest Board dan visualisasi arena | Belum diputuskan | Audit apakah benar bagian dari ringkasan akun atau perlu kelompok/alat lain | [ ] Jangan dihapus sebelum audit |
+
+### Status keputusan item
+- [x] **Dipetakan:** setiap item yang dikeluarkan dari dashboard memiliki baris inventaris.
+- [ ] **Tujuan terverifikasi:** komponen benar-benar tersedia dan berfungsi pada alat tujuan.
+- [ ] **Duplikasi ditangani:** tentukan apakah ringkasan boleh muncul di halaman asal dan detail di halaman tujuan.
+- [ ] **Penghapusan disetujui:** hanya item yang secara eksplisit diputuskan tidak diperlukan; catat alasan dan dampaknya.
+
+Setiap kali audit menemukan item baru, tambahkan ke tabel ini sebelum memindahkan, menyembunyikan permanen, atau menghapusnya. Bila satu item cocok menjadi alat mandiri (seperti News), tambahkan juga ke inventaris 15 alat dan checklist halaman terkait.
+
 ## Standar audit untuk SETIAP alat
 
 - [ ] **Scope konten:** hanya komponen yang relevan dengan fungsi alat tersebut.
