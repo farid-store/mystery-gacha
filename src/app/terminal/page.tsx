@@ -114,6 +114,53 @@ export default function TerminalHubPage() {
           <span className="btn btn-outline">Buka materi <Icon name="arrow-right" size={16} /></span>
         </Link>
       </div>
+      <style jsx global>{`
+        .gb-terminal-page .gb-grid-2 {
+          display: grid !important;
+          grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+          gap: 14px !important;
+          align-items: stretch;
+        }
+        .gb-terminal-page .gb-tool {
+          min-width: 0;
+          padding: 16px;
+          gap: 10px;
+          border-radius: 14px;
+        }
+        .gb-terminal-page .gb-tool-head { align-items: center; }
+        .gb-terminal-page .gb-feature-icon { width: 38px; height: 38px; }
+        .gb-terminal-page .gb-tool h3 {
+          font-size: 14px;
+          line-height: 1.35;
+          overflow-wrap: anywhere;
+        }
+        .gb-terminal-page .gb-tool p {
+          font-size: 12px;
+          line-height: 1.45;
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+          overflow: hidden;
+          min-height: 35px;
+        }
+        .gb-terminal-page .gb-tool .btn {
+          min-height: 36px;
+          padding: 8px 11px;
+          font-size: 12px;
+          white-space: nowrap;
+        }
+        @media (max-width: 1050px) {
+          .gb-terminal-page .gb-grid-2 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+        }
+        @media (max-width: 680px) {
+          .gb-terminal-page .gb-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+          .gb-terminal-page .gb-tool { padding: 12px; gap: 8px; }
+          .gb-terminal-page .gb-feature-icon { width: 32px; height: 32px; }
+          .gb-terminal-page .gb-tool h3 { font-size: 12px; }
+          .gb-terminal-page .gb-tool p { font-size: 10px; line-height: 1.4; min-height: 28px; }
+          .gb-terminal-page .gb-tool .btn { width: 100%; padding: 7px 6px; font-size: 10px; }
+        }
+      `}</style>
     </div>
   );
 }
