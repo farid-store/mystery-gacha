@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import {
   fetchRealtimeSignalsFromFj,
   syncAndDispatchVipAlerts,
+  retryVipSignalPushQueue,
 } from "@/lib/vipSignalEngine";
 
 export const runtime = "nodejs";
@@ -31,11 +32,22 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = (await req.json()) as { accountId?: unknown; stateHash?: unknown };
+    const body = (await req.json()) as {
+      accountId?: unknown;
+      stateHash?: unknown;
+      retryOnly?: unknown;
+    };
     const accountId = typeof body.accountId === "string" ? body.accountId.trim() : "";
 
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(accountId)) {
       return Response.json({ ok: false, error: "Invalid accountId." }, { status: 400 });
+    }
+
+    // Periodic EA snapshots can ask only for retry-queue processing. This
+    // avoids re-scanning recipients or rebuilding event state on every tick.
+    if (body.retryOnly === true) {
+      await retryVipSignalPushQueue();
+      return Response.json({ ok: true, accountId, retryOnly: true, eventsDispatched: 0 });
     }
 
     // Read the exact account just updated by the MT5 webhook writer. Do not
