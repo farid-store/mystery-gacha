@@ -44,7 +44,8 @@ Keterangan: `[x]` selesai, `[~]` sebagian/perlu validasi, `[ ]` belum dikerjakan
 
 ### 1. Account Dashboard — `account-dashboard`
 Fokus: ringkasan akun dan kondisi akun trading.
-- [x] Scope dashboard dibatasi pada ringkasan akun dan konektivitas; navigasi tab alat lain disembunyikan.\n- [~] Ringkasan balance/equity/floating/margin, status koneksi/sinkronisasi, dan aktivitas akun perlu QA visual/data.
+- [x] Scope dashboard dibatasi pada ringkasan akun dan konektivitas; navigasi tab alat lain disembunyikan.
+- [~] Ringkasan balance/equity/floating/margin, status koneksi/sinkronisasi, dan aktivitas akun perlu QA visual/data.
 - [x] Kalender ekonomi dan panel News disembunyikan dari Account Dashboard (DOM/runtime tetap dipertahankan agar listener bersama tidak terputus).
 - [~] Panel Trend/Market Analysis, Performance, Risk, dan Trade Management yang menumpang Overview sudah di-scope keluar; perlu QA untuk memastikan tidak ada widget bocor lain.
 - [ ] Informasi posisi/order/riwayat hanya berupa ringkasan yang memang dibutuhkan dashboard; detail tetap di Trade Management.
