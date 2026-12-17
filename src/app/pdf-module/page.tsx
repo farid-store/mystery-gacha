@@ -6,7 +6,7 @@ import QRCode from "qrcode";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
 
-type PdfItem = { id: string; title: string; description?: string; tier: "starter" | "advance"; pageCount: number; size: number; createdAt: string };
+type PdfItem = { id: string; title: string; description?: string; tier: "starter" | "advance"; pageCount: number; size: number; createdAt: string; accessible: boolean };
 type Checkout = { configured: boolean; eligible?: boolean; checkoutId?: string; expiresAtMs?: number; amount?: number; qris?: string; pending?: { id: string; amount: number; createdAt: string } | null; error?: string };
 
 export default function PdfModulePage() {
@@ -84,10 +84,13 @@ export default function PdfModulePage() {
   return <main className="gb-page">
     <div className="gb-pagehead"><span className="gb-eyebrow">Golden Break Capital</span><h1>PDF Learning Module</h1><p>Materi eksklusif trading dengan akses berdasarkan status keanggotaan.</p></div>
     {!user ? <div className="gb-empty gb-empty-lg"><h2>Masuk untuk membuka PDF</h2><p>Silakan masuk menggunakan akun Golden Break Capital.</p><button className="btn btn-primary" onClick={login}>Masuk dengan Google</button></div> : <>
-      <div className="grid">
-        <section className="gb-panel"><b>Starter</b><p>{access.starter ? "Akses aktif" : "Khusus VIP aktif dengan verifikasi partner yang disetujui."}</p></section>
-        <section className="gb-panel"><b>Advance</b><p>{access.advance ? "Akses aktif" : "Pembelian satu kali, akses aktif setelah bukti disetujui admin."}</p></section>
-      </div>
+      <section className="gb-panel stack" style={{ gap: 14 }}>
+        <div className="row space" style={{ alignItems: "flex-start" }}><div><span className="gb-eyebrow">LIBRARY ACCESS</span><h2 style={{ margin: "6px 0" }}>Koleksi materi trading</h2><p className="small">Jelajahi seluruh materi yang diterbitkan. Materi terkunci tetap terlihat dan dapat dibuka setelah syarat akses terpenuhi.</p></div><span className="badge">{items.length} materi</span></div>
+        <div className="grid">
+          <div className="gb-panel" style={{ background: "var(--panel-2)" }}><div className="row space"><b>Starter</b><span className="badge">{access.starter ? "AKTIF" : "TERKUNCI"}</span></div><p className="small">VIP aktif + klik link partner + verifikasi partner disetujui admin.</p><Link href="/member#verifikasi" className="btn btn-outline btn-sm">Ajukan verifikasi partner →</Link></div>
+          <div className="gb-panel" style={{ background: "var(--panel-2)" }}><div className="row space"><b>Advance</b><span className="badge">{access.advance ? "AKTIF" : "TERKUNCI"}</span></div><p className="small">VIP aktif + pembelian satu kali + bukti pembayaran disetujui admin.</p></div>
+        </div>
+      </section>
       {!access.advance && checkout?.eligible === false && <section className="gb-panel stack"><h2>Aktivasi PDF Advance</h2><p>PDF Advance hanya dapat diajukan oleh member dengan status VIP aktif. Setelah memenuhi syarat, kirim pengajuan dan tunggu persetujuan admin.</p></section>}
       {!access.advance && checkout?.eligible !== false && checkout?.configured && !checkout.pending && <section className="gb-panel stack">
         <h2>Aktifkan PDF Advance</h2>
@@ -102,12 +105,19 @@ export default function PdfModulePage() {
       {!access.advance && checkout?.eligible !== false && checkout?.pending && <section className="gb-panel"><b>Bukti pembayaran sedang diperiksa</b><p className="small">Pengajuan: {checkout.pending.id}</p><p>Mohon tunggu keputusan admin. Anda tidak perlu mengirim bukti ulang.</p></section>}
       {checkout && checkout.eligible !== false && !checkout.configured && !access.advance && <p className="gb-alert">{checkout.error ?? "Pembayaran belum tersedia. Silakan hubungi admin."}</p>}
       {message && <p className="gb-alert">{message}</p>}
-      {items.length === 0 ? <div className="gb-empty"><h2>Belum ada dokumen yang dapat diakses</h2><p>Dokumen akan muncul setelah admin menerbitkan materi dan akses akun memenuhi syarat.</p></div> :
-        <div className="stack">{items.map(item => <section className="gb-panel" key={item.id}>
-          <div className="row space"><span className="gb-eyebrow">{item.tier.toUpperCase()}</span><span className="small">{item.pageCount} halaman</span></div>
-          <h2>{item.title}</h2><p>{item.description}</p>
-          <div className="row"><button className="btn btn-primary" disabled={busy === item.id} onClick={() => openPdf(item)}>{busy === item.id ? "Memproses..." : "Baca materi"}</button>{item.tier === "advance" && <button className="btn btn-outline" disabled={busy === item.id} onClick={() => downloadPdf(item)}>Unduh PDF ber-watermark</button>}</div>
-        </section>)}</div>}
+      {items.length === 0 ? <div className="gb-empty"><h2>Belum ada materi diterbitkan</h2><p>Materi akan muncul di sini setelah admin mengunggahnya.</p></div> :
+        <section className="stack">
+          <div className="row space"><div><span className="gb-eyebrow">LEARNING LIBRARY</span><h2 style={{ margin: "4px 0" }}>Semua materi</h2></div><span className="small">{items.filter(x => x.accessible).length} dari {items.length} dapat diakses</span></div>
+          <div className="grid">
+            {items.map(item => <article className="gb-panel stack" key={item.id} style={{ position: "relative", minWidth: 0, opacity: item.accessible ? 1 : 0.88 }}>
+              <div className="row space"><span className="gb-eyebrow">{item.tier.toUpperCase()} MODULE</span><span className="badge">{item.accessible ? "TERBUKA" : "🔒 TERKUNCI"}</span></div>
+              <div style={{ minHeight: 72 }}><h3 style={{ margin: "4px 0 8px" }}>{item.title}</h3><p className="small">{item.description || "Materi pembelajaran Golden Break Capital."}</p></div>
+              <div className="row space"><span className="small">{item.pageCount} halaman · {Math.ceil(item.size / 1024)} KB</span><span className="small">{item.tier === "starter" ? "Akses Starter" : "Akses Advance"}</span></div>
+              {item.accessible ? <div className="row wrap"><button className="btn btn-primary" disabled={busy === item.id} onClick={() => openPdf(item)}>{busy === item.id ? "Memproses..." : "Baca materi"}</button>{item.tier === "advance" && <button className="btn btn-outline" disabled={busy === item.id} onClick={() => downloadPdf(item)}>Unduh ber-watermark</button>}</div> :
+                <div className="stack" style={{ gap: 8 }}><p className="small">🔒 Materi ini tersedia, tetapi akun Anda belum memenuhi syarat akses.</p>{item.tier === "starter" ? <Link href="/member#verifikasi" className="btn btn-outline">Ajukan verifikasi partner</Link> : <span className="small">Penuhi syarat VIP dan selesaikan pembelian Advance untuk membuka materi ini.</span>}</div>}
+            </article>)}
+          </div>
+        </section>}
       {readerUrl && <section className="gb-panel stack">
         <div className="row space"><h2>{readerTitle}</h2><button className="btn btn-outline" onClick={() => { URL.revokeObjectURL(readerUrl); setReaderUrl(null); }}>Tutup</button></div>
         <iframe title={readerTitle} src={readerUrl} style={{ width: "100%", height: "75vh", border: "1px solid var(--line)", borderRadius: 12, background: "#fff" }} />

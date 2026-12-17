@@ -38,8 +38,8 @@ Open Dashboard Admin → PDF Module:
 The Advance QRIS is generated from the merchant-provided static EMV payload. The server validates its CRC, changes the point-of-initiation method from static (`11`) to dynamic (`12`), inserts the server-snapshotted amount in tag `54`, and recalculates CRC16. Merchant and routing fields are preserved; the browser cannot set the payable amount.
 
 ## Member flow
-- Open `/pdf-module`.
-- The API returns only documents the current UID can access.
+- Open `/pdf-module`; browse all published Starter and Advance materials, including locked items. The Starter lock card links directly to `/member#verifikasi` for partner verification.
+- The API returns all active document metadata with a per-item `accessible` flag; inaccessible content is visible in the catalog as locked, but file streaming remains protected by server-side entitlement checks.
 - Advance checkout displays the server-generated QRIS, accepts JPG/PNG/WEBP/PDF proof up to 5 MB, and submits a pending payment.
 - Admin review is integrated into Dashboard → Review Bukti as `PDF Module · Advance`.
 - Approval grants entitlement only if the member is still VIP at review time; rejection records the reason and sends a notification.
