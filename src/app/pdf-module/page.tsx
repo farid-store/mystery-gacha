@@ -89,14 +89,14 @@ export default function PdfModulePage() {
   }
 
   if (loading) return <div className="skeleton" style={{ height: 260 }} />;
-  return <main className="gb-page">
+  return <main className="gb-page pdf-module-page">
     <div className="gb-pagehead"><span className="gb-eyebrow">Golden Break Capital</span><h1>PDF Learning Module</h1><p>Materi eksklusif trading dengan akses berdasarkan status keanggotaan.</p></div>
     {!user ? <div className="gb-empty gb-empty-lg"><h2>Masuk untuk membuka PDF</h2><p>Silakan masuk menggunakan akun Golden Break Capital.</p><button className="btn btn-primary" onClick={login}>Masuk dengan Google</button></div> : <>
       <section className="gb-panel stack" style={{ gap: 14 }}>
         <div className="row space" style={{ alignItems: "flex-start" }}><div><span className="gb-eyebrow">LIBRARY ACCESS</span><h2 style={{ margin: "6px 0" }}>Koleksi materi trading</h2><p className="small">Jelajahi seluruh materi yang diterbitkan. Materi terkunci tetap terlihat dan dapat dibuka setelah syarat akses terpenuhi.</p></div><span className="badge">{items.length} materi</span></div>
-        <div className="grid">
-          <div className="gb-panel" style={{ background: "var(--panel-2)" }}><div className="row space"><b>Starter</b><span className="badge">{access.starter ? "AKTIF" : "TERKUNCI"}</span></div><p className="small">VIP aktif + klik link partner + verifikasi partner disetujui admin.</p><Link href="/member#verifikasi" className="btn btn-outline btn-sm">Ajukan verifikasi partner →</Link></div>
-          <div className="gb-panel stack" style={{ background: "var(--panel-2)", gap: 10 }}><div className="row space"><b>Advance</b><span className="badge">{access.advance ? "AKTIF" : "TERKUNCI"}</span></div><p className="small">VIP aktif + pembelian satu kali + bukti pembayaran disetujui admin.</p>{!access.advance && <button className="btn btn-sm" style={{ background: "linear-gradient(180deg, #ffd54a, #f5b301)", borderColor: "#f5b301", color: "#17130a", fontWeight: 800 }} onClick={openAdvanceModal}>Aktifkan PDF Advance →</button>}</div>
+        <div className="grid pdf-tier-grid">
+          <div className="gb-panel pdf-tier-card" style={{ background: "var(--panel-2)" }}><div className="row space"><b>Starter</b><span className="badge">{access.starter ? "AKTIF" : "TERKUNCI"}</span></div><p className="small">VIP aktif + klik link partner + verifikasi partner disetujui admin.</p><Link href="/member#verifikasi" className="btn btn-outline btn-sm">Ajukan verifikasi partner →</Link></div>
+          <div className="gb-panel stack pdf-tier-card" style={{ background: "var(--panel-2)", gap: 10 }}><div className="row space"><b>Advance</b><span className="badge">{access.advance ? "AKTIF" : "TERKUNCI"}</span></div><p className="small">VIP aktif + pembelian satu kali + bukti pembayaran disetujui admin.</p>{!access.advance && <button className="btn btn-sm" style={{ background: "linear-gradient(180deg, #ffd54a, #f5b301)", borderColor: "#f5b301", color: "#17130a", fontWeight: 800 }} onClick={openAdvanceModal}>Aktifkan PDF Advance →</button>}</div>
         </div>
       </section>
       {advanceModalOpen && <div role="dialog" aria-modal="true" aria-label="Aktivasi PDF Advance" onClick={(e) => { if (e.target === e.currentTarget) setAdvanceModalOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.72)", display: "grid", placeItems: "center", padding: 16 }}>
@@ -121,13 +121,13 @@ export default function PdfModulePage() {
       {items.length === 0 ? <div className="gb-empty"><h2>Belum ada materi diterbitkan</h2><p>Materi akan muncul di sini setelah admin mengunggahnya.</p></div> :
         <section className="stack">
           <div className="row space"><div><span className="gb-eyebrow">LEARNING LIBRARY</span><h2 style={{ margin: "4px 0" }}>Semua materi</h2></div><span className="small">{items.filter(x => x.accessible).length} dari {items.length} dapat diakses</span></div>
-          <div className="grid">
-            {items.map(item => <article className="gb-panel stack" key={item.id} style={{ position: "relative", minWidth: 0, opacity: item.accessible ? 1 : 0.88 }}>
-              <div className="row space"><span className="gb-eyebrow">{item.tier.toUpperCase()} MODULE</span><span className="badge">{item.accessible ? "TERBUKA" : "🔒 TERKUNCI"}</span></div>
+          <div className="grid pdf-material-grid">
+            {items.map(item => <article className="gb-panel stack pdf-material-card" key={item.id} style={{ position: "relative", minWidth: 0, opacity: item.accessible ? 1 : 0.88 }}>
+              <div className="row space"><span className="gb-eyebrow">{item.tier.toUpperCase()} MODULE</span><span className={`badge ${item.accessible ? "pdf-status-open" : "pdf-status-locked"}`}>{item.accessible ? "TERBUKA" : "TERKUNCI"}</span></div>
               <div style={{ minHeight: 72 }}><h3 style={{ margin: "4px 0 8px" }}>{item.title}</h3><p className="small">{item.description || "Materi pembelajaran Golden Break Capital."}</p></div>
               <div className="row space"><span className="small">{item.pageCount} halaman · {Math.ceil(item.size / 1024)} KB</span><span className="small">{item.tier === "starter" ? "Akses Starter" : "Akses Advance"}</span></div>
               {item.accessible ? <div className="row wrap"><button className="btn btn-primary" disabled={busy === item.id} onClick={() => openPdf(item)}>{busy === item.id ? "Memproses..." : "Baca materi"}</button>{item.tier === "advance" && <button className="btn btn-outline" disabled={busy === item.id} onClick={() => downloadPdf(item)}>Unduh ber-watermark</button>}</div> :
-                <div className="stack" style={{ gap: 8 }}><p className="small">🔒 Materi ini tersedia, tetapi akun Anda belum memenuhi syarat akses.</p>{item.tier === "starter" ? <Link href="/member#verifikasi" className="btn btn-outline">Ajukan verifikasi partner</Link> : <span className="small">Penuhi syarat VIP dan selesaikan pembelian Advance untuk membuka materi ini.</span>}</div>}
+                <div className="stack" style={{ gap: 8 }}><p className="small">Materi ini tersedia, tetapi akun Anda belum memenuhi syarat akses.</p>{item.tier === "starter" ? <Link href="/member#verifikasi" className="btn btn-outline">Ajukan verifikasi partner</Link> : <span className="small">Penuhi syarat VIP dan selesaikan pembelian Advance untuk membuka materi ini.</span>}</div>}
             </article>)}
           </div>
         </section>}
