@@ -925,15 +925,227 @@ async function fetchClosedHistoryMap(
   return map;
 }
 
+
+const VIP_PUSH_QUEUE = "vipSignalPushQueue";
+const VIP_PUSH_MAX_ATTEMPTS = 6;
+const VIP_PUSH_RETRY_DELAYS_MS = [30_000, 120_000, 300_000, 900_000, 3_600_000, 3_600_000];
+
+interface VipPushRecipient {
+  token: string;
+  userIds: string[];
+}
+
+function asDateMs(value: unknown): number {
+  if (!value) return 0;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "object" && value !== null && "toDate" in value) {
+    const date = (value as { toDate: () => Date }).toDate();
+    return date instanceof Date ? date.getTime() : 0;
+  }
+  const parsed = Date.parse(String(value));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+async function processVipSignalPushQueue(
+  db: ReturnType<typeof adminDb>
+): Promise<void> {
+  const queueSnap = await db.collection(VIP_PUSH_QUEUE)
+    .where("status", "==", "pending")
+    .limit(100)
+    .get();
+
+  const messaging = getMessaging();
+
+  for (const queueDoc of queueSnap.docs) {
+    const queueRef = queueDoc.ref;
+    const claimed = await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(queueRef);
+      if (!fresh.exists) return null;
+      const data = fresh.data() || {};
+      if (data.status !== "pending") return null;
+      if (asDateMs(data.nextAttemptAt) > Date.now()) return null;
+      if (asDateMs(data.leaseUntil) > Date.now()) return null;
+
+      const attempts = Number(data.attempts || 0) + 1;
+      tx.update(queueRef, {
+        leaseUntil: new Date(Date.now() + 60_000),
+        attempts,
+        updatedAt: new Date(),
+      });
+      return {
+        attempts,
+        title: String(data.title || "Golden Break Signal"),
+        body: String(data.body || ""),
+        eventKey: String(data.eventKey || fresh.id),
+        recipients: Array.isArray(data.pendingRecipients)
+          ? data.pendingRecipients as VipPushRecipient[]
+          : [],
+      };
+    });
+
+    if (!claimed) continue;
+    if (claimed.recipients.length === 0) {
+      await queueRef.update({
+        status: "completed",
+        pendingRecipients: [],
+        leaseUntil: null,
+        completedAt: new Date(),
+        updatedAt: new Date(),
+      });
+      continue;
+    }
+
+    const pendingRecipients: VipPushRecipient[] = [];
+    const sentTokens: string[] = [];
+    const invalidTokens: VipPushRecipient[] = [];
+    let lastError = "";
+
+    for (let offset = 0; offset < claimed.recipients.length; offset += 500) {
+      const batch = claimed.recipients.slice(offset, offset + 500);
+      try {
+        const result = await messaging.sendEachForMulticast({
+          tokens: batch.map((recipient) => recipient.token),
+          data: {
+            title: claimed.title,
+            body: claimed.body,
+            url: "/",
+            tag: claimed.eventKey,
+          },
+          webpush: {
+            headers: { Urgency: "high" },
+            fcmOptions: { link: "/" },
+          },
+          apns: {
+            headers: { "apns-priority": "10" },
+            payload: {
+              aps: {
+                alert: { title: claimed.title, body: claimed.body },
+                sound: "default",
+              },
+            },
+          },
+        });
+
+        result.responses.forEach((item, index) => {
+          const recipient = batch[index];
+          if (item.success) {
+            sentTokens.push(recipient.token);
+            return;
+          }
+          const code = item.error?.code || "";
+          if (
+            code === "messaging/registration-token-not-registered" ||
+            code === "messaging/invalid-registration-token"
+          ) {
+            invalidTokens.push(recipient);
+          } else {
+            pendingRecipients.push(recipient);
+            lastError = code || item.error?.message || "FCM delivery failed";
+          }
+        });
+      } catch (error) {
+        pendingRecipients.push(...batch);
+        lastError = error instanceof Error ? error.message : String(error);
+      }
+    }
+
+    if (invalidTokens.length > 0) {
+      const staleByUid = new Map<string, Set<string>>();
+      for (const recipient of invalidTokens) {
+        for (const uid of recipient.userIds) {
+          const set = staleByUid.get(uid) || new Set<string>();
+          set.add(recipient.token);
+          staleByUid.set(uid, set);
+        }
+      }
+      await Promise.all(
+        Array.from(staleByUid.entries()).map(([uid, tokens]) =>
+          db.collection("users").doc(uid).set(
+            { fcmTokens: FieldValue.arrayRemove(...Array.from(tokens)) },
+            { merge: true }
+          )
+        )
+      );
+    }
+
+    const exhausted = pendingRecipients.length > 0 &&
+      claimed.attempts >= VIP_PUSH_MAX_ATTEMPTS;
+    const status = pendingRecipients.length === 0
+      ? "completed"
+      : exhausted
+        ? "exhausted"
+        : "pending";
+    const delayIndex = Math.min(claimed.attempts - 1, VIP_PUSH_RETRY_DELAYS_MS.length - 1);
+    const queueUpdate: Record<string, unknown> = {
+      status,
+      pendingRecipients,
+      nextAttemptAt: status === "pending"
+        ? new Date(Date.now() + VIP_PUSH_RETRY_DELAYS_MS[delayIndex])
+        : null,
+      leaseUntil: null,
+      lastError: lastError || null,
+      completedAt: status === "completed" ? new Date() : null,
+      exhaustedAt: status === "exhausted" ? new Date() : null,
+      updatedAt: new Date(),
+    };
+    if (sentTokens.length > 0) {
+      queueUpdate.sentTokens = FieldValue.arrayUnion(...sentTokens);
+    }
+    if (invalidTokens.length > 0) {
+      queueUpdate.invalidTokens = FieldValue.arrayUnion(
+        ...invalidTokens.map((item) => item.token)
+      );
+    }
+    await queueRef.update(queueUpdate);
+  }
+}
+
 export async function syncAndDispatchVipAlerts(
   payload: RealtimeSignalsPayload,
   rawAccountData: Record<string, unknown> | null = null
 ): Promise<{ eventsDispatched: number }> {
+  const db = adminDb();
+
+  // Retry queue is processed on every realtime sync, even while MT5 is offline.
+  await processVipSignalPushQueue(db).catch((error) =>
+    console.error("VIP push retry queue processing error:", error)
+  );
+
   if (payload.connectionStatus !== "LIVE") {
     return { eventsDispatched: 0 };
   }
 
-  const db = adminDb();
+  // Snapshot enabled VIP/admin recipients before the event transaction so each
+  // newly detected event and its delivery queue are persisted atomically.
+  const [vipSnap, adminSnap] = await Promise.all([
+    db.collection("users")
+      .where("level", "==", "vip")
+      .where("pushEnabled", "==", true)
+      .limit(200)
+      .get(),
+    db.collection("users")
+      .where("isAdmin", "==", true)
+      .where("pushEnabled", "==", true)
+      .limit(200)
+      .get(),
+  ]);
+
+  const recipientMap = new Map<string, Set<string>>();
+  [...vipSnap.docs, ...adminSnap.docs].forEach((doc) => {
+    const data = doc.data() as { fcmTokens?: unknown };
+    if (!Array.isArray(data.fcmTokens)) return;
+    for (const rawToken of data.fcmTokens) {
+      if (typeof rawToken !== "string") continue;
+      const token = rawToken.trim();
+      if (!token) continue;
+      const userIds = recipientMap.get(token) || new Set<string>();
+      userIds.add(doc.id);
+      recipientMap.set(token, userIds);
+    }
+  });
+  const recipients: VipPushRecipient[] = Array.from(recipientMap.entries()).map(
+    ([token, userIds]) => ({ token, userIds: Array.from(userIds) })
+  );
   const stateRef = db.collection("system").doc("vipSignalTracker");
   const preSnap = await stateRef.get();
   const preData = (preSnap.data() || {}) as {
@@ -1283,6 +1495,22 @@ export async function syncAndDispatchVipAlerts(
         eventType: ev.type,
         createdAt: nowIso,
       });
+
+      tx.set(db.collection(VIP_PUSH_QUEUE).doc(ev.key), {
+        eventKey: ev.key,
+        eventType: ev.type,
+        title: ev.title,
+        body: ev.body,
+        status: recipients.length > 0 ? "pending" : "completed",
+        pendingRecipients: recipients,
+        sentTokens: [],
+        invalidTokens: [],
+        attempts: 0,
+        nextAttemptAt: recipients.length > 0 ? new Date() : null,
+        leaseUntil: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
     }
 
     tx.set(
@@ -1300,98 +1528,11 @@ export async function syncAndDispatchVipAlerts(
     return evList;
   });
 
-  if (events.length === 0) {
-    return { eventsDispatched: 0 };
-  }
-
-  // Deliver VIP signal pushes to enabled VIP members and enabled admin accounts.
-  // Separate queries keep Firestore query semantics explicit and avoid changing user data.
-  const [vipSnap, adminSnap] = await Promise.all([
-    db.collection("users")
-      .where("level", "==", "vip")
-      .where("pushEnabled", "==", true)
-      .limit(200)
-      .get(),
-    db.collection("users")
-      .where("isAdmin", "==", true)
-      .where("pushEnabled", "==", true)
-      .limit(200)
-      .get(),
-  ]);
-
-  const tokenToUids = new Map<string, Set<string>>();
-  [...vipSnap.docs, ...adminSnap.docs].forEach((doc) => {
-    const d = doc.data() as { fcmTokens?: unknown };
-    if (!Array.isArray(d.fcmTokens)) return;
-    for (const rawTok of d.fcmTokens) {
-      if (typeof rawTok !== "string") continue;
-      const t = rawTok.trim();
-      if (!t) continue;
-      const set = tokenToUids.get(t) ?? new Set<string>();
-      set.add(doc.id);
-      tokenToUids.set(t, set);
-    }
-  });
-
-  const tokens = Array.from(tokenToUids.keys());
-  if (tokens.length === 0) {
-    return { eventsDispatched: events.length };
-  }
-
-  const messaging = getMessaging();
-
-  for (const ev of events) {
-    const res = await messaging.sendEachForMulticast({
-      tokens,
-      data: {
-        title: ev.title,
-        body: ev.body,
-        url: "/",
-        tag: ev.key,
-      },
-      webpush: {
-        headers: { Urgency: "high" },
-        fcmOptions: { link: "/" },
-      },
-      apns: {
-        headers: { "apns-priority": "10" },
-        payload: {
-          aps: {
-            alert: { title: ev.title, body: ev.body },
-            sound: "default",
-          },
-        },
-      },
-    });
-
-    const staleByUid = new Map<string, string[]>();
-    res.responses.forEach((item, idx) => {
-      if (item.success) return;
-      const code = item.error?.code || "";
-      if (
-        code === "messaging/registration-token-not-registered" ||
-        code === "messaging/invalid-registration-token"
-      ) {
-        const dead = tokens[idx];
-        tokenToUids.get(dead)?.forEach((uid) => {
-          const arr = staleByUid.get(uid) ?? [];
-          arr.push(dead);
-          staleByUid.set(uid, arr);
-        });
-      }
-    });
-
-    if (staleByUid.size > 0) {
-      await Promise.all(
-        Array.from(staleByUid.entries()).map(([uid, deadTokens]) =>
-          db
-            .collection("users")
-            .doc(uid)
-            .set({ fcmTokens: FieldValue.arrayRemove(...deadTokens) }, { merge: true })
-        )
-      );
-    }
-  }
+  // Newly-created queue records are eligible immediately; later syncs retry
+  // transient failures without re-sending to devices that already succeeded.
+  await processVipSignalPushQueue(db).catch((error) =>
+    console.error("VIP push queue delivery error:", error)
+  );
 
   return { eventsDispatched: events.length };
 }
