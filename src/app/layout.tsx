@@ -9,6 +9,7 @@ import { SessionSync } from "@/components/SessionSync";
 import { PushMessageHandler } from "@/components/PushMessageHandler";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import { LiveChatWidget } from "@/components/LiveChatWidget";
 import { BRAND } from "@/lib/brand";
 
 const playfair = Playfair_Display({
@@ -77,6 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Nav />
               <main className="container gb-main">{children}</main>
               <Footer />
+              <LiveChatWidget />
             </div>
           </ToastProvider>
         </AuthProvider>

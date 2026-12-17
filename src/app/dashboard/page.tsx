@@ -30,6 +30,7 @@ const TILES = [
   { href: "/dashboard/events", icon: "calendar", title: "Event", text: "Event dan giveaway" },
   { href: "/dashboard/notifications", icon: "megaphone", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
   { href: "/dashboard/support", icon: "info", title: "Ticket Support", text: "Kelola aduan, balas pengguna, dan pantau status tiket" },
+  { href: "/dashboard/chat", icon: "info", title: "Live Chat", text: "Balas percakapan langsung dari member dan pengunjung" },
 ];
 
 export default function DashboardPage() {
