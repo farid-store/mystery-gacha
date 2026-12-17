@@ -98,6 +98,15 @@ export default function MemberPage() {
     }
   }
 
+  async function copyRequestId(requestId: string) {
+    try {
+      await navigator.clipboard.writeText(requestId);
+      toast("Request ID berhasil disalin.", "ok");
+    } catch {
+      toast("Tidak dapat menyalin otomatis. Silakan salin Request ID secara manual.", "err");
+    }
+  }
+
   const level: LevelKey = me?.level ?? "member";
   const info = levelInfo(level);
   const next = LEVELS.find((l) => LEVEL_RANK[l.key] > LEVEL_RANK[level]);
@@ -242,8 +251,17 @@ export default function MemberPage() {
                 <div className="gb-list-row" key={s.id}>
                   <div>
                     <b>{s.partnerName} / {s.accountNo}</b>
-                    <span className="gb-muted">{s.featureType ?? "partner_verification"} · Request ID: {s.requestId ?? s.id}</span>
-                    <span className="gb-muted">{formatDate(s.createdAt)}{s.reason ? ` / ${s.reason}` : ""}</span>
+                    <span className="gb-muted">{s.featureType ?? "partner_verification"} · Diajukan {formatDate(s.createdAt)}</span>
+                    <div className="gb-request-id">
+                      <span className="gb-muted">Request ID: <b>{s.requestId ?? s.id}</b></span>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => copyRequestId(s.requestId ?? s.id)}>
+                        <Icon name="copy" size={14} /> Salin ID
+                      </button>
+                    </div>
+                    {s.status === "pending" && <span className="gb-muted">Pengajuan sedang diperiksa admin. Anda tidak perlu mengirim ulang selama status masih menunggu.</span>}
+                    {s.status === "approved" && <span className="gb-muted">Pengajuan telah disetujui. Status membership mengikuti ketentuan level yang berlaku.</span>}
+                    {s.status === "rejected" && <span className="gb-muted">Alasan penolakan: {s.reason || "Belum ada keterangan dari admin."}</span>}
+                    {s.status !== "pending" && s.status !== "rejected" && s.reason && <span className="gb-muted">Catatan admin: {s.reason}</span>}
                   </div>
                   <span className={`badge ${st.cls}`} style={{ marginBottom: 0 }}>{st.label}</span>
                 </div>
