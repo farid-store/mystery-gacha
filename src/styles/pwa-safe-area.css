@@ -67,3 +67,33 @@ body {
     padding-bottom: 32px !important;
   }
 }
+
+
+/* Footer must sit above the fixed mobile tabbar, including iPhone home-indicator inset. */
+.gb-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.gb-main {
+  flex: 1 0 auto;
+}
+
+.gb-footer {
+  flex-shrink: 0;
+}
+
+@media (max-width: 899px) {
+  .gb-footer {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .gb-footer-inner {
+    padding-bottom: 8px;
+  }
+
+  .gb-main {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
