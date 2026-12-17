@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { requireAdmin, handleError } from "@/lib/auth/server";
+import { requireSupportStaff, handleError } from "@/lib/auth/server";
 import { readJson, str, oneOf } from "@/lib/validate";
 import { notifyUser } from "@/lib/server/notifications";
 
@@ -8,7 +8,7 @@ const STATUSES = ["open", "in_progress", "waiting_user", "resolved"] as const;
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    await requireAdmin(req);
+    await requireSupportStaff(req);
     const { id } = await context.params;
     if (!id || id.includes("/")) return new Response("ID tiket tidak valid.", { status: 400 });
     const ref = adminDb().collection("supportTickets").doc(id);
@@ -22,7 +22,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await requireAdmin(req);
+    const admin = await requireSupportStaff(req);
     const { id } = await context.params;
     if (!id || id.includes("/")) return new Response("ID tiket tidak valid.", { status: 400 });
     const body = await readJson(req);
