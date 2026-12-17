@@ -1763,3 +1763,37 @@ Status ☐ berarti belum dinyatakan selesai melalui audit khusus. Perubahan glob
 7. Jangan menyatakan selesai sebelum halaman terkait diperiksa langsung dan alur utamanya diuji.
 
 **Status saat catatan ini ditambahkan:** master checklist telah disusun; redesign halaman secara menyeluruh belum dinyatakan selesai.
+
+---
+
+# 22. Push opt-in, moderator access, dan mobile safe area
+
+## 22.1 Pemantauan Push Notification
+- Admin memiliki halaman **Status Push Member** pada `/dashboard/push-members`.
+- Status dihitung dari `users.pushEnabled === true` dan adanya minimal satu token pada `users.fcmTokens`.
+- Data yang ditampilkan: nama/email, level, jumlah token, dan waktu pembaruan terakhir.
+- Inventaris saat ini memindai maksimum 1.000 dokumen user per permintaan; UI memberi penanda jika batas tersebut tercapai.
+- Status token tersimpan bukan jaminan perangkat sedang online atau izin browser masih aktif. Token invalid dibersihkan saat proses pengiriman push mendeteksinya.
+
+## 22.2 Reminder aktivasi push untuk member
+- Reminder non-blocking muncul setelah jeda 18 detik jika member login belum memiliki push aktif.
+- Tombol aktivasi meminta izin browser hanya setelah tindakan langsung dari member, kemudian mendaftarkan token ke endpoint push yang sudah ada.
+- Tombol Nanti / tutup menyimpan jeda reminder selama tujuh hari pada browser tersebut.
+- Jika izin browser sudah ditolak, reminder tidak dipaksakan muncul kembali. Pengguna perlu mengubah izin melalui pengaturan browser.
+- Pada iPhone/iPad, aktivasi mengikuti batasan PWA yang sudah ada: website harus ditambahkan ke Home Screen dan dibuka dari ikon Home Screen.
+- Service worker PWA yang sudah berjalan tidak diganti.
+
+## 22.3 Moderator Support
+- Admin dapat memberi atau mencabut role `moderator` dari halaman Member.
+- Pemberian role dicatat ke `adminLogs` sebagai `moderator.grant` / `moderator.revoke`.
+- Moderator hanya memiliki akses Live Chat dan Ticket Support, termasuk membaca/membalas, mengubah status, mengirim lampiran, dan meneruskan chat menjadi tiket.
+- Moderator tidak dapat mengakses dashboard admin penuh, pengaturan, pembayaran, membership, reward, verifikasi, PDF, Cloud Storage, atau mengangkat moderator lain.
+- Server memeriksa role Firestore pada setiap endpoint Support Staff; menyembunyikan menu di frontend bukan satu-satunya lapisan keamanan.
+- Workspace moderator tersedia di `/moderator`.
+
+## 22.4 Footer mobile
+- Footer dan konten utama diberi ruang tambahan di mobile untuk menghindari tabbar bawah.
+- Perhitungan memperhitungkan `env(safe-area-inset-bottom)` untuk perangkat dengan home indicator.
+- Pengujian visual di perangkat nyata tetap diperlukan setelah deployment.
+
+**Catatan verifikasi:** perubahan kode sudah dikirim ke branch `main`. Build dan pengujian production belum dapat dinyatakan lolos selama deployment Vercel masih terkena rate limit.
