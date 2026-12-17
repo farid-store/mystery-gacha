@@ -950,7 +950,7 @@ async function processVipSignalPushQueue(
   db: ReturnType<typeof adminDb>
 ): Promise<void> {
   const queueSnap = await db.collection(VIP_PUSH_QUEUE)
-    .where("status", "==", "pending")
+    .where("nextAttemptAt", "<=", new Date())
     .limit(100)
     .get();
 
