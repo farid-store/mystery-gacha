@@ -15,11 +15,11 @@ Dokumen kerja induk untuk audit dan pembenahan seluruh halaman di menu **Alat Tr
 | Area | Status | Catatan |
 |---|---|---|
 | Inventaris 15 alat | [x] | Terdata dari `src/terminal/meta.ts`. |
-| Navigasi workspace bersama | [~] | Styling dasar sudah pernah ditambahkan; perlu audit konsistensi dan responsivitas pada semua alat. |
+| Navigasi workspace bersama | [~] | Header workspace dan navigasi tab dirapikan; perlu QA visual dan interaksi pada seluruh alat. |
 | Pemisahan chrome dashboard dari alias alat | [~] | Shell umum sudah menyembunyikan sebagian HUD/strip untuk alat alias; belum membuktikan konten setiap view sudah spesifik. |
-| Isolasi News dari Account Dashboard | [~] | Ada aturan khusus untuk menampilkan kartu kalender ekonomi; perlu validasi runtime, filter, dan tampilan mobile/desktop. |
-| Audit konten per alat | [ ] | Belum selesai. |
-| Redesign UI/UX per alat | [ ] | Belum dimulai secara menyeluruh. |
+| Isolasi News dari Account Dashboard | [x] | Kalender ekonomi dan event tambahan kini masuk ke alat News; kalender tidak lagi menjadi bagian dashboard atau Market Analysis. QA runtime tetap diperlukan. |
+| Audit konten per alat | [~] | Pemetaan awal 15 alat sudah dibakukan; perlu verifikasi seluruh komponen dan sumber data per view. |
+| Redesign UI/UX per alat | [~] | Fondasi responsive shell dan layout Account Dashboard mulai dirapikan; redesign detail per alat masih berjalan. |
 | QA desktop | [ ] | Belum diuji menyeluruh. |
 | QA mobile | [ ] | Belum diuji menyeluruh. |
 | QA fungsi dan regresi | [ ] | Belum diuji menyeluruh. |
@@ -75,14 +75,14 @@ Fokus: ringkasan akun dan kondisi akun trading.
 - [~] Ringkasan balance/equity/floating/margin, status koneksi/sinkronisasi, dan aktivitas akun perlu QA visual/data.
 - [x] Kalender ekonomi dan panel News disembunyikan dari Account Dashboard (DOM/runtime tetap dipertahankan agar listener bersama tidak terputus).
 - [~] Panel Trend/Market Analysis, Performance, Risk, dan Trade Management yang menumpang Overview sudah di-scope keluar; perlu QA untuk memastikan tidak ada widget bocor lain.
-- [ ] Informasi posisi/order/riwayat hanya berupa ringkasan yang memang dibutuhkan dashboard; detail tetap di Trade Management.
-- [~] Layout awal dirapikan: max-width desktop, KPI 4 kolom/2 kolom mobile, kartu dan spacing responsif. Redesign visual lanjutan dan uji perangkat belum selesai.
+- [x] Informasi posisi/order/riwayat detail dikeluarkan dari dashboard; detail ditempatkan pada Trade Management. QA ketersediaan dan akses data masih diperlukan.
+- [~] Header dipadatkan: ticker dan brand dekoratif disembunyikan, KPI akun dan kontrol akun diprioritaskan; layout max-width, KPI 4 kolom/2 kolom mobile, kartu dan spacing responsif. Redesign visual lanjutan dan uji perangkat belum selesai.
 - [ ] QA data dan status koneksi.
 
 ### 2. Market Analysis — `market-analysis`
 Fokus: analisis kondisi pasar.
-- [ ] Hanya multi-timeframe, trend, liquidity, key levels, dan komponen analisis pasar yang memang tersedia.
-- [ ] Pisahkan kalender/news menjadi alat News; jangan tampilkan kalender penuh di sini kecuali ringkasan kontekstual yang memang diperlukan.
+- [x] Scope alat dibatasi ke multi-timeframe/trend, liquidity heatmap, dan key levels.
+- [x] View News/event manual dikeluarkan dari Market Analysis dan dipusatkan pada alat News; kalender ekonomi penuh tidak ditampilkan di sini.
 - [ ] Grafik/panel analisis punya hierarki dan ukuran yang proporsional.
 - [ ] Filter simbol/timeframe dan state data jelas.
 - [ ] QA desktop/mobile.
@@ -154,8 +154,10 @@ Fokus: pembuatan dan pembagian recap.
 
 ### 11. News — `economic-news`
 Fokus: kalender ekonomi.
-- [~] Kartu kalender ekonomi sudah dipisahkan dari konten overview lain melalui aturan khusus; perlu pengujian.
-- [ ] Tidak menampilkan HUD, ringkasan akun, posisi, PnL, atau widget dashboard.
+- [x] Kalender ekonomi MT5 dipisahkan dari Account Dashboard dan ditampilkan sebagai tab Kalender di alat News.
+- [x] Form event tambahan/manual dipindahkan sebagai tab Event & Alert di alat News; tidak lagi tercampur di Market Analysis.
+- [x] Tidak menampilkan HUD, ringkasan akun, posisi, PnL, atau widget dashboard.
+- [~] Navigasi News memiliki tab Kalender dan Event & Alert; perlu QA pergantian tab.
 - [ ] Filter tanggal, negara/mata uang, impact, dan pencarian (sesuai kemampuan yang tersedia) mudah digunakan.
 - [ ] Event menampilkan waktu, mata uang/negara, impact, aktual/forecast/previous bila tersedia.
 - [ ] Zona waktu dinyatakan jelas dan konsisten.
@@ -194,6 +196,34 @@ Fokus: indikator eksklusif TradingView dan panduan akses.
 - [ ] Instruksi penggunaan jelas pada desktop/mobile.
 - [ ] Hak akses VIP dan mode admin/view-as tetap sesuai konfigurasi.
 - [ ] QA akses dan tautan eksternal.
+
+## Pemetaan kelompok lintas alat
+
+Pemetaan berikut menjadi aturan awal agar item tidak tumpang tindih. Jika audit kode menemukan komponen tambahan atau fungsi yang berbeda, inventaris item di atas wajib diperbarui sebelum pemindahan.
+
+| Kelompok fungsi | Alat pemilik | Komponen yang masuk |
+|---|---|---|
+| Ringkasan kondisi akun | Account Dashboard | Balance, equity, floating, margin, account KPI, equity ringkas, koneksi/sinkronisasi EA |
+| Analisis pasar | Market Analysis | Trend MTF, liquidity heatmap, key levels |
+| Posisi dan transaksi | Trade Management | Open positions, pending orders, trade history |
+| Analitik hasil | Performance | Analytics, PnL calendar, portfolio curve/drawdown, Edge Lab |
+| Risiko dan aturan | Risk & Compliance | Risk Monitor, Compliance Auditor, Challenge Tracker, Max Floating Loss, Guard Status |
+| Sinyal | Signal Center | Radar sinyal, level konfluensi sinyal, akurasi/kalibrasi, signal log |
+| Catatan trade | Trading Journal | Tag, rating eksekusi, catatan per trade |
+| Koneksi dan akun | Account Manager | Multi-account list, account detail, koneksi akun |
+| Intel dan review | Command Intelligence | Data integrity, prop-firm survival insight, market alignment, performance intelligence, replay/review, capital flow |
+| Publikasi | Share Center | Share cards, rekap dan export recap |
+| Event pasar | News | Kalender ekonomi MT5, filter event, event manual tambahan dan alert |
+| Chart workspace | Terminal Chart | Chart, simbol, timeframe, indikator dan kontrol chart |
+| Simulasi | Backtest Lab | Parameter simulasi, replay backtest, hasil dan metrik |
+| Order flow | Quantum DOM | Order book/flow, supply-demand, feed dan Monte Carlo |
+| Indikator VIP | Golden Zone Confluence VIP | Indikator, panduan, status dan aktivasi akses |
+
+Catatan keputusan:
+- Integrity Card dan Quest Board/Arena belum dipastikan sebagai komponen dashboard permanen; jangan hapus sebelum audit fungsi dan ketergantungan runtime.
+- Equity chart ringkas boleh tetap di Account Dashboard; kurva performa historis dan drawdown mendalam milik Performance.
+- Ringkasan risiko di dashboard tidak boleh menduplikasi monitor penuh Risk & Compliance.
+- Event/alert manual tetap di News; event tidak boleh muncul sebagai widget penuh di Market Analysis atau Account Dashboard.
 
 ## Urutan pengerjaan
 
