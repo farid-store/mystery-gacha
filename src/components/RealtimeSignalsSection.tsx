@@ -507,15 +507,22 @@ function TradeReplayChart({ bars, trade }: { bars: TradeReplayBar[]; trade: Dail
     { label: "TP", value: trade.tp || trade.initialTp, color: "#2DF5A3" },
     { label: "EXIT", value: trade.close, color: "#8CB4FF" },
   ].filter((item) => item.value > 0);
-  if (!candles.length) {
+  if (candles.length < 3) {
     return (
       <div style={{ padding: 14, borderRadius: 10, background: "#101214", color: "#A5A7A8", fontSize: 12 }}>
-        Candle OHLC untuk trade ini belum tersimpan. Sistem webhook saat ini menyimpan marketBars hanya untuk trade aktif dan trade yang baru ditutup (jendela default 60 menit). Riwayat transaksi tetap tersedia, tetapi chart historis lama tidak bisa dibuat ulang dari data yang tidak tersimpan.
+        {candles.length ? "Candle OHLC yang tersimpan terlalu sedikit untuk membentuk replay yang layak." : "Candle OHLC untuk trade ini belum tersimpan. Sistem webhook saat ini menyimpan marketBars hanya untuk trade aktif dan trade yang baru ditutup (jendela default 60 menit). Riwayat transaksi tetap tersedia, tetapi chart historis lama tidak bisa dibuat ulang dari data yang tidak tersimpan."}
       </div>
     );
   }
-  let minPrice = Math.min(...candles.map((bar) => bar.low), ...levels.map((level) => level.value));
-  let maxPrice = Math.max(...candles.map((bar) => bar.high), ...levels.map((level) => level.value));
+  const baseMin = Math.min(...candles.map((bar) => bar.low), trade.entry || Infinity, trade.close || Infinity);
+  const baseMax = Math.max(...candles.map((bar) => bar.high), trade.entry || -Infinity, trade.close || -Infinity);
+  const baseRange = Math.max(baseMax - baseMin, 1e-9);
+  const visibleLevels = levels.filter((level) =>
+    level.label === "ENTRY" || level.label === "EXIT" ||
+    (level.value >= baseMin - baseRange * 0.9 && level.value <= baseMax + baseRange * 0.9)
+  );
+  let minPrice = Math.min(baseMin, ...visibleLevels.map((level) => level.value));
+  let maxPrice = Math.max(baseMax, ...visibleLevels.map((level) => level.value));
   if (!(maxPrice > minPrice)) maxPrice = minPrice + 1;
   const pad = (maxPrice - minPrice) * 0.08;
   minPrice -= pad; maxPrice += pad;
@@ -539,7 +546,7 @@ function TradeReplayChart({ bars, trade }: { bars: TradeReplayBar[]; trade: Dail
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", height: "auto" }}>
         {[0,1,2,3,4].map((n) => <line key={n} x1={left} x2={right} y1={top + (bottom-top)*n/4} y2={top + (bottom-top)*n/4} stroke="rgba(255,255,255,.07)" />)}
-        {levels.map((level) => {
+        {visibleLevels.map((level) => {
           const yy = y(level.value);
           return <g key={level.label}><line x1={left} x2={right} y1={yy} y2={yy} stroke={level.color} strokeDasharray="7 5" strokeWidth="1.3" opacity=".9" /><text x={right+9} y={yy+4} fill={level.color} fontSize="10" fontWeight="700">{level.label} {formatPrice(level.value)}</text></g>;
         })}
@@ -1692,6 +1699,7 @@ export function RealtimeSignalsSection({
                       ["SL awal", detail.initialSl > 0 ? formatPrice(detail.initialSl) : "—"],
                       ["TP awal", detail.initialTp > 0 ? formatPrice(detail.initialTp) : "—"],
                       ["RR aktual", detail.rNet !== null ? `${detail.rNet.toFixed(2)}R` : detail.rMultiple !== null ? `${detail.rMultiple.toFixed(2)}R` : "Tidak tersedia"],
+                      ["Initial risk", detail.initialRiskMoney > 0 ? detail.initialRiskMoney.toFixed(2) : "Tidak tercatat"],
                       ["Gross P/L", `${detail.profit >= 0 ? "+" : ""}${detail.profit.toFixed(2)}`],
                       ["Swap", detail.swap.toFixed(2)],
                       ["Commission", detail.commission.toFixed(2)],
