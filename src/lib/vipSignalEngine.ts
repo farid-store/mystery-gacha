@@ -1340,7 +1340,7 @@ export async function syncAndDispatchVipAlerts(
 
   const messaging = getMessaging();
 
-  for (const ev of events.slice(0, 8)) {
+  for (const ev of events) {
     const res = await messaging.sendEachForMulticast({
       tokens,
       data: {
