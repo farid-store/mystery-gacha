@@ -1836,3 +1836,11 @@ DM sengaja belum dibuka. Pengaturan `dmPolicy` baru menyimpan preferensi akun. P
 - Perubahan source telah dikomit, tetapi build, emulator Firestore, pengujian multi-akun, push lintas perangkat, dan uji keamanan belum dijalankan.
 - Periksa aturan Firestore/indeks sebelum rilis; seluruh operasi sensitif dilakukan melalui API server yang memverifikasi Firebase ID token.
 - Deployment production belum dikonfirmasi.
+
+
+## Community Hub — Tahap Media (17 Desember 2026)
+- Composer Community mendukung maksimal 3 gambar per postingan, format WebP/JPEG/PNG, maksimal 2 MB per file.
+- Upload dilakukan melalui endpoint terautentikasi dan file disimpan privat di Cloudflare R2 pada prefix `community/{uid}/`; tidak menyimpan binary/base64 di Firestore.
+- File diperiksa MIME, ukuran, dan signature dasar di server. Metadata key disimpan pada dokumen postingan.
+- Media disajikan melalui endpoint terautentikasi. Postingan private hanya dapat menampilkan media kepada pemilik sampai sistem persetujuan follower selesai.
+- Batasan: belum ada kompresi/resizing otomatis di browser, penghapusan orphan upload saat posting gagal, moderation queue/report, dan cleanup terjadwal. Jangan pasang lifecycle rule bucket secara global; setiap pembersihan harus dibatasi prefix `community/` dan memeriksa referensi Firestore.

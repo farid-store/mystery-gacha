@@ -386,3 +386,11 @@ details[open] > summary { color: var(--text); margin-bottom: 12px; }
 .community-comment span { color: var(--muted); }
 .community-post .row { min-width: 0; flex-wrap: wrap; }
 .community-post .row input { min-width: 0; flex: 1 1 160px; }
+
+
+/* Community Hub private media attachments */
+.community-image-preview,.community-post-images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.community-image-preview>div{min-width:0;display:flex;flex-direction:column;gap:6px}
+.community-image-preview img,.community-post-images img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;border:1px solid var(--gb-border,rgba(255,255,255,.12))}
+.community-post-images img{cursor:zoom-in}
+@media(max-width:640px){.community-image-preview,.community-post-images{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}

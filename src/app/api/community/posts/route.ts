@@ -22,7 +22,7 @@ export async function GET(req: Request) {
       items.push({
         id: doc.id, body: post.body, type: post.type, createdAt: post.createdAt,
         likeCount: Number(post.likeCount ?? 0), commentCount: Number(post.commentCount ?? 0),
-        liked: like.exists, authorUid: post.authorUid,
+        liked: like.exists, authorUid: post.authorUid, imageKeys: Array.isArray(post.imageKeys) ? post.imageKeys.slice(0, 3) : [],
         author: { nickname: profile.nickname ?? post.authorNickname ?? "Member", username: profile.username ?? "" },
         comments: comments.docs.map(c => ({ id: c.id, body: c.data().body, authorUid: c.data().authorUid, nickname: c.data().nickname ?? "Member", createdAt: c.data().createdAt })),
       });
@@ -37,11 +37,13 @@ export async function POST(req: Request) {
     const user = await requireUser(req), body = await readJson(req);
     const text = str(body.body, 3000, "Isi postingan");
     const type = oneOf(body.type ?? "post", ["post", "setup", "article", "discussion"] as const, "Jenis postingan");
+    const imageKeys = Array.isArray(body.imageKeys) ? body.imageKeys : [];
+    if (imageKeys.length > 3 || imageKeys.some((key: unknown) => typeof key !== "string" || !key.startsWith(`community/${user.uid}/`) || !/^community\/[A-Za-z0-9_-]+\/[A-Za-z0-9-]+\.(jpg|png|webp)$/.test(key))) return new Response("Lampiran gambar tidak valid.", { status: 400 });
     const db = adminDb(), profile = (await db.collection("communityProfiles").doc(user.uid).get()).data() ?? {};
     const ref = db.collection("communityPosts").doc(), now = new Date().toISOString();
     await ref.set({
       authorUid: user.uid, authorNickname: profile.nickname ?? user.name ?? "Member",
-      body: text, type, status: "active", visibility: profile.visibility ?? "public",
+      body: text, type, imageKeys, status: "active", visibility: profile.visibility ?? "public",
       likeCount: 0, commentCount: 0, createdAt: now, updatedAt: now,
       archiveAt: new Date(Date.now() + 90 * 86400000).toISOString(),
     });
