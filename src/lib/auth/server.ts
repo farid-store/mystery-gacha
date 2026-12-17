@@ -31,3 +31,21 @@ export function handleError(e: unknown) {
   console.error(e);
   return new Response("Internal Server Error", { status: 500 });
 }
+
+
+/** Support staff are super admins or users explicitly granted the moderator role. */
+export async function requireSupportStaff(req: Request) {
+  const user = await requireUser(req);
+  if (isSuperAdmin(user)) return user;
+  const { adminDb } = await import("@/lib/firebase/admin");
+  const profile = await adminDb().collection("users").doc(user.uid).get();
+  if (profile.data()?.role !== "moderator") throw new Response("Forbidden", { status: 403 });
+  return user;
+}
+
+export async function isModerator(user: { uid: string; email?: string; email_verified?: boolean }) {
+  if (isSuperAdmin(user)) return false;
+  const { adminDb } = await import("@/lib/firebase/admin");
+  const profile = await adminDb().collection("users").doc(user.uid).get();
+  return profile.data()?.role === "moderator";
+}
