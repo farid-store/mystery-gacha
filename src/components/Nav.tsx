@@ -75,6 +75,7 @@ export function Nav() {
   useEffect(() => {
     if (!user) {
       setIsAdmin(false);
+      setIsModerator(false);
       setLevel(null);
       return;
     }
@@ -83,6 +84,7 @@ export function Nav() {
       .then((m) => {
         if (off) return;
         setIsAdmin(m.isAdmin);
+        setIsModerator(m.isModerator === true);
         setLevel(m.level);
       })
       .catch(() => {});
