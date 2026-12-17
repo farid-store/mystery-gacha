@@ -76,19 +76,20 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   // ditampilkan/diaktifkan yang dibatasi; seluruh ID, event, data, dan kalkulasi tetap.
   const views = mod.views;
   let output = withApiBase(html);
-  if (mod.pageKey === "akun") {
+  if (true) {
     const workspaceNav = `<style id="gb-workspace-nav">
-      .gbx-bar{position:sticky;top:0;z-index:80;display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:7px clamp(12px,2vw,22px);gap:10px;background:rgba(10,16,26,.96);border-bottom:1px solid rgba(148,163,184,.16);box-shadow:0 5px 18px rgba(0,0,0,.14);font:600 12px/1.2 "DM Sans",system-ui,sans-serif;backdrop-filter:blur(12px)}
-      .gbx-bar b{color:#e8edf5;letter-spacing:.035em;font-size:12px}
-      .gbx-bar a{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid rgba(148,163,184,.2);border-radius:8px;background:rgba(30,41,59,.42);color:#c9d3e2;font-size:11px;text-decoration:none;transition:border-color .15s,background .15s}
-      .gbx-bar a:hover{border-color:rgba(214,177,95,.48);background:rgba(214,177,95,.08);color:#f0dcae}
+      .app>.gbx-bar{position:sticky;top:0;z-index:80;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:46px;padding:6px clamp(12px,2vw,22px);gap:12px;background:rgba(11,18,29,.97);border-bottom:1px solid rgba(148,163,184,.14);box-shadow:0 4px 16px rgba(0,0,0,.16);font:600 12px/1.2 "DM Sans",system-ui,sans-serif;backdrop-filter:blur(14px)}
+      .app>.gbx-bar b{grid-column:2;grid-row:1;color:#e7edf6;letter-spacing:.04em;font-size:12px;text-align:center;white-space:nowrap}
+      .app>.gbx-bar a{display:inline-flex;align-items:center;justify-content:center;justify-self:start;gap:6px;min-height:30px;padding:6px 10px;border:1px solid rgba(148,163,184,.17);border-radius:7px;background:rgba(30,41,59,.38);color:#b9c6d8;font-size:11px;text-decoration:none;transition:border-color .15s,background .15s,color .15s}
+      .app>.gbx-bar a:last-child{justify-self:end}
+      .app>.gbx-bar a:hover{border-color:rgba(214,177,95,.42);background:rgba(214,177,95,.07);color:#e8d19b}
       .layout>.nav{display:flex;align-items:center;gap:4px;padding:6px 7px;margin:10px 0 14px;border:1px solid rgba(148,163,184,.14);border-radius:10px;background:rgba(13,20,31,.88);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
       .layout>.nav .tab{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:#9eacbf;font:600 11px/1.2 "DM Sans",system-ui,sans-serif;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
       .layout>.nav .tab:hover{color:#edf1f7;background:rgba(148,163,184,.08)}
       .layout>.nav .tab.active{color:#e8d19b;border-color:rgba(214,177,95,.24);background:rgba(214,177,95,.09);box-shadow:none}
       .layout>.nav .tab .tico{width:20px;height:20px;flex:0 0 20px}
       .layout>.nav .tab .tico span{font-size:12px}
-      @media(max-width:760px){.gbx-bar{min-height:44px;padding:6px 9px;font-size:11px}.gbx-bar a{padding:6px 8px;font-size:10px}.layout>.nav{gap:3px;padding:5px;margin:7px 0 10px;border-radius:9px}.layout>.nav .tab{min-height:32px;padding:6px 8px;font-size:10px}.layout>.nav .tab .tico{width:18px;height:18px;flex-basis:18px}}
+      @media(max-width:760px){.app>.gbx-bar{min-height:42px;padding:5px 9px;gap:6px}.app>.gbx-bar b{font-size:10px;max-width:42vw;overflow:hidden;text-overflow:ellipsis}.app>.gbx-bar a{min-height:29px;padding:5px 7px;font-size:10px}.layout>.nav{gap:3px;padding:5px;margin:7px 0 10px;border-radius:9px}.layout>.nav .tab{min-height:32px;padding:6px 8px;font-size:10px}.layout>.nav .tab .tico{width:18px;height:18px;flex-basis:18px}}
     </style>`;
     output = output.replace("</head>", workspaceNav + "</head>");
   }
