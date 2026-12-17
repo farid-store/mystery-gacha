@@ -1076,11 +1076,11 @@ export function RealtimeSignalsSection({
     void requestVipFcmToken()
       .then(async (token) => {
         if (!active || !token) return;
-        await apiFetch(user, "/api/member/push-token", {
-          method: "POST",
-          body: JSON.stringify({ token }),
-        });
-        if (active) setCurrentFcmToken(token);
+        const status = await apiFetch<{ registered: boolean }>(
+          user,
+          `/api/member/push-token?token=${encodeURIComponent(token)}`
+        );
+        if (active && status.registered) setCurrentFcmToken(token);
       })
       .catch((error) => {
         console.warn("[Push] Gagal memulihkan token perangkat ini:", error);
