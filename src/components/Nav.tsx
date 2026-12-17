@@ -174,7 +174,7 @@ export function Nav() {
                         <Icon name="user" size={17} /> Akun Member
                       </Link>
                       <Link href="/community" className="gb-menu-item" role="menuitem"><Icon name="users" size={17} /> Community Hub</Link>
-                      <Link href="/community/settings" className="gb-menu-item" role="menuitem"><Icon name="settings" size={17} /> Pengaturan Sosial</Link>
+                      <Link href="/community/settings" className="gb-menu-item" role="menuitem"><Icon name="sliders" size={17} /> Pengaturan Sosial</Link>
                       <Link href="/support" className="gb-menu-item" role="menuitem"><Icon name="info" size={17} /> Ticket Support</Link>
                       <Link href="/notifications" className="gb-menu-item" role="menuitem">
                         <Icon name="bell" size={17} /> Notifikasi
