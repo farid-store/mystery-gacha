@@ -14,6 +14,7 @@ const CATEGORY_LABELS: Record<(typeof NOTIF_CATEGORIES)[number], string> = {
   account_security: "Akun / Keamanan",
   live_chat: "Live Chat",
   ticket_support: "Ticket Support",
+  community: "Community",
   payments: "Pembayaran",
   partners_ib: "Partner / IB",
   pdf_module: "PDF Module",
