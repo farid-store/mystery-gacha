@@ -93,7 +93,7 @@ export default function AdminNotificationsPage() {
       const reasons = result.failureReasons?.length
         ? ` • Alasan gagal: ${result.failureReasons.map((x) => `${x.code} (${x.count})`).join(", ")}`
         : "";
-      const summary = `Inbox: ${result.inboxCreated ? "tersimpan" : "gagal"} • Push berhasil: ${result.sentCount} • Gagal: ${result.failedCount} • Token aktif: ${result.eligibleTokens} • Token dibersihkan: ${result.cleanedTokens}${reasons}${result.message ? ` • ${result.message}` : ""}`;
+      const summary = `Inbox: ${result.inboxCreated ? "tersimpan" : "gagal"} • FCM diterima: ${result.sentCount} • Gagal: ${result.failedCount} • Token aktif: ${result.eligibleTokens} • Token dibersihkan: ${result.cleanedTokens}${reasons}${result.message ? ` • ${result.message}` : ""}`;
       setTestResults((current) => ({ ...current, [cat]: summary }));
     } catch (err) {
       setTestResults((current) => ({ ...current, [cat]: `Gagal: ${(err as Error).message}` }));
@@ -146,7 +146,7 @@ export default function AdminNotificationsPage() {
             </div>
           </div>
         ))}
-        <p className="small muted">Hasil test menampilkan jumlah token, push berhasil/gagal, alasan kegagalan, dan status penyimpanan inbox. Notifikasi test diberi label [SYSTEM TEST].</p>
+        <p className="small muted">Hasil test menampilkan jumlah token, status penerimaan FCM (bukan konfirmasi tampil di perangkat), alasan kegagalan, dan status penyimpanan inbox. Notifikasi test diberi label [SYSTEM TEST].</p>
       </section>
 
       <form className="card stack" onSubmit={send}>
