@@ -132,7 +132,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       .app>.layout{width:min(100% - 28px,1500px);margin:14px auto 30px}
       .app>.layout>.nav{display:none!important}
       #view-overview{display:block!important;min-width:0}
-      #view-overview>#integrityCard{display:none!important}
+      #view-overview>.arena,#view-overview>#integrityCard{display:none!important}
+      #view-overview>.section-head:has(+.quests),#view-overview>#questBoard{display:none!important}
       #view-overview>#ovCalCard{display:none!important}
       #view-overview>.grid2:has(#trendBadgeWrap){grid-template-columns:minmax(0,1fr)!important}
       #view-overview>.grid2:has(#trendBadgeWrap)>.card:has(#trendBadgeWrap){display:none!important}
@@ -216,6 +217,82 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     </style>`;
     output = output.replace("</head>", standaloneToolView + "</head>");
   }
+  // Memindahkan komponen overview ke alat pemiliknya. Node DOM asli dipindahkan
+  // (bukan diduplikasi) agar ID, listener, dan updater runtime tetap terhubung.
+  const relocationScripts: Record<string, string> = {
+    "market-analysis": `(function(){
+      function move(){
+        var card=document.querySelector("#view-overview #trendBadgeWrap")?.closest(".card");
+        var target=document.getElementById("view-mtf");
+        var news=document.getElementById("newsInfoWrap");
+        if(news)news.remove();
+        if(card&&target){
+          target.appendChild(card);
+          var grid=card.parentElement;
+          if(grid&&grid.classList.contains("grid2")&&!grid.children.length)grid.remove();
+        }
+      }
+      if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",move,{once:true});else move();
+    })();`,
+    "economic-news": `(function(){
+      function move(){
+        var node=document.getElementById("newsInfoWrap");
+        var target=document.getElementById("view-news");
+        if(!node||!target||target.querySelector("#gb-news-context"))return;
+        var card=document.createElement("div");
+        card.id="gb-news-context";card.className="card panel";card.style.margin="0 0 12px";
+        var head=document.createElement("div");head.className="panel-title";
+        var title=document.createElement("h3");title.textContent="Market Context";
+        head.appendChild(title);card.appendChild(head);
+        node.style.marginTop="0";card.appendChild(node);
+        var form=document.getElementById("newsForm")?.closest(".card");
+        if(form)form.after(card);else target.appendChild(card);
+      }
+      if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",move,{once:true});else move();
+    })();`,
+    "risk-compliance": `(function(){
+      function move(){
+        var target=document.getElementById("view-risk");
+        if(!target||target.querySelector("#gb-risk-live-extras"))return;
+        var max=document.getElementById("liveMaxFLMetrics")?.closest(".card");
+        var guard=document.getElementById("guardMini")?.closest(".card");
+        if(!max&&!guard)return;
+        var head=document.createElement("div");head.className="section-head";
+        head.innerHTML="<div><h2>EA Guard &amp; Floating Exposure</h2><p>Konfigurasi floating loss dan status guard dari runtime EA.</p></div>";
+        var grid=document.createElement("div");grid.id="gb-risk-live-extras";grid.className="grid2";
+        if(max)grid.appendChild(max);if(guard)grid.appendChild(guard);
+        target.appendChild(head);target.appendChild(grid);
+      }
+      if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",move,{once:true});else move();
+    })();`,
+    "performance": `(function(){
+      function move(){
+        var node=document.getElementById("performanceMetrics")?.closest(".card");
+        var target=document.getElementById("view-analytics");
+        var heading=target?.querySelector(".section-head");
+        if(node&&target&&heading&&!target.querySelector("#performanceMetrics"))heading.after(node);
+      }
+      if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",move,{once:true});else move();
+    })();`,
+    "challenge": `(function(){
+      function move(){
+        var node=document.getElementById("questBoard");
+        var target=document.getElementById("view-challenge");
+        var heading=target?.querySelector(".section-head");
+        if(!node||!target||!heading||target.querySelector("#questBoard"))return;
+        var wrap=document.createElement("div");wrap.className="card panel";wrap.style.margin="0 0 14px";
+        var title=document.createElement("div");title.className="panel-title";
+        var h=document.createElement("h3");h.textContent="Personal Account Milestones";
+        var note=document.createElement("span");note.className="tag neutral";note.textContent="Bukan aturan prop firm";
+        title.appendChild(h);title.appendChild(note);wrap.appendChild(title);wrap.appendChild(node);
+        heading.after(wrap);
+      }
+      if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",move,{once:true});else move();
+    })();`
+  };
+  const relocation = relocationScripts[mod.key];
+  if (relocation) output = output.replace("</body>", `<script id="gb-tool-content-relocation">${relocation}</script></body>`);
+
   const safeToolTitle = mod.title
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
