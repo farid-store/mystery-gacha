@@ -1194,14 +1194,30 @@ export function RealtimeSignalsSection({
       let token = currentFcmToken;
       if (!token) {
         token = await requestVipFcmToken().catch(() => null);
-        if (token) setCurrentFcmToken(token);
       }
+
+      // Never report a successful device test by falling back to tokens from
+      // other devices. Register this browser/PWA token before testing it.
+      if (!token) {
+        setPushMsg(
+          "Perangkat ini belum memperoleh token FCM. Izinkan notifikasi dan pastikan PWA/browser mendukung push."
+        );
+        return;
+      }
+
+      await apiFetch(user, "/api/member/push-token", {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      });
+      setCurrentFcmToken(token);
+      setPushEnabled(true);
+
       const res = await apiFetch<{ ok: boolean; message: string }>(
         user,
         "/api/member/test-push",
         {
           method: "POST",
-          body: JSON.stringify({ token: token || "" }),
+          body: JSON.stringify({ token }),
         }
       );
       setPushMsg(res.message || "Tes notifikasi terkirim!");
