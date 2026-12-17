@@ -66,7 +66,7 @@ export default function AdminSupportPage() {
   const openCount = items.filter((x) => x.status !== "resolved").length;
   const unreadCount = items.filter((x) => x.adminUnread).length;
   return <div className="stack">
-    <div className="row space"><div><span className="gb-eyebrow">CUSTOMER CARE</span><h1>Ticket Support</h1><p className="small">Kelola pengaduan pengguna dan balas percakapan dari satu tempat.</p></div><Link href="/dashboard" className="btn btn-sm">← Dashboard</Link></div>
+    <div className="row space"><div><span className="gb-eyebrow">CUSTOMER CARE</span><h1>Ticket Support</h1><p className="small">Kelola pengaduan pengguna dan balas percakapan dari satu tempat.</p></div><Link href={a.isAdmin ? "/dashboard" : "/moderator"} className="btn btn-sm">← Kembali</Link></div>
     <div className="grid"><div className="stat"><b>{items.length}</b><span>Total tiket dimuat</span></div><div className="stat"><b>{openCount}</b><span>Belum selesai</span></div><div className="stat"><b>{unreadCount}</b><span>Pesan baru</span></div></div>
     <div className="gb-support-admin-grid">
       <section className="card stack"><div className="row space"><h2>Antrean tiket</h2><button className="btn btn-sm" onClick={load}>Muat ulang</button></div>
