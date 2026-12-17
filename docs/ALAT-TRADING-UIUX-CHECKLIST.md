@@ -17,7 +17,7 @@ Dokumen kerja induk untuk audit dan pembenahan seluruh halaman di menu **Alat Tr
 | Inventaris 15 alat | [x] | Terdata dari `src/terminal/meta.ts`. |
 | Navigasi workspace bersama | [~] | Header workspace dan navigasi tab dirapikan; perlu QA visual dan interaksi pada seluruh alat. |
 | Pemisahan chrome dashboard dari alias alat | [~] | Shell umum sudah menyembunyikan sebagian HUD/strip untuk alat alias; belum membuktikan konten setiap view sudah spesifik. |
-| Isolasi News dari Account Dashboard | [x] | Kalender ekonomi dan event tambahan kini masuk ke alat News; kalender tidak lagi menjadi bagian dashboard atau Market Analysis. QA runtime tetap diperlukan. |
+| Isolasi News dari Account Dashboard | [x] | Kalender ekonomi, event tambahan, dan ringkasan Market Context dipusatkan di alat News; QA runtime tetap diperlukan. |
 | Audit konten per alat | [~] | Pemetaan awal 15 alat sudah dibakukan; perlu verifikasi seluruh komponen dan sumber data per view. |
 | Redesign UI/UX per alat | [~] | Fondasi responsive shell dan layout Account Dashboard mulai dirapikan; redesign detail per alat masih berjalan. |
 | QA desktop | [ ] | Belum diuji menyeluruh. |
@@ -98,7 +98,7 @@ Fokus: posisi berjalan, pending orders, dan histori transaksi.
 
 ### 4. Performance — `performance`
 Fokus: analitik hasil trading.
-- [ ] Hanya Analytics, PnL Calendar, Portfolio, dan Edge Lab.
+- [~] Hanya Analytics, PnL Calendar, Portfolio, Edge Lab, serta ringkasan Trading Performance yang dipindahkan dari dashboard.
 - [ ] Tidak membawa kalender ekonomi/news.
 - [ ] KPI, grafik, kalender PnL, dan analitik disusun berdasarkan prioritas.
 - [ ] Rentang waktu, akun, dan satuan metrik jelas.
@@ -107,7 +107,7 @@ Fokus: analitik hasil trading.
 
 ### 5. Risk & Compliance — `risk-compliance`
 Fokus: pengawasan risiko dan kepatuhan.
-- [ ] Hanya Risk Monitor, Compliance Auditor, dan Challenge Tracker.
+- [~] Hanya Risk Monitor, Compliance Auditor, Challenge Tracker, serta panel EA Guard/Floating Exposure dan Personal Account Milestones yang dipindahkan dari dashboard.
 - [ ] Daily/overall drawdown, batas risiko, dan status challenge punya visual prioritas yang jelas.
 - [ ] Status aman/peringatan/kritis tidak hanya dibedakan dengan warna.
 - [ ] Penjelasan nilai dan sumber perhitungan mudah dipahami.
@@ -157,6 +157,7 @@ Fokus: pembuatan dan pembagian recap.
 Fokus: kalender ekonomi.
 - [x] Kalender ekonomi MT5 dipisahkan dari Account Dashboard dan ditampilkan sebagai tab Kalender di alat News.
 - [x] Form event tambahan/manual dipindahkan sebagai tab Event & Alert di alat News; tidak lagi tercampur di Market Analysis.
+- [~] Ringkasan Market Context dari `#newsInfoWrap` dipindahkan ke News; perlu QA.
 - [x] Tidak menampilkan HUD, ringkasan akun, posisi, PnL, atau widget dashboard.
 - [~] Navigasi News memiliki tab Kalender dan Event & Alert; perlu QA pergantian tab.
 - [ ] Filter tanggal, negara/mata uang, impact, dan pencarian (sesuai kemampuan yang tersedia) mudah digunakan.
@@ -205,7 +206,7 @@ Pemetaan berikut menjadi aturan awal agar item tidak tumpang tindih. Jika audit 
 | Kelompok fungsi | Alat pemilik | Komponen yang masuk |
 |---|---|---|
 | Ringkasan kondisi akun | Account Dashboard | Balance, equity, floating, margin, account KPI, equity ringkas, koneksi/sinkronisasi EA |
-| Analisis pasar | Market Analysis | Trend MTF, liquidity heatmap, key levels |
+| Analisis pasar | Market Analysis | Trend MTF, panel Trend & Sesi, liquidity heatmap, key levels |
 | Posisi dan transaksi | Trade Management | Open positions, pending orders, trade history |
 | Analitik hasil | Performance | Analytics, PnL calendar, portfolio curve/drawdown, Edge Lab |
 | Risiko dan aturan | Risk & Compliance | Risk Monitor, Compliance Auditor, Challenge Tracker, Max Floating Loss, Guard Status |
@@ -214,7 +215,7 @@ Pemetaan berikut menjadi aturan awal agar item tidak tumpang tindih. Jika audit 
 | Koneksi dan akun | Account Manager | Multi-account list, account detail, koneksi akun |
 | Intel dan review | Command Intelligence | Data integrity, prop-firm survival insight, market alignment, performance intelligence, replay/review, capital flow |
 | Publikasi | Share Center | Share cards, rekap dan export recap |
-| Event pasar | News | Kalender ekonomi MT5, filter event, event manual tambahan dan alert |
+| Event pasar | News | Kalender ekonomi MT5, filter event, ringkasan Market Context, event manual tambahan dan alert |
 | Chart workspace | Terminal Chart | Chart, simbol, timeframe, indikator dan kontrol chart |
 | Simulasi | Backtest Lab | Parameter simulasi, replay backtest, hasil dan metrik |
 | Order flow | Quantum DOM | Order book/flow, supply-demand, feed dan Monte Carlo |
