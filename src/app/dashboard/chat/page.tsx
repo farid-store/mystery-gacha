@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useAdmin } from "@/lib/auth/useAdmin";
+import { useSupportStaff } from "@/lib/auth/useSupportStaff";
 import { apiFetch, formatDate } from "@/lib/api";
 
 type Attachment = { id: string; name: string; contentType: string; size: number };
@@ -11,7 +11,7 @@ type Admin = { uid: string; name: string };
 type Message = { id: string; sender: string; message: string; createdAt: string; readAt?: string|null; attachment?: Attachment|null };
 
 export default function AdminLiveChatPage() {
-  const a = useAdmin(), user = a.status === "admin" ? a.user : null;
+  const a = useSupportStaff(), user = a.status === "staff" ? a.user : null;
   const [items,setItems]=useState<Chat[]>([]), [admins,setAdmins]=useState<Admin[]>([]);
   const [selected,setSelected]=useState(""), [messages,setMessages]=useState<Message[]>([]);
   const [draft,setDraft]=useState(""), [file,setFile]=useState<File|null>(null);
@@ -66,7 +66,7 @@ export default function AdminLiveChatPage() {
   }
 
   if(a.status==="loading")return <div className="skeleton" style={{height:260}}/>;
-  if(a.status!=="admin")return <p className="muted">Akses admin diperlukan.</p>;
+  if(a.status!=="staff")return <p className="muted">Akses moderator diperlukan.</p>;
   const current=items.find(x=>x.id===selected);
   return <div className="stack">
     <div className="row space"><div><span className="gb-eyebrow">CUSTOMER CARE</span><h1>Live Chat</h1><p className="small">Percakapan langsung dengan member dan pengunjung website.</p></div><Link href="/dashboard" className="btn btn-sm">← Dashboard</Link></div>
