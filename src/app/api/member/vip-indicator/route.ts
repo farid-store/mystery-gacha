@@ -59,14 +59,14 @@ export async function GET(req: Request) {
     };
     const db = adminDb();
 
-    const [{ hasVipAccess }, reqSnap] = await Promise.all([
+    const [{ hasVipAccess, minLevel }, reqSnap] = await Promise.all([
       resolveUserAccess(db, authUser, cookieOf(req, "gb_viewas")),
       db.collection("vipIndicatorRequests").doc(authUser.uid).get(),
     ]);
 
     if (!hasVipAccess) {
       return NextResponse.json(
-        { error: "Akses khusus member level VIP." },
+        { error: `Akses membutuhkan level minimum ${minLevel}.` },
         { status: 403 }
       );
     }
@@ -123,7 +123,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { uData, hasVipAccess } = await resolveUserAccess(db, authUser, cookieOf(req, "gb_viewas"));
+    const { uData, hasVipAccess, minLevel } = await resolveUserAccess(db, authUser, cookieOf(req, "gb_viewas"));
 
     if (!hasVipAccess) {
       return NextResponse.json(
