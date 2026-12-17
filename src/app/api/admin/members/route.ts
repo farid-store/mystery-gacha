@@ -29,7 +29,7 @@ export async function GET(req: Request) {
         effective: effectiveLevel(x),
         levelExpiresAt: (x.levelExpiresAt as string | null) ?? null,
         credits: typeof x.credits === "number" ? x.credits : 0,
-        adminNote: (x.adminNote as string) ?? "",
+        adminNote: (x.adminNote as string) ?? "",\n        isModerator: x.role === "moderator",
         createdAt: (x.createdAt as string) ?? "",
       };
     });
