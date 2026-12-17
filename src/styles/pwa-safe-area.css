@@ -97,3 +97,24 @@ body {
     padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+
+/* Non-blocking push opt-in reminder; stays above the mobile tab bar. */
+.gb-push-reminder {
+  position: fixed;
+  z-index: 80;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  width: min(360px, calc(100vw - 32px));
+  padding: 18px;
+  border: 1px solid rgba(190, 157, 91, .38);
+  border-radius: 16px;
+  background: #191c1f;
+  color: #f2efe8;
+  box-shadow: 0 18px 50px rgba(0,0,0,.35);
+}
+.gb-push-reminder p { margin: 7px 0 12px; color: #b9b6ae; font-size: 13px; line-height: 1.5; }
+.gb-push-reminder .row { gap: 8px; flex-wrap: wrap; }
+.gb-push-reminder-close { position:absolute; top:8px; right:10px; border:0; background:transparent; color:#aaa; font-size:22px; cursor:pointer; }
+.gb-push-reminder-error { color:#e7b5a8 !important; }
+@media (min-width: 900px) { .gb-push-reminder { bottom: 24px; } }
