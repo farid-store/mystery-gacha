@@ -48,9 +48,15 @@ export function RewardView({ type, payload, instructions }: Props) {
       )}
 
       {(type === "code" || type === "text" || (type === "url" && !payload.startsWith("https://"))) && (
-        <div className="card row space" style={{ background: "var(--panel-2)" }}>
-          <code style={{ wordBreak: "break-all", fontSize: 15 }}>{payload}</code>
-          <button className="btn btn-sm" onClick={() => copy(payload)}>Salin</button>
+        <div className="card reward-payload-card" style={{ background: "var(--panel-2)" }}>
+          <code className="reward-payload-code">{payload}</code>
+          <button className="btn btn-sm reward-copy-button" onClick={() => copy(payload)}>Salin</button>
+          <style jsx>{`
+            .reward-payload-card{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;width:100%;padding:14px 16px}
+            .reward-payload-code{display:block;min-width:0;flex:1 1 auto;white-space:normal;overflow-wrap:anywhere;word-break:break-word;font-size:15px}
+            .reward-copy-button{flex:0 0 auto;white-space:nowrap}
+            @media(max-width:560px){.reward-payload-card{align-items:stretch;flex-direction:column;gap:10px;padding:12px}.reward-payload-code{font-size:13px}.reward-copy-button{width:100%}}
+          `}</style>
         </div>
       )}
 
