@@ -1631,3 +1631,135 @@ Jangan gunakan `EA_WEBHOOK_SECRET` untuk integrasi antar-project ini. Secret tid
 - Snapshot ditargetkan berdasarkan `accountId` agar tidak salah memilih akun lain yang lebih baru.
 - Polling halaman Realtime Signal tetap dipertahankan sebagai fallback saat halaman dibuka.
 - Tidak ada collection, dokumen, history, ataupun data MT5 yang dihapus.
+
+
+---
+
+# 20. Inventaris fitur untuk materi promosi — 17 Desember 2026
+
+Bagian ini merangkum fitur yang dapat dijadikan materi pengenalan Golden Break Capital Member Hub. Daftar disusun dari konfigurasi brand, metadata modul terminal, peta route, dan dokumentasi domain. Ini adalah inventaris fitur pada source code, **bukan sertifikasi bahwa setiap fitur telah diuji atau sedang aktif di production**.
+
+## 20.1 Trading tools
+
+| Fitur | Ringkasan |
+|---|---|
+| Terminal Chart | Chart trading multi-timeframe, TradingView, market overview, heatmap, berita, dan asisten AI (route AI perlu diverifikasi terpisah). |
+| Backtest Lab | Replay pasar, simulasi order, risk/lot sizing, SL/TP, equity curve, dan aturan prop firm. |
+| Dashboard Akun | Overview akun, posisi, pending order, history, analitik, risk, kalender PnL, sinyal EA, key levels, liquidity, jurnal, dan sertifikat. |
+| Quantum DOM | Order flow/DOM, market depth, liquidity walls/zones, panel signal events, dan Monte Carlo. |
+| Golden Zone Confluence (VIP) | Indikator TradingView eksklusif dengan konfluensi SMC, OTE, dan FVG. |
+
+## 20.2 Trading intelligence
+
+- Realtime Trading Signals dan feed alert VIP.
+- Pemantauan perubahan posisi, pending order, SL/TP, Break-Even, dan penutupan posisi.
+- Key Levels, Liquidity, analitik risiko, dan jurnal pada Dashboard Akun.
+- Push notification untuk event trading sesuai level akses dan konfigurasi perangkat.
+
+## 20.3 Partner dan membership
+
+- Direktori partner broker dan prop firm.
+- Pendaftaran serta pengajuan nomor akun untuk verifikasi IB/partner.
+- Level akses Member, Verified, dan VIP.
+- Akses modul dan bonus check-in mengikuti level yang ditetapkan.
+
+## 20.4 Learning, gacha, dan reward
+
+- PDF Learning Module dengan materi Starter dan Advance (akses mengikuti konfigurasi/approval).
+- Daily check-in dan promo credits.
+- Mystery Gacha dengan paket, rarity, sesi reveal, riwayat, dan mekanisme pity/guarantee sesuai aturan paket.
+- Collection kartu, Reward Collection, Redemption, dan klaim hadiah.
+- Challenges/Missions dengan verifikasi honor, code, atau manual review.
+- Events dan reward event.
+
+## 20.5 Member experience dan support
+
+- Member dashboard dan profil/level.
+- Notification Center dan PWA push notifications.
+- Live Chat untuk percakapan cepat dengan admin.
+- Ticket Support untuk pengajuan dan tindak lanjut bantuan.
+- Admin dashboard untuk pengelolaan member, partner/IB, gacha, reward, redemption, challenge, event, promo, submission, dan notifikasi.
+
+## 20.6 Susunan kategori yang disarankan untuk materi Instagram Story
+
+Agar banner tidak padat, kelompokkan fitur menjadi enam kategori visual:
+1. **Trading Tools** — Terminal Chart, Backtest Lab, Dashboard Akun, Quantum DOM, Golden Zone VIP.
+2. **Trading Intelligence** — Realtime Signals, EA Signals, Key Levels, Liquidity, Risk Analytics.
+3. **Partner Network** — Broker & Prop Firm, IB Verification.
+4. **Learning Center** — PDF Learning Module Starter & Advance.
+5. **Rewards & Engagement** — Mystery Gacha, Collection, Redemption, Daily Check-in, Challenges, Missions, Events.
+6. **Member Experience** — Member/Verified/VIP Access, Notification Center, Push Notifications, Live Chat, Ticket Support.
+
+URL promosi: https://golden-break-capital.vercel.app/
+
+## 20.7 Arah visual materi promosi
+
+- Format utama: Instagram Story 9:16.
+- Arah desain: premium editorial, minimalis, bersih, dan mudah dipindai.
+- Palet: graphite/charcoal, off-white, dan muted gold sebagai aksen terbatas.
+- Gunakan hierarki tipografi yang jelas, ruang kosong yang cukup, serta maksimal enam kelompok fitur.
+- Hindari panel bertumpuk, glow berlebihan, ornamen dekoratif ramai, dan daftar fitur berupa paragraf panjang.
+- CTA cukup satu, dengan alamat website terbaca.
+- Materi promosi harus menghindari klaim bahwa fitur sudah aktif/teruji jika status production belum diverifikasi.
+
+Catatan: konsep banner dibuat dalam percakapan sebagai aset visual. Gambar tersebut belum ditambahkan ke folder asset repository pada pembaruan dokumentasi ini.
+
+---
+
+# 21. Master checklist redesign UI/UX
+
+Redesign UI/UX direncanakan sebagai pekerjaan visual dan pengalaman pengguna. Jangan mengubah business logic, struktur database, autentikasi, payment/QRIS, perhitungan gacha/reward, API contract, entitlement level, atau workflow yang telah berjalan kecuali ada instruksi eksplisit.
+
+## 21.1 Daftar halaman
+
+| No. | Halaman / area | Status |
+|---:|---|:---:|
+| 1 | Homepage | ☐ |
+| 2 | Dashboard Member | ☐ |
+| 3 | Admin Member | ☐ |
+| 4 | IB & Partner | ☐ |
+| 5 | Review Bukti / Submissions | ☐ |
+| 6 | PDF Module Member | ☐ |
+| 7 | Admin PDF | ☐ |
+| 8 | Banner Partner | ☐ |
+| 9 | Gacha & Rewards | ☐ |
+| 10 | Challenges & Events | ☐ |
+| 11 | Notification Center | ☐ |
+| 12 | Trading Tools | ☐ |
+| 13 | Audit mobile seluruh halaman | ☐ |
+| 14 | Admin Dashboard / Overview | ☐ |
+| 15 | Live Chat Member | ☐ |
+| 16 | Live Chat Admin | ☐ |
+| 17 | Support / Ticket Member | ☐ |
+| 18 | Support / Ticket Admin | ☐ |
+| 19 | Login, Register & Authentication | ☐ |
+| 20 | Profile / Account Settings Member | ☐ |
+| 21 | Admin Settings & Configuration | ☐ |
+| 22 | Global Navigation, Header, Footer | ☐ |
+
+Status ☐ berarti belum dinyatakan selesai melalui audit khusus. Perubahan global CSS atau revisi sebagian halaman tidak otomatis menandai halaman sebagai selesai.
+
+## 21.2 Audit komponen lintas halaman
+
+- [ ] Loading state dan skeleton.
+- [ ] Empty state dan first-use guidance.
+- [ ] Error state serta feedback sukses/gagal.
+- [ ] Modal, confirmation dialog, dropdown, dan tooltip.
+- [ ] Konsistensi SVG icons (hindari emoji sebagai ikon UI).
+- [ ] Konsistensi typography, spacing, card, button, form, badge, dan table.
+- [ ] Focus state, keyboard navigation, dan reduced motion.
+- [ ] Responsive desktop, tablet, dan mobile.
+- [ ] Safe-area dan PWA display pada iOS/Android.
+- [ ] Navigasi dan alur antarhalaman.
+
+## 21.3 Prinsip pengerjaan
+
+1. Pertahankan identitas graphite/navy dan muted gold; perbaiki layout, hierarki, keterbacaan, dan konsistensi tanpa mengganti identitas brand.
+2. Audit satu kelompok halaman pada satu waktu dan lakukan regression check setelah perubahan.
+3. Prioritaskan komponen global yang benar-benar dipakai bersama, tetapi jangan menganggap perubahan CSS global sebagai penyelesaian audit semua halaman.
+4. Periksa desktop dan mobile untuk setiap halaman.
+5. Jangan menghapus atau mengubah fitur hanya demi menyederhanakan tampilan.
+6. Catat halaman yang sudah diperiksa, file yang berubah, hasil build, dan hasil uji visual secara terpisah.
+7. Jangan menyatakan selesai sebelum halaman terkait diperiksa langsung dan alur utamanya diuji.
+
+**Status saat catatan ini ditambahkan:** master checklist telah disusun; redesign halaman secara menyeluruh belum dinyatakan selesai.
