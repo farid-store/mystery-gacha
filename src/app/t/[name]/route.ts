@@ -256,12 +256,24 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
         if(!target||target.querySelector("#gb-risk-live-extras"))return;
         var max=document.getElementById("liveMaxFLMetrics")?.closest(".card");
         var guard=document.getElementById("guardMini")?.closest(".card");
-        if(!max&&!guard)return;
-        var head=document.createElement("div");head.className="section-head";
-        head.innerHTML="<div><h2>EA Guard &amp; Floating Exposure</h2><p>Konfigurasi floating loss dan status guard dari runtime EA.</p></div>";
-        var grid=document.createElement("div");grid.id="gb-risk-live-extras";grid.className="grid2";
-        if(max)grid.appendChild(max);if(guard)grid.appendChild(guard);
-        target.appendChild(head);target.appendChild(grid);
+        if((max||guard)&&!target.querySelector("#gb-risk-live-extras")){
+          var head=document.createElement("div");head.className="section-head";
+          head.innerHTML="<div><h2>EA Guard &amp; Floating Exposure</h2><p>Konfigurasi floating loss dan status guard dari runtime EA.</p></div>";
+          var grid=document.createElement("div");grid.id="gb-risk-live-extras";grid.className="grid2";
+          if(max)grid.appendChild(max);if(guard)grid.appendChild(guard);
+          target.appendChild(head);target.appendChild(grid);
+        }
+        var quest=document.getElementById("questBoard");
+        var challenge=document.getElementById("view-challenge");
+        var challengeHead=challenge?.querySelector(".section-head");
+        if(quest&&challenge&&challengeHead&&!challenge.querySelector("#questBoard")){
+          var wrap=document.createElement("div");wrap.className="card panel";wrap.style.margin="0 0 14px";
+          var title=document.createElement("div");title.className="panel-title";
+          var h=document.createElement("h3");h.textContent="Personal Account Milestones";
+          var note=document.createElement("span");note.className="tag neutral";note.textContent="Bukan aturan prop firm";
+          title.appendChild(h);title.appendChild(note);wrap.appendChild(title);wrap.appendChild(quest);
+          challengeHead.after(wrap);
+        }
       }
       if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",move,{once:true});else move();
     })();`,
@@ -274,21 +286,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       }
       if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",move,{once:true});else move();
     })();`,
-    "challenge": `(function(){
-      function move(){
-        var node=document.getElementById("questBoard");
-        var target=document.getElementById("view-challenge");
-        var heading=target?.querySelector(".section-head");
-        if(!node||!target||!heading||target.querySelector("#questBoard"))return;
-        var wrap=document.createElement("div");wrap.className="card panel";wrap.style.margin="0 0 14px";
-        var title=document.createElement("div");title.className="panel-title";
-        var h=document.createElement("h3");h.textContent="Personal Account Milestones";
-        var note=document.createElement("span");note.className="tag neutral";note.textContent="Bukan aturan prop firm";
-        title.appendChild(h);title.appendChild(note);wrap.appendChild(title);wrap.appendChild(node);
-        heading.after(wrap);
-      }
-      if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",move,{once:true});else move();
-    })();`
+
   };
   const relocation = relocationScripts[mod.key];
   if (relocation) output = output.replace("</body>", `<script id="gb-tool-content-relocation">${relocation}</script></body>`);
