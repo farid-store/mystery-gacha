@@ -74,7 +74,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
 
   // Alias alat akun memakai dokumen dan runtime asli yang sama. Hanya tab yang
   // ditampilkan/diaktifkan yang dibatasi; seluruh ID, event, data, dan kalkulasi tetap.
-  const views = mod.views;
+  // View control memuat aksi owner-only (Master Switch, close-all, dan order manual).
+  // Jangan tampilkan kepada akun verified/member walaupun modul Trade Management dapat diakses.
+  const canUseOwnerControls = isSuperAdmin(decoded);
+  const views = mod.views?.filter((view) => view !== "control" || canUseOwnerControls);
   let output = withApiBase(html);
   {
     const workspaceNav = `<style id="gb-workspace-nav">
@@ -111,7 +114,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
         else setTimeout(activate,0);
       })();
     </script>`;
-    output = output.replace("</head>", startup + "</head>");
+    const ownerControlStyle = canUseOwnerControls && mod.key === "trade-management"
+      ? `<style id="gb-owner-control-access">#view-control,.nav .tab[data-view="control"]{display:block!important}</style>`
+      : "";
+    output = output.replace("</head>", startup + ownerControlStyle + "</head>");
   }
 
   // Account Dashboard: tampilkan hanya ringkasan akun dan konektivitas.
