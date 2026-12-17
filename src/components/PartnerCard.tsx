@@ -26,35 +26,34 @@ export function PartnerCard({ partner: p, user }: { partner: Partner; user: User
         ) : (
           <span className="gb-partner-mono" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
         )}
-        <div>
-          <h3>{p.name}</h3>
-          <span className="gb-tag">{p.kind === "prop" ? "Prop Firm" : "Broker"}</span>
+        <div className="gb-partner-title">
+          <h3 title={p.name}>{p.name}</h3>
+          <span className="gb-partner-kind">{p.kind === "prop" ? "Prop Firm" : "Broker"}</span>
         </div>
       </div>
 
       {p.tagline && <p className="gb-partner-tag">{p.tagline}</p>}
       {p.instructions && <p className="gb-partner-note">{p.instructions}</p>}
 
-      <div className="gb-partner-unlock">
-        <Icon name="lock" size={15} />
-        <span>Setelah terverifikasi: level</span>
-        <LevelBadge level={p.grantLevel} size={14} />
+      <div className="gb-partner-unlock" aria-label={`Setelah terverifikasi, level ${p.grantLevel}`}>
+        <Icon name="lock" size={13} />
+        <span>Setelah terverifikasi:</span>
+        <LevelBadge level={p.grantLevel} size={12} />
       </div>
 
-      {p.code && (
-        <div className="gb-code">
-          <span>
-            Kode promo <b>{p.code}</b>
-          </span>
-          <button className="gb-iconbtn sm" onClick={() => copy(p.code)} aria-label="Salin kode promo">
-            <Icon name="copy" size={16} />
-          </button>
-        </div>
-      )}
-
-      <button className="btn btn-primary" onClick={() => openPartner(p, user)}>
-        Buka akun <Icon name="external" size={16} />
-      </button>
+      <div className="gb-partner-actions">
+        {p.code ? (
+          <div className="gb-code">
+            <span>Kode promo <b>{p.code}</b></span>
+            <button className="gb-iconbtn sm" onClick={() => copy(p.code)} aria-label="Salin kode promo">
+              <Icon name="copy" size={15} />
+            </button>
+          </div>
+        ) : <span className="gb-partner-no-code" aria-hidden="true" />}
+        <button className="btn btn-primary" onClick={() => openPartner(p, user)}>
+          Buka akun <Icon name="external" size={15} />
+        </button>
+      </div>
     </article>
   );
 }
