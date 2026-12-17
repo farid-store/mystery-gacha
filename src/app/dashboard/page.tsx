@@ -30,7 +30,9 @@ const TILES: { href: string; icon: IconName; title: string; text: string }[] = [
   { href: "/dashboard/pdf", icon: "book", title: "PDF Module", text: "Unggah dan kelola materi Starter & Advance" },
   { href: "/dashboard/partner-banner", icon: "layout", title: "Banner Partner", text: "Atur gambar iklan dan link affiliate homepage" },
   { href: "/dashboard/events", icon: "calendar", title: "Event", text: "Event dan giveaway" },
-  { href: "/dashboard/notifications", icon: "megaphone", title: "Pengumuman", text: "Kirim ke inbox pengguna" },\n  { href: "/dashboard/push-members", icon: "bell", title: "Status Push Member", text: "Pantau member yang sudah dan belum mengaktifkan push" },
+  { href: "/dashboard/notifications", icon: "megaphone", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
+  { href: "/dashboard/push-members", icon: "bell", title: "Status Push Member", text: "Pantau member yang sudah dan belum mengaktifkan push" },
+  { href: "/dashboard/community-moderation", icon: "info", title: "Community Moderation", text: "Review laporan, sembunyikan konten, dan pulihkan postingan/komentar" },
   { href: "/dashboard/support", icon: "info", title: "Ticket Support", text: "Kelola aduan, balas pengguna, dan pantau status tiket" },
   { href: "/dashboard/chat", icon: "info", title: "Live Chat", text: "Balas percakapan langsung dari member dan pengunjung" },
 ];

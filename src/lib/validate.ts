@@ -85,6 +85,7 @@ export const NOTIF_CATEGORIES = [
   "announcements",
   "live_chat",
   "ticket_support",
+  "community",
   "payments",
   "partners_ib",
   "pdf_module",

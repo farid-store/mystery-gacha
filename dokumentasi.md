@@ -1862,3 +1862,13 @@ DM sengaja belum dibuka. Pengaturan `dmPolicy` baru menyimpan preferensi akun. P
 - API interaksi memeriksa status postingan dan akses profil private sebelum like, komentar, atau balasan.
 - Feed menampilkan hingga 3 komentar terbaru dan hingga 5 balasan awal untuk setiap komentar yang ditampilkan.
 - Batasan: belum ada pagination thread, edit/hapus komentar, report, rate limiting khusus, atau uji multi-akun. Komentar lama yang memiliki balasan lebih banyak dari batas tampilan tidak hilang dari database.
+
+
+## Community Hub — Moderation Center (17 Desember 2026)
+- Member dapat melaporkan postingan atau komentar dengan keterangan singkat; API juga menerima target balasan komentar.
+- Laporan disimpan di `communityReports` dengan pelapor, target, pemilik konten, alasan, status, dan waktu.
+- Admin dapat meninjau laporan pada `/dashboard/community-moderation`, menyembunyikan konten, memulihkan konten postingan/komentar, menyelesaikan laporan tanpa tindakan, atau membuka kembali laporan.
+- Postingan yang disembunyikan menggunakan status `hidden`; komentar/balasan memakai `moderationStatus: hidden`. Data tidak dihapus permanen sehingga dapat dipulihkan.
+- Setiap tindakan moderasi ditulis ke `adminLogs`.
+- **Batas akses:** halaman dan API moderasi hanya menggunakan `requireAdmin`. Role moderator saat ini tetap khusus Live Chat/Ticket Support; tidak diperluas diam-diam ke moderasi komunitas. Akses moderator komunitas memerlukan permission terpisah yang dapat diberikan admin.
+- Belum ada rate limiting, deduplikasi laporan per pengguna/target, notifikasi admin otomatis, atau pengujian multi-akun. Build dan production belum diverifikasi.

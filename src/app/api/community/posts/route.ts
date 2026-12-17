@@ -19,10 +19,11 @@ export async function GET(req: Request) {
         doc.ref.collection("likes").doc(user.uid).get(),
         doc.ref.collection("comments").orderBy("createdAt", "desc").limit(3).get(),
       ]);
-      const commentItems = await Promise.all(comments.docs.map(async c => {
+      const visibleComments = comments.docs.filter(c => c.data().moderationStatus !== "hidden");
+      const commentItems = await Promise.all(visibleComments.map(async c => {
         const replies = await c.ref.collection("replies").orderBy("createdAt", "asc").limit(5).get();
         return { id: c.id, body: c.data().body, authorUid: c.data().authorUid, nickname: c.data().nickname ?? "Member", createdAt: c.data().createdAt,
-          replies: replies.docs.map(r => ({ id: r.id, body: r.data().body, authorUid: r.data().authorUid, nickname: r.data().nickname ?? "Member", createdAt: r.data().createdAt })) };
+          replies: replies.docs.filter(r => r.data().moderationStatus !== "hidden").map(r => ({ id: r.id, body: r.data().body, authorUid: r.data().authorUid, nickname: r.data().nickname ?? "Member", createdAt: r.data().createdAt })) };
       }));
       items.push({
         id: doc.id, body: post.body, type: post.type, createdAt: post.createdAt,
