@@ -46,6 +46,10 @@ export async function POST(req: Request) {
     }
     const serverName = str(b.serverName, 60, "Server", false);
     const note = str(b.note, 300, "Catatan", false);
+    const depositAmount = b.depositAmount === undefined || b.depositAmount === "" ? null : Number(b.depositAmount);
+    const tradingVolume = b.tradingVolume === undefined || b.tradingVolume === "" ? null : Number(b.tradingVolume);
+    if (depositAmount !== null && (!Number.isFinite(depositAmount) || depositAmount < 0 || depositAmount > 1000000000)) bad("Total deposit tidak valid.");
+    if (tradingVolume !== null && (!Number.isFinite(tradingVolume) || tradingVolume < 0 || tradingVolume > 1000000000)) bad("Total volume trading tidak valid.");
 
     const db = adminDb();
     const mine = await db.collection("ibSubmissions").where("userId", "==", user.uid).limit(50).get();
@@ -58,9 +62,11 @@ export async function POST(req: Request) {
     const res = await db.runTransaction(async (tx): Promise<TxResult> => {
       const pRef = db.collection("partners").doc(partnerId);
       const aRef = db.collection("ibAccounts").doc(accountKey);
-      const [p, a] = await Promise.all([tx.get(pRef), tx.get(aRef)]);
-
+      const uRef = db.collection("users").doc(user.uid);
+      const [p, a, u] = await Promise.all([tx.get(pRef), tx.get(aRef), tx.get(uRef)]);
       if (!p.exists || p.data()!.active !== true) return { error: "Partner tidak tersedia.", code: 404 };
+      const partnerClick = u.data()?.lastPartnerClick;
+      if (!partnerClick || partnerClick.id !== partnerId || typeof partnerClick.at !== "string") return { error: "Klik link partner ini terlebih dahulu melalui website sebelum mengajukan verifikasi.", code: 403 };
       // Satu nomor akun hanya boleh dipakai satu pengguna
       if (a.exists) return { error: "Nomor akun ini sudah pernah didaftarkan.", code: 409 };
 
@@ -71,6 +77,10 @@ export async function POST(req: Request) {
         userEmail: user.email ?? null,
         partnerId,
         partnerName: p.data()!.name,
+        partnerKind: p.data()!.kind ?? "broker",
+        partnerClick: { id: partnerClick.id, at: partnerClick.at },
+        depositAmount: p.data()!.kind === "broker" ? depositAmount : null,
+        tradingVolume: p.data()!.kind === "broker" ? tradingVolume : null,
         accountNo,
         accountKey,
         serverName,

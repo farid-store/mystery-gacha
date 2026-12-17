@@ -4,9 +4,10 @@
 PDF Module implementation is isolated to PDF-specific routes, pages, helpers, and the small integrations required for navigation and the existing Review Bukti queue. Existing challenge, VIP Indicator, IB/Partner, gacha, reward, and push flows must remain unchanged.
 
 ## Access policy
-- **Starter:** the member's effective level must be VIP (expiry is evaluated by `effectiveLevel`) AND the same UID must have at least one `ibSubmissions` record with `status: "approved"`. A VIP level by itself is insufficient.
-- **Advance:** a manual payment review must approve the member's record in `pdfAdvancePayments`; approval creates/updates `pdfEntitlements/{uid}`.
-- Advance access also unlocks Starter documents.
+- **Starter:** active VIP is required. The member must click a partner link while logged in, submit IB verification for that exact same partner, and receive admin approval. The submission snapshots the partner click; approved legacy submissions without a matching snapshot do not grant Starter.
+- **Advance:** active VIP is required to open checkout, submit payment proof, and receive admin approval. Access remains usable only while VIP is active.
+- Approved Advance also unlocks Starter documents, but never bypasses active VIP.
+- A submission, payment proof, or VIP status alone never activates PDF access.
 - Document tier values are `starter` and `advance`.
 
 ## Storage and anti-leak controls
@@ -41,7 +42,8 @@ The Advance QRIS payload uses the same fixed EMV field structure and CRC16 algor
 - The API returns only documents the current UID can access.
 - Advance checkout displays the server-generated QRIS, accepts JPG/PNG/WEBP/PDF proof up to 5 MB, and submits a pending payment.
 - Admin review is integrated into Dashboard → Review Bukti as `PDF Module · Advance`.
-- Approval grants entitlement; rejection records the reason and sends a notification.
+- Approval grants entitlement only if the member is still VIP at review time; rejection records the reason and sends a notification.
+- IB review shows reported broker deposit and trading volume, or funded-account details supplied for a Prop Firm. Admin must independently verify these details through the partner portal before approval.
 - Reader/download responses are authenticated, private, non-cacheable, and watermarked.
 
 ## Firestore collections
@@ -68,4 +70,5 @@ The Advance QRIS payload uses the same fixed EMV field structure and CRC16 algor
 2. Confirm the bucket remains private and token is scoped to the single bucket.
 3. Run the production build and inspect any errors before updating `main`.
 4. Deploy once after the complete PDF Module changes are ready.
-5. Test with: non-VIP, VIP without approved IB record, VIP with approved IB record, Advance pending, Advance approved, and Advance rejected accounts.
+5. Test non-VIP; VIP without partner click; VIP clicking partner A then submitting partner B; matching partner click with pending/rejected/approved IB review; broker deposit/volume display; Advance pending/approved/rejected; and VIP expiry after Advance approval.
+6. Existing approved IB submissions created before partner-click snapshots do not automatically grant Starter; review/re-submit legacy cases if access is required.

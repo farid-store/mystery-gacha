@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { requireAdmin, handleError } from "@/lib/auth/server";
 import { isComplete, failIf, type TaskState, type TxResult } from "@/lib/server/challenges";
 import { readJson, str, oneOf, bad } from "@/lib/validate";
+import { effectiveLevel } from "@/lib/server/members";
 
 export const dynamic = "force-dynamic";
 
@@ -94,7 +95,9 @@ export async function POST(req: Request) {
         const payment = paymentSnap.data()!;
         if (payment.status !== "pending") return { error: "Bukti PDF Advance sudah direview.", code: 409 };
         const lockRef = db.collection("pdfPaymentLocks").doc(String(payment.userId));
-        const lockSnap = await tx.get(lockRef);
+        const userRef = db.collection("users").doc(String(payment.userId));
+        const [lockSnap, userSnap] = await Promise.all([tx.get(lockRef), tx.get(userRef)]);
+        if (decision === "approve" && effectiveLevel(userSnap.data()) !== "vip") return { error: "Member harus memiliki status VIP aktif saat Advance disetujui.", code: 403 };
         const now = new Date().toISOString();
         tx.update(paymentRef, { status: decision === "approve" ? "approved" : "rejected", reviewedBy: admin.uid, reviewedAt: now, reviewReason: reason });
         if (lockSnap.exists && lockSnap.data()?.paymentId === id) tx.update(lockRef, { status: decision === "approve" ? "approved" : "rejected", updatedAt: now });

@@ -10,9 +10,13 @@ export async function memberPdfAccess(uid: string) {
     db.collection("pdfEntitlements").where("userId", "==", uid).limit(10).get(),
   ]);
   const level = effectiveLevel(userSnap.data());
-  const approvedPartner = ibSnap.docs.some((d) => d.data().status === "approved");
+  const approvedPartner = ibSnap.docs.some((d) => {
+    const submission = d.data();
+    return submission.status === "approved" && submission.partnerClick?.id === submission.partnerId && typeof submission.partnerClick?.at === "string";
+  });
   const approvedAdvance = advanceSnap.docs.some((d) => d.data().status === "approved");
-  return { starter: (level === "vip" && approvedPartner) || approvedAdvance, advance: approvedAdvance };
+  const vipActive = level === "vip";
+  return { starter: vipActive && (approvedPartner || approvedAdvance), advance: vipActive && approvedAdvance };
 }
 
 export function canReadPdf(tier: string, access: { starter: boolean; advance: boolean }) {

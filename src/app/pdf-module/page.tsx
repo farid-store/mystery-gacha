@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
 
 type PdfItem = { id: string; title: string; description?: string; tier: "starter" | "advance"; pageCount: number; size: number; createdAt: string };
-type Checkout = { configured: boolean; checkoutId?: string; expiresAtMs?: number; amount?: number; qris?: string; pending?: { id: string; amount: number; createdAt: string } | null; error?: string };
+type Checkout = { configured: boolean; eligible?: boolean; checkoutId?: string; expiresAtMs?: number; amount?: number; qris?: string; pending?: { id: string; amount: number; createdAt: string } | null; error?: string };
 
 export default function PdfModulePage() {
   const { user, loading, login } = useAuth();
@@ -88,7 +88,8 @@ export default function PdfModulePage() {
         <section className="gb-panel"><b>Starter</b><p>{access.starter ? "Akses aktif" : "Khusus VIP aktif dengan verifikasi partner yang disetujui."}</p></section>
         <section className="gb-panel"><b>Advance</b><p>{access.advance ? "Akses aktif" : "Pembelian satu kali, akses aktif setelah bukti disetujui admin."}</p></section>
       </div>
-      {!access.advance && checkout?.configured && !checkout.pending && <section className="gb-panel stack">
+      {!access.advance && checkout?.eligible === false && <section className="gb-panel stack"><h2>Aktivasi PDF Advance</h2><p>PDF Advance hanya dapat diajukan oleh member dengan status VIP aktif. Setelah memenuhi syarat, kirim pengajuan dan tunggu persetujuan admin.</p></section>}
+      {!access.advance && checkout?.eligible !== false && checkout?.configured && !checkout.pending && <section className="gb-panel stack">
         <h2>Aktifkan PDF Advance</h2>
         <p>Harga saat ini: <b>Rp {Number(checkout.amount ?? 100000).toLocaleString("id-ID")}</b></p>
         {qrImage && <img src={qrImage} alt="QRIS pembayaran PDF Advance" width={260} height={260} style={{ background: "#fff", padding: 8, borderRadius: 12, alignSelf: "center" }} />}
@@ -98,8 +99,8 @@ export default function PdfModulePage() {
         </label>
         <button className="btn btn-primary" disabled={!proof || busy === "proof"} onClick={submitProof}>{busy === "proof" ? "Mengirim..." : "Kirim bukti pembayaran"}</button>
       </section>}
-      {!access.advance && checkout?.pending && <section className="gb-panel"><b>Bukti pembayaran sedang diperiksa</b><p className="small">Pengajuan: {checkout.pending.id}</p><p>Mohon tunggu keputusan admin. Anda tidak perlu mengirim bukti ulang.</p></section>}
-      {checkout && !checkout.configured && !access.advance && <p className="gb-alert">{checkout.error ?? "Pembayaran belum tersedia. Silakan hubungi admin."}</p>}
+      {!access.advance && checkout?.eligible !== false && checkout?.pending && <section className="gb-panel"><b>Bukti pembayaran sedang diperiksa</b><p className="small">Pengajuan: {checkout.pending.id}</p><p>Mohon tunggu keputusan admin. Anda tidak perlu mengirim bukti ulang.</p></section>}
+      {checkout && checkout.eligible !== false && !checkout.configured && !access.advance && <p className="gb-alert">{checkout.error ?? "Pembayaran belum tersedia. Silakan hubungi admin."}</p>}
       {message && <p className="gb-alert">{message}</p>}
       {items.length === 0 ? <div className="gb-empty"><h2>Belum ada dokumen yang dapat diakses</h2><p>Dokumen akan muncul setelah admin menerbitkan materi dan akses akun memenuhi syarat.</p></div> :
         <div className="stack">{items.map(item => <section className="gb-panel" key={item.id}>

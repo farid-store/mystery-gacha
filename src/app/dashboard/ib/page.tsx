@@ -10,6 +10,10 @@ type Sub = {
   id: string;
   userEmail: string | null;
   partnerName: string;
+  partnerKind: string;
+  depositAmount: number | null;
+  tradingVolume: number | null;
+  partnerClick: { id?: string; at?: string } | null;
   accountNo: string;
   serverName: string;
   note: string;
@@ -162,10 +166,9 @@ export default function AdminIbPage() {
                 <p className="small" style={{ margin: 0 }}>
                   {s.userEmail ?? "-"}{s.serverName ? ` · server ${s.serverName}` : ""}
                 </p>
+                {s.partnerKind === "broker" && <p className="small" style={{ margin: 0 }}>Deposit dilaporkan: USD {Number(s.depositAmount ?? 0).toLocaleString("en-US")} · Volume dilaporkan: {Number(s.tradingVolume ?? 0).toLocaleString("en-US")} lot</p>}
                 {s.note && <p>{s.note}</p>}
-                <p className="small" style={{ margin: 0 }}>
-                  Cek dulu di portal IB broker bahwa akun ini terdaftar di bawah link Anda, baru setujui.
-                </p>
+                <p className="small" style={{ margin: 0 }}>Klik partner tercatat: {s.partnerClick?.id ? "sesuai partner pengajuan" : "tidak ada snapshot (pengajuan lama)"}. Verifikasi pembelian funded / deposit / volume melalui portal partner sebelum menyetujui.</p>
                 <input
                   value={reasons[s.id] ?? ""}
                   maxLength={300}

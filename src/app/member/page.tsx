@@ -37,6 +37,8 @@ export default function MemberPage() {
   const [accountNo, setAccountNo] = useState("");
   const [serverName, setServerName] = useState("");
   const [note, setNote] = useState("");
+  const [depositAmount, setDepositAmount] = useState("");
+  const [tradingVolume, setTradingVolume] = useState("");
 
   useEffect(() => {
     const n = new URLSearchParams(window.location.search).get("butuh");
@@ -73,12 +75,14 @@ export default function MemberPage() {
     try {
       await apiFetch(user, "/api/member/ib", {
         method: "POST",
-        body: JSON.stringify({ partnerId, accountNo, serverName, note }),
+        body: JSON.stringify({ partnerId, accountNo, serverName, note, depositAmount, tradingVolume }),
       });
       toast("Pengajuan terkirim. Admin akan memeriksanya.", "ok");
       setAccountNo("");
       setServerName("");
       setNote("");
+      setDepositAmount("");
+      setTradingVolume("");
       load();
     } catch (e) {
       toast((e as Error).message, "err");
@@ -188,8 +192,12 @@ export default function MemberPage() {
                   <input value={serverName} onChange={(e) => setServerName(e.target.value)} maxLength={60} placeholder="mis. Exness-Real" />
                 </label>
               </div>
-              <label className="field">Catatan (opsional)
-                <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} placeholder="mis. email yang dipakai mendaftar" />
+              {partners.find((p) => p.id === partnerId)?.kind === "broker" && <div className="grid">
+                <label className="field">Total deposit (USD)<input type="number" min="0" step="0.01" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} placeholder="mis. 100" /></label>
+                <label className="field">Total volume trading (lot)<input type="number" min="0" step="0.01" value={tradingVolume} onChange={(e) => setTradingVolume(e.target.value)} placeholder="mis. 5.5" /></label>
+              </div>}
+              <label className="field">Catatan / detail pembelian akun funded (opsional)
+                <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} placeholder="Untuk Prop Firm: tipe akun, paket yang dibeli, atau detail transaksi. Admin tetap memverifikasi ke portal partner." />
               </label>
               <div>
                 <button className="btn btn-primary btn-lg" disabled={busy} onClick={submit}>

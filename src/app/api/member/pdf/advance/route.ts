@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { putPrivateObject, deletePrivatePdf } from "@/lib/server/pdf-storage";
+import { effectiveLevel } from "@/lib/server/members";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 function pad2(n: number) { return String(n).padStart(2, "0"); }
@@ -25,17 +26,19 @@ export async function GET(req: Request) {
   try {
     const user = await requireUser(req);
     const db = adminDb();
-    const [cfgSnap, pendingSnap, entitlementSnap] = await Promise.all([
+    const [userSnap, cfgSnap, pendingSnap, entitlementSnap] = await Promise.all([
+      db.collection("users").doc(user.uid).get(),
       db.collection("pdfSettings").doc("checkout").get(),
       db.collection("pdfAdvancePayments").where("userId", "==", user.uid).limit(20).get(),
       db.collection("pdfEntitlements").doc(user.uid).get(),
     ]);
-    if (entitlementSnap.data()?.status === "approved") return Response.json({ configured: true, alreadyOwned: true, pending: null });
+    if (effectiveLevel(userSnap.data()) !== "vip") return Response.json({ configured: true, eligible: false, alreadyOwned: false, pending: null, error: "PDF Advance hanya dapat diajukan oleh member VIP aktif." });
+    if (entitlementSnap.data()?.status === "approved") return Response.json({ configured: true, eligible: true, alreadyOwned: true, pending: null });
     const pendingDoc = pendingSnap.docs.find((d) => d.data().status === "pending");
-    if (pendingDoc) return Response.json({ configured: true, alreadyOwned: false, pending: { id: pendingDoc.id, amount: pendingDoc.data().amount, createdAt: pendingDoc.data().createdAt } });
+    if (pendingDoc) return Response.json({ configured: true, eligible: true, alreadyOwned: false, pending: { id: pendingDoc.id, amount: pendingDoc.data().amount, createdAt: pendingDoc.data().createdAt } });
     const cfg = cfgSnap.data() ?? {};
     const amount = Number(cfg.advancePrice ?? 100000);
-    if (!cfg.qrisMid || !cfg.qrisMerchant || !cfg.city || !cfg.postal || !Number.isSafeInteger(amount)) return Response.json({ configured: false, error: "QRIS PDF belum dikonfigurasi admin." }, { status: 503 });
+    if (!cfg.qrisMid || !cfg.qrisMerchant || !cfg.city || !cfg.postal || !Number.isSafeInteger(amount)) return Response.json({ configured: false, eligible: true, error: "QRIS PDF belum dikonfigurasi admin." }, { status: 503 });
     const checkoutRef = db.collection("pdfAdvanceCheckouts").doc(user.uid);
     const existingCheckout = await checkoutRef.get();
     const now = Date.now();
@@ -45,7 +48,7 @@ export async function GET(req: Request) {
       await checkoutRef.set(checkout);
     }
     const payable = Number(checkout.amount);
-    return Response.json({ configured: true, alreadyOwned: false, amount: payable, checkoutId: user.uid, expiresAtMs: checkout.expiresAtMs, qris: buildQRIS(payable, cfg as { qrisMid: string; qrisMerchant: string; city: string; postal: string }), pending: null });
+    return Response.json({ configured: true, eligible: true, alreadyOwned: false, amount: payable, checkoutId: user.uid, expiresAtMs: checkout.expiresAtMs, qris: buildQRIS(payable, cfg as { qrisMid: string; qrisMerchant: string; city: string; postal: string }), pending: null });
   } catch (e) { return handleError(e); }
 }
 export async function POST(req: Request) {
@@ -59,6 +62,8 @@ export async function POST(req: Request) {
     const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
     if (!allowed.includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) return Response.json({ error: "Format bukti harus JPG, PNG, WEBP, atau PDF maksimal 5 MB." }, { status: 400 });
     const db = adminDb();
+    const userSnap = await db.collection("users").doc(user.uid).get();
+    if (effectiveLevel(userSnap.data()) !== "vip") return Response.json({ error: "PDF Advance hanya dapat diajukan oleh member VIP aktif." }, { status: 403 });
     const entitlement = await db.collection("pdfEntitlements").doc(user.uid).get();
     if (entitlement.data()?.status === "approved") return Response.json({ error: "PDF Advance sudah aktif di akun Anda." }, { status: 409 });
     const id = randomUUID();
@@ -71,7 +76,9 @@ export async function POST(req: Request) {
         const lockRef = db.collection("pdfPaymentLocks").doc(user.uid);
         const checkoutRef = db.collection("pdfAdvanceCheckouts").doc(user.uid);
         const entitlementRef = db.collection("pdfEntitlements").doc(user.uid);
-        const [lockSnap, checkoutSnap, entitlementSnap] = await Promise.all([tx.get(lockRef), tx.get(checkoutRef), tx.get(entitlementRef)]);
+        const userRef = db.collection("users").doc(user.uid);
+        const [lockSnap, checkoutSnap, entitlementSnap, userSnap] = await Promise.all([tx.get(lockRef), tx.get(checkoutRef), tx.get(entitlementRef), tx.get(userRef)]);
+        if (effectiveLevel(userSnap.data()) !== "vip") return { ok: false, reason: "PDF Advance hanya dapat diajukan oleh member VIP aktif." };
         if (entitlementSnap.data()?.status === "approved") return { ok: false, reason: "PDF Advance sudah aktif di akun Anda." };
         if (lockSnap.exists && lockSnap.data()?.status === "pending") return { ok: false, reason: "Bukti pembayaran sebelumnya masih menunggu review." };
         const checkout = checkoutSnap.data();
