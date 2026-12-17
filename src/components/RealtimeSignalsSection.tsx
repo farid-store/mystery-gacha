@@ -1689,6 +1689,13 @@ export function RealtimeSignalsSection({
                         : { borderLeft: "#2DF5A3", badgeBg: "rgba(45, 245, 163, 0.14)", badgeColor: "#2DF5A3" };
                     const isExpandable = item.source === "History" && Boolean(item.trade);
                     const isSelected = selectedHistoryId === item.id;
+                    const bodyParts = item.body.split(" · ");
+                    const lastBodyPart = bodyParts[bodyParts.length - 1]?.trim().toUpperCase();
+                    const tradeStatus = lastBodyPart === "TP" || lastBodyPart === "SL" ? bodyParts.pop() : "";
+                    const summaryBody = bodyParts.join(" · ").replace(/^Ticket\\s*/i, "");
+                    const statusStyle = tradeStatus.toUpperCase() === "TP"
+                      ? { background: "rgba(45,245,163,.14)", color: "#2DF5A3", border: "1px solid rgba(45,245,163,.28)" }
+                      : { background: "rgba(255,90,115,.13)", color: "#FF8A9B", border: "1px solid rgba(255,90,115,.28)" };
                     const detail = tradeDetail?.trade;
                     const detailRows: [string, string][] = detail ? [
                       ["Ticket", `#${detail.ticket}`],
@@ -1724,33 +1731,36 @@ export function RealtimeSignalsSection({
                             }
                           } : undefined}
                           style={{
-                            padding: "6px 9px",
-                            borderRadius: 8,
+                            padding: "8px 10px",
+                            borderRadius: 9,
                             background: "#14171A",
-                            border: "1px solid rgba(255,255,255,0.06)",
+                            border: "1px solid rgba(255,255,255,0.07)",
                             borderLeft: `3px solid ${accent.borderLeft}`,
                             display: "flex",
                             justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: 6,
+                            alignItems: "flex-start",
+                            gap: 10,
                             cursor: isExpandable ? "pointer" : "default",
                           }}
                         >
-                          <div style={{ minWidth: 0 }}>
+                          <div style={{ minWidth: 0, flex: 1 }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                              <span style={{ fontSize: 9.5, fontWeight: 700, padding: "1px 6px", borderRadius: 4, background: accent.badgeBg, color: accent.badgeColor }}>
+                              <span style={{ fontSize: 9.5, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: accent.badgeBg, color: accent.badgeColor }}>
                                 {item.source}
                               </span>
-                              <b style={{ color: "#F2EFE8", fontSize: 11.5 }}>{item.title}</b>
+                              <b style={{ color: "#F2EFE8", fontSize: 12 }}>{item.title}</b>
+                              {tradeStatus && <span style={{ ...statusStyle, fontSize: 9, fontWeight: 800, padding: "2px 6px", borderRadius: 4, letterSpacing: ".02em" }}>{tradeStatus}</span>}
                             </div>
-                            <span style={{ color: "#A5A7A8", fontSize: 10.5, display: "block", marginTop: 1 }}>
-                              {item.body}
+                            <span style={{ color: "#A5A7A8", fontSize: 11, display: "block", marginTop: 4, lineHeight: 1.45 }}>
+                              {summaryBody}
                             </span>
-                            {isExpandable && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 3, fontSize: 10, color: "#C5A46D" }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H17a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M8 8h8M8 12h5M15 16l2 2 4-4"/></svg>{isSelected ? "Tutup detail" : "Detail"}</span>}
                           </div>
-                          <span style={{ fontSize: 9.5, color: "#A5A7A8", whiteSpace: "nowrap", fontFamily: "var(--font-mono, monospace)" }}>
-                            {formatWibTime(item.at)}
-                          </span>
+                          <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5 }}>
+                            <span style={{ fontSize: 10, color: "#A5A7A8", whiteSpace: "nowrap", fontFamily: "var(--font-mono, monospace)" }}>
+                              {formatWibTime(item.at)}
+                            </span>
+                            {isExpandable && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 7px", borderRadius: 5, border: "1px solid rgba(197,164,109,.25)", background: "rgba(197,164,109,.08)", fontSize: 10, fontWeight: 700, color: "#C5A46D" }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H17a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M8 8h8M8 12h5M15 16l2 2 4-4"/></svg>{isSelected ? "Tutup" : "Detail"}</span>}
+                          </div>
                         </div>
                         {isSelected && (
                           <div style={{ marginTop: 5, padding: 9, borderRadius: 8, background: "#101214", border: "1px solid rgba(197,164,109,.22)" }}>
@@ -1760,17 +1770,18 @@ export function RealtimeSignalsSection({
                               <div style={{ color: "#FF8A9B", fontSize: 12 }}>{tradeDetailError}</div>
                             ) : detail ? (
                               <>
-                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(105px,1fr))", gap: 7 }}>
-                                  {detailRows.map(([label, value]) => (
-                                    <div key={label} style={{ padding: "6px 7px", borderRadius: 7, background: "#181C20", border: "1px solid rgba(255,255,255,.05)" }}>
-                                      <span style={{ display: "block", fontSize: 9.5, color: "#858B91", marginBottom: 3 }}>{label}</span>
-                                      <b style={{ display: "block", fontSize: 11.5, color: label === "Net P/L" ? (detail.netProfit >= 0 ? "#2DF5A3" : "#FF5A73") : "#F2EFE8", overflowWrap: "anywhere" }}>{value}</b>
-                                    </div>
-                                  ))}
-                                </div>
-                                <div style={{ marginTop: 9 }}>
-                                  <div style={{ color: "#F2EFE8", fontSize: 10.5, fontWeight: 700, marginBottom: 6, display: "flex", alignItems: "center", gap: 5 }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg>CHART REPLAY</div>
-                                  <TradeReplayChart key={detail.ticket} bars={tradeDetail?.bars ?? []} trade={detail} />
+                                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, .92fr) minmax(0, 1.08fr)", alignItems: "start", gap: 8 }}>
+                                  <div style={{ minWidth: 0 }}>
+                                    <TradeReplayChart key={detail.ticket} bars={tradeDetail?.bars ?? []} trade={detail} />
+                                  </div>
+                                  <div style={{ minWidth: 0, display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 5 }}>
+                                    {detailRows.map(([label, value]) => (
+                                      <div key={label} style={{ minWidth: 0, padding: "5px 6px", borderRadius: 6, background: "#181C20", border: "1px solid rgba(255,255,255,.05)" }}>
+                                        <span style={{ display: "block", fontSize: 8.5, color: "#858B91", marginBottom: 2, lineHeight: 1.25 }}>{label}</span>
+                                        <b style={{ display: "block", fontSize: 10, lineHeight: 1.35, color: label === "Net P/L" ? (detail.netProfit >= 0 ? "#2DF5A3" : "#FF5A73") : "#F2EFE8", overflowWrap: "anywhere" }}>{value}</b>
+                                      </div>
+                                    ))}
+                                  </div>
                                 </div>
                               </>
                             ) : (
