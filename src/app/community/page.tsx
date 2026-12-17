@@ -19,14 +19,14 @@ export default function CommunityPage() {
   async function replyComment(p:Post,c:{id:string}){const key=p.id+":"+c.id;if(!user||!reply[key]?.trim())return;await apiFetch(user,"/api/community/posts/"+p.id,{method:"POST",body:JSON.stringify({action:"reply",commentId:c.id,body:reply[key]})});setReply({...reply,[key]:""});await load();}
   async function reportContent(targetType:"post"|"comment",postId:string,commentId?:string){if(!user)return;const detail=window.prompt("Jelaskan alasan laporan (maksimal 500 karakter):");if(detail===null||!detail.trim())return;const ok=window.confirm("Kirim laporan ini ke tim moderasi?");if(!ok)return;await apiFetch(user,"/api/community/reports",{method:"POST",body:JSON.stringify({targetType,postId,commentId,reason:"other",detail})});window.alert("Laporan terkirim. Terima kasih sudah membantu menjaga komunitas.");}
   return <div className="community-shell">
-    <div className="community-topline"><div className="community-brand"><span className="community-brand-mark">GB</span><div><b>Community</b><small>Golden Break Capital</small></div></div><div className="community-top-actions"><Link href="/community/discover" aria-label="Cari member"><Icon name="search" size={19}/></Link><Link href="/notifications" aria-label="Notifikasi"><Icon name="bell" size={19}/></Link><Link href="/community/settings" aria-label="Pengaturan"><Icon name="sliders" size={19}/></Link></div></div>
+    <div className="community-topline"><div className="community-brand"><span className="community-brand-mark">GB</span><div><b>Community</b><small>Trader network</small></div></div><div className="community-top-actions"><Link href="/notifications" aria-label="Notifikasi" title="Notifikasi"><Icon name="bell" size={19}/></Link></div></div>
     <div className="community-layout">
       <aside className="community-left">
         <div className="community-nav-card">
           <div className="community-nav-title">MENU KOMUNITAS</div>
           <Link className="community-nav-item active" href="/community"><Icon name="home" size={19}/> <span>Beranda</span></Link>
-          <Link className="community-nav-item" href="/community/discover"><Icon name="search" size={19}/> <span>Jelajahi member</span></Link>
-          <Link className="community-nav-item" href="/community/requests"><Icon name="users" size={19}/> <span>Permintaan follow</span></Link>
+          <Link className="community-nav-item" href="/community/discover"><Icon name="search" size={19}/> <span>Temukan trader</span></Link>
+          <Link className="community-nav-item" href="/community/requests"><Icon name="users" size={19}/> <span>Koneksi & permintaan</span></Link>
           <Link className="community-nav-item" href="/community/settings"><Icon name="sliders" size={19}/> <span>Pengaturan sosial</span></Link>
           <div className="community-nav-divider"/>
           <Link className="community-nav-item" href="/"><Icon name="home" size={19}/> <span>Kembali ke website</span></Link>
@@ -34,7 +34,7 @@ export default function CommunityPage() {
         <div className="community-side-note"><span className="community-online-dot"/> <b>Ruang berbagi trader</b><p>Diskusi, ide, dan perjalanan trading dalam satu tempat.</p></div>
       </aside>
       <main className="community-main">
-        <header className="community-heading"><div><span className="community-eyebrow">GOLDEN BREAK COMMUNITY</span><h1>Community Hub</h1><p>Tempat berbagi insight, setup, dan perjalanan trading.</p></div><Link className="community-create-shortcut" href="/community/discover"><Icon name="users" size={17}/> Temukan trader</Link></header>
+        <header className="community-heading"><div><span className="community-eyebrow">GOLDEN BREAK COMMUNITY</span><h1>Community Hub</h1><p>Tempat berbagi insight, setup, dan perjalanan trading.</p></div></header>
         {!user ? <section className="community-login-card"><div className="community-login-icon"><Icon name="users" size={28}/></div><h2>Gabung dalam percakapan</h2><p>Masuk untuk berbagi insight dan terhubung dengan komunitas.</p><button className="btn btn-primary" onClick={login}>Masuk ke akun</button></section> : <>
           <section className="community-composer-v2">
             <div className="community-composer-head"><div className="community-avatar-placeholder"><Icon name="user" size={20}/></div><div><b>Apa yang sedang kamu pikirkan?</b><span>Bagikan insight atau cerita trading-mu.</span></div></div>
@@ -61,7 +61,7 @@ export default function CommunityPage() {
       <aside className="community-right">
         <section className="community-right-card"><span className="community-right-kicker">COMMUNITY GUIDELINES</span><h3>Bangun ruang diskusi yang sehat.</h3><p>Bagikan pengalaman, hargai sudut pandang lain, dan jaga diskusi tetap konstruktif.</p><div className="community-guideline-row"><Icon name="check" size={16}/> Berbagi dengan sopan</div><div className="community-guideline-row"><Icon name="check" size={16}/> Hindari spam dan promosi menyesatkan</div><div className="community-guideline-row"><Icon name="check" size={16}/> Laporkan konten bermasalah</div></section>
         <section className="community-right-card community-help-card"><div className="community-help-icon"><Icon name="shield-check" size={21}/></div><b>Komunitas dijaga bersama</b><p>Postingan langsung tampil. Tim admin memantau laporan dan mengambil tindakan bila diperlukan.</p><Link href="/community/settings">Atur privasi akun <Icon name="arrow-right" size={14}/></Link></section>
-        <div className="community-footer-links"><Link href="/community/settings">Privasi</Link><Link href="/support">Bantuan</Link><span>© Golden Break Capital</span></div>
+        <div className="community-footer-links"><Link href="/community/settings">Privasi</Link><Link href="/support">Bantuan</Link><span>© Golden Break</span></div>
       </aside>
     </div>
     <nav className="community-mobile-nav"><Link className="active" href="/community"><Icon name="home" size={20}/>Beranda</Link><Link href="/community/discover"><Icon name="search" size={20}/>Jelajahi</Link><Link href="/community/requests"><Icon name="users" size={20}/>Koneksi</Link><Link href="/community/settings"><Icon name="user" size={20}/>Profil</Link></nav>

@@ -504,3 +504,67 @@ details[open] > summary { color: var(--text); margin-bottom: 12px; }
   .pdf-module-page .pdf-material-card { padding: 16px; }
   .pdf-module-page .pdf-material-card .row:not(.space) { flex-wrap: wrap; }
 }
+
+
+/* Community refresh: consistent social navigation, denser layout and mobile spacing. */
+body:has(.community-shell) .gb-header,body:has(.community-shell) .gb-tabbar,
+body:has(.community-subpage) .gb-header,body:has(.community-subpage) .gb-tabbar{display:none!important}
+.gb-shell:has(.community-shell) .gb-footer,.gb-shell:has(.community-subpage) .gb-footer{display:none!important}
+.gb-shell:has(.community-shell) .gb-main,.gb-shell:has(.community-subpage) .gb-main{width:100%;max-width:none;margin:0;padding:0;min-width:0}
+.community-shell{padding-bottom:72px}
+.community-topline{height:58px;padding-inline:max(18px,calc((100vw - 1280px)/2))}
+.community-brand{gap:9px}.community-brand-mark{width:32px;height:32px;border-radius:9px}.community-brand small{font-size:9px;margin-top:1px}
+.community-top-actions{gap:0}.community-top-actions a{width:36px;height:36px}
+.community-heading{margin-bottom:18px}.community-heading h1{font-size:25px}.community-create-shortcut{display:none}
+.community-layout{padding-top:20px;gap:22px;grid-template-columns:210px minmax(0,680px) 250px}
+.community-left,.community-right{top:82px}
+.community-mobile-nav{min-height:54px;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.community-mobile-nav a{gap:3px;font-size:10px}
+.community-subpage{min-height:100vh;color:#eef1f6;background:#0b0e14;padding-bottom:72px}
+.community-subnav{height:58px;display:flex;align-items:center;gap:20px;padding:0 max(18px,calc((100vw - 1160px)/2));position:sticky;top:0;z-index:30;background:rgba(12,16,23,.96);border-bottom:1px solid #202b39;backdrop-filter:blur(16px)}
+.community-subnav-brand{display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:13px}
+.community-subnav-brand span{width:29px;height:29px;display:grid;place-items:center;border-radius:8px;color:#111720;background:linear-gradient(145deg,#d8b66a,#87652c);font-size:10px;font-weight:900}
+.community-subnav nav{display:flex;align-items:center;gap:5px;flex:1}
+.community-subnav nav a{display:flex;align-items:center;gap:7px;padding:8px 11px;border-radius:9px;color:#94a1b3;font-size:11px;font-weight:650}
+.community-subnav nav a:hover,.community-subnav nav a.active{color:#e8d09a;background:#1a2635}
+.community-subnav-bell{width:34px;height:34px;display:grid;place-items:center;border:1px solid #293546;border-radius:50%;color:#bdc8d7}
+.community-subpage-content{max-width:980px;margin:0 auto;padding:28px 22px 40px;gap:24px}
+.community-subpage-content .gb-pagehead{max-width:100%;gap:7px}
+.community-subpage-content .gb-pagehead h1{color:#f0f3f8;font-size:clamp(24px,3vw,31px);letter-spacing:-.035em}
+.community-subpage-content .gb-pagehead p{color:#8e9bad;font-size:13px;line-height:1.6}
+.community-subpage-content .gb-eyebrow{color:#c8aa6b;font-size:10px}
+.community-subpage-content .gb-link{color:#d4b675;font-size:12px}
+.community-subpage-content .gb-panel{min-width:0;padding:20px;border:1px solid #263345;border-radius:15px;background:#111a27;box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.community-subpage-content .field{display:grid;gap:7px;color:#c5cfdd;font-size:12px;font-weight:650}
+.community-subpage-content input:not([type=checkbox]),.community-subpage-content textarea,.community-subpage-content select{width:100%;min-width:0;background:#0d1520;color:#e7edf5;border:1px solid #2b3a4d;border-radius:9px;padding:11px 12px;font:inherit}
+.community-subpage-content input:focus,.community-subpage-content textarea:focus,.community-subpage-content select:focus{outline:2px solid rgba(198,164,95,.22);border-color:#9d824e}
+.community-subpage-content .gb-muted,.community-subpage-content small{color:#8290a3;font-size:11px}
+.community-subpage-content .gb-form{gap:16px}
+.community-subpage-content .gb-panel-head{padding-bottom:10px;border-bottom:1px solid #273446;color:#e5ebf3}
+.community-subpage-content .row.space{padding:10px 0;border-bottom:1px solid #263345}
+.community-subpage-content .gb-note{background:#0e1722;border-color:#2b394b;color:#91a0b3;font-size:11px}
+.community-subpage-content .community-person{padding:15px 0;border-bottom:1px solid #263345;align-items:center}
+.community-subpage-content .community-person:last-child{border-bottom:0}
+.community-subpage-content .community-person p{color:#8d9bae;font-size:12px;margin-top:5px}
+.community-subpage-content .gb-pagehead .row{gap:16px;flex-wrap:wrap}
+.community-subpage-content .community-feed{gap:12px}
+.community-subpage-content .community-post{padding:16px;gap:12px}
+.community-subpage-content .community-post p{color:#dce3ec;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.community-subpage-content .community-post-images{grid-template-columns:repeat(3,minmax(0,1fr))}
+.community-subpage-content .btn{border-radius:9px}
+.community-subpage-content .gb-empty{background:#111a27;border-color:#2a394c;color:#93a1b4}
+@media(max-width:700px){
+ .community-shell{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+ .community-topline{height:52px;padding:0 13px}.community-brand-mark{width:29px;height:29px}
+ .community-layout{padding:14px 11px 22px}.community-heading{margin:2px 2px 14px}.community-heading h1{font-size:22px}
+ .community-subpage{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+ .community-subnav{height:50px;padding:0 13px;justify-content:space-between}.community-subnav nav{display:none}.community-subnav-bell{width:32px;height:32px}
+ .community-subpage-content{padding:18px 12px 26px;gap:17px}
+ .community-subpage-content .gb-pagehead h1{font-size:24px}.community-subpage-content .gb-panel{padding:15px;border-radius:13px}
+ .community-subpage-content .gb-form{gap:13px}.community-subpage-content .row.space{align-items:center;gap:10px}
+ .community-subpage-content .community-person{align-items:flex-start}
+ .community-subpage-content .community-post-images{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .community-mobile-nav{min-height:52px;grid-template-columns:repeat(4,minmax(0,1fr));padding:5px 5px calc(5px + env(safe-area-inset-bottom))}
+ .community-mobile-nav a{min-width:0;font-size:9px}
+}
+@media(max-width:360px){.community-mobile-nav a{font-size:8px}.community-subpage-content{padding-inline:9px}}

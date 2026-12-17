@@ -2624,3 +2624,13 @@ details[open] > summary { color: #e9c46b; }
 /* Partner banner images use their original aspect ratio on every breakpoint */
 .gb-partner-ad-media { aspect-ratio: auto !important; height: auto; max-height: 320px; }
 .gb-partner-ad-media img { width: 100%; height: auto; max-height: 320px; object-fit: contain; }
+
+
+/* Compact footer: preserve navigation and risk notice without oversized empty space. */
+.gb-footer{margin-top:22px}
+.gb-footer-inner{padding:24px 24px;gap:22px}
+.gb-footer-brand p{margin-top:6px;font-size:12px;line-height:1.5}
+.gb-footer-links{gap:7px;font-size:12px}
+.gb-footer-note p{margin-top:6px;font-size:11px;line-height:1.55}
+@media(max-width:900px){.gb-footer-inner{grid-template-columns:1fr 1fr;gap:16px;padding:20px 16px}.gb-footer-note{grid-column:1/-1}}
+@media(max-width:520px){.gb-footer-inner{grid-template-columns:1fr 1fr;gap:12px;padding:17px 13px}.gb-footer-brand p{font-size:10px}.gb-footer-links{font-size:11px;gap:6px}.gb-footer-links b,.gb-footer-note b{font-size:10px}.gb-footer-note p{font-size:10px;line-height:1.5}}
