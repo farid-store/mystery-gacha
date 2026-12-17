@@ -5,6 +5,29 @@ import { readJson, str, bad } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
+export async function GET(req: Request) {
+  try {
+    const decoded = await requireUser(req);
+    const token = new URL(req.url).searchParams.get("token")?.trim() || "";
+    if (!token || token.length > 512) {
+      return NextResponse.json({ error: "FCM Token tidak valid." }, { status: 400 });
+    }
+
+    const snap = await adminDb().collection("users").doc(decoded.uid).get();
+    const data = snap.data() ?? {};
+    const tokens = Array.isArray(data.fcmTokens)
+      ? data.fcmTokens.filter((value): value is string => typeof value === "string")
+      : [];
+
+    return NextResponse.json({
+      registered: tokens.includes(token),
+      pushEnabled: data.pushEnabled === true,
+    });
+  } catch (e) {
+    return handleError(e);
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const decoded = await requireUser(req);
