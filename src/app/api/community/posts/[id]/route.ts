@@ -7,12 +7,21 @@ import { notifyUser } from "@/lib/server/notifications";
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
+async function canViewPost(db: FirebaseFirestore.Firestore, viewerUid: string, post: FirebaseFirestore.DocumentData) {
+  if (post.authorUid === viewerUid) return true;
+  const profile = (await db.collection("communityProfiles").doc(String(post.authorUid)).get()).data() ?? {};
+  if (profile.visibility !== "private") return true;
+  const follow = await db.collection("communityFollows").doc(viewerUid + "_" + String(post.authorUid)).get();
+  return follow.data()?.status === "active";
+}
+
 export async function POST(req: Request, ctx: Ctx) {
   try {
     const user = await requireUser(req), { id } = await ctx.params, body = await readJson(req);
     const db = adminDb(), postRef = db.collection("communityPosts").doc(id), postSnap = await postRef.get();
     if (!postSnap.exists || postSnap.data()?.status !== "active") return new Response("Postingan tidak ditemukan.", { status: 404 });
     const post = postSnap.data()!;
+    if (!(await canViewPost(db, user.uid, post))) return new Response("Anda tidak memiliki akses ke postingan ini.", { status: 403 });
     if (body.action === "like") {
       const likeRef = postRef.collection("likes").doc(user.uid);
       const result = await db.runTransaction(async tx => {
@@ -25,18 +34,35 @@ export async function POST(req: Request, ctx: Ctx) {
       if (result && post.authorUid !== user.uid) await notifyUser({ userId: post.authorUid, title: "Postingan disukai", body: "Seseorang menyukai postingan komunitas Anda.", category: "community", preferenceKey: "notifyLikes", deepLink: "/community" });
       return Response.json({ ok: true, liked: true });
     }
+    const text = str(body.body, 1000, body.action === "reply" ? "Balasan" : "Komentar");
+    const profile = (await db.collection("communityProfiles").doc(user.uid).get()).data() ?? {};
+    const nickname = profile.nickname ?? user.name ?? "Member", now = new Date().toISOString();
     if (body.action === "comment") {
-      const text = str(body.body, 1000, "Komentar");
-      const profile = (await db.collection("communityProfiles").doc(user.uid).get()).data() ?? {};
-      const ref = postRef.collection("comments").doc(), now = new Date().toISOString();
+      const ref = postRef.collection("comments").doc();
       await db.runTransaction(async tx => {
         const latest = await tx.get(postRef);
         if (!latest.exists || latest.data()?.status !== "active") throw new Response("Postingan tidak tersedia.", { status: 404 });
-        tx.create(ref, { authorUid: user.uid, nickname: profile.nickname ?? user.name ?? "Member", body: text, createdAt: now });
+        tx.create(ref, { authorUid: user.uid, nickname, body: text, createdAt: now });
         tx.update(postRef, { commentCount: FieldValue.increment(1), updatedAt: now });
       });
       if (post.authorUid !== user.uid) await notifyUser({ userId: post.authorUid, title: "Komentar baru", body: text.slice(0, 120), category: "community", preferenceKey: "notifyComments", deepLink: "/community" });
       return Response.json({ ok: true, id: ref.id });
+    }
+    if (body.action === "reply") {
+      const commentId = str(body.commentId, 128, "Komentar tujuan");
+      const commentRef = postRef.collection("comments").doc(commentId), replyRef = commentRef.collection("replies").doc();
+      const parent = await commentRef.get();
+      if (!parent.exists) return new Response("Komentar tujuan tidak ditemukan.", { status: 404 });
+      await db.runTransaction(async tx => {
+        const [latestPost, latestComment] = await Promise.all([tx.get(postRef), tx.get(commentRef)]);
+        if (!latestPost.exists || latestPost.data()?.status !== "active" || !latestComment.exists) throw new Response("Komentar tidak tersedia.", { status: 404 });
+        tx.create(replyRef, { authorUid: user.uid, nickname, body: text, createdAt: now });
+        tx.update(postRef, { commentCount: FieldValue.increment(1), updatedAt: now });
+      });
+      const parentUid = String(parent.data()?.authorUid ?? "");
+      const recipient = parentUid && parentUid !== user.uid ? parentUid : String(post.authorUid);
+      if (recipient && recipient !== user.uid) await notifyUser({ userId: recipient, title: "Balasan komentar baru", body: text.slice(0, 120), category: "community", preferenceKey: "notifyComments", deepLink: "/community" });
+      return Response.json({ ok: true, id: replyRef.id });
     }
     return new Response("Aksi tidak dikenal.", { status: 400 });
   } catch (e) { return handleError(e); }
@@ -48,7 +74,7 @@ export async function DELETE(req: Request, ctx: Ctx) {
     const ref = db.collection("communityPosts").doc(id), likeRef = ref.collection("likes").doc(user.uid);
     await db.runTransaction(async tx => {
       const [post, like] = await Promise.all([tx.get(ref), tx.get(likeRef)]);
-      if (!post.exists) throw new Response("Postingan tidak ditemukan.", { status: 404 });
+      if (!post.exists || post.data()?.status !== "active") throw new Response("Postingan tidak ditemukan.", { status: 404 });
       if (like.exists) {
         tx.delete(likeRef);
         tx.update(ref, { likeCount: FieldValue.increment(-1), updatedAt: new Date().toISOString() });

@@ -19,12 +19,17 @@ export async function GET(req: Request) {
         doc.ref.collection("likes").doc(user.uid).get(),
         doc.ref.collection("comments").orderBy("createdAt", "desc").limit(3).get(),
       ]);
+      const commentItems = await Promise.all(comments.docs.map(async c => {
+        const replies = await c.ref.collection("replies").orderBy("createdAt", "asc").limit(5).get();
+        return { id: c.id, body: c.data().body, authorUid: c.data().authorUid, nickname: c.data().nickname ?? "Member", createdAt: c.data().createdAt,
+          replies: replies.docs.map(r => ({ id: r.id, body: r.data().body, authorUid: r.data().authorUid, nickname: r.data().nickname ?? "Member", createdAt: r.data().createdAt })) };
+      }));
       items.push({
         id: doc.id, body: post.body, type: post.type, createdAt: post.createdAt,
         likeCount: Number(post.likeCount ?? 0), commentCount: Number(post.commentCount ?? 0),
         liked: like.exists, authorUid: post.authorUid, imageKeys: Array.isArray(post.imageKeys) ? post.imageKeys.slice(0, 3) : [],
         author: { nickname: profile.nickname ?? post.authorNickname ?? "Member", username: profile.username ?? "" },
-        comments: comments.docs.map(c => ({ id: c.id, body: c.data().body, authorUid: c.data().authorUid, nickname: c.data().nickname ?? "Member", createdAt: c.data().createdAt })),
+        comments: commentItems,
       });
       if (items.length >= 20) break;
     }

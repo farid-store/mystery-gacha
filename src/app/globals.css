@@ -394,3 +394,9 @@ details[open] > summary { color: var(--text); margin-bottom: 12px; }
 .community-image-preview img,.community-post-images img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;border:1px solid var(--gb-border,rgba(255,255,255,.12))}
 .community-post-images img{cursor:zoom-in}
 @media(max-width:640px){.community-image-preview,.community-post-images{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+/* Community nested comment thread */
+.community-replies{margin:8px 0 8px 14px;padding-left:12px;border-left:2px solid var(--gb-border,rgba(255,255,255,.12));display:flex;flex-direction:column;gap:7px}
+.community-reply{margin:0;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.06)}
+.community-comment>.row{margin-top:8px;gap:8px}
+.community-comment>.row input{min-width:0;flex:1}

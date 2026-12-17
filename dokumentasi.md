@@ -1853,3 +1853,12 @@ DM sengaja belum dibuka. Pengaturan `dmPolicy` baru menyimpan preferensi akun. P
 - Relasi follower menggunakan dokumen `communityFollows/{followerUid}_{followingUid}` dengan status `pending` atau `active`.
 - Feed dan media privat kini memeriksa status follow aktif sebelum menampilkan konten profil private.
 - Catatan operasional: query agregasi follower dan query daftar postingan perlu diperiksa terhadap Firestore indexes pada deploy; persetujuan follow dan akses konten perlu diuji dengan dua akun berbeda.
+
+
+## Community Hub — Balasan komentar (17 Desember 2026)
+- Komentar mendukung balasan satu tingkat melalui subcollection `comments/{commentId}/replies/{replyId}`.
+- Counter komentar postingan menghitung komentar dan balasan.
+- Notifikasi balasan dikirim ke penulis komentar asal; jika penulis balasan membalas komentarnya sendiri, notifikasi diarahkan ke pemilik postingan (selama bukan akun yang sama).
+- API interaksi memeriksa status postingan dan akses profil private sebelum like, komentar, atau balasan.
+- Feed menampilkan hingga 3 komentar terbaru dan hingga 5 balasan awal untuk setiap komentar yang ditampilkan.
+- Batasan: belum ada pagination thread, edit/hapus komentar, report, rate limiting khusus, atau uji multi-akun. Komentar lama yang memiliki balasan lebih banyak dari batas tampilan tidak hilang dari database.
