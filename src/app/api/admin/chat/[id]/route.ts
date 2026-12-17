@@ -15,7 +15,9 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     if (!snap.exists) return new Response("Percakapan tidak ditemukan.", { status: 404 });
     const messages = await ref.collection("messages").orderBy("createdAt", "asc").limit(300).get();
     await ref.update({ adminUnread: false });
-    return Response.json({ chat: { id, ...snap.data() }, messages: messages.docs.map((d) => ({ id: d.id, ...d.data() })) });
+    const data = snap.data()!;
+    const { guestTokenHash: _privateGuestTokenHash, ...safeChat } = data;
+    return Response.json({ chat: { id, ...safeChat }, messages: messages.docs.map((d) => ({ id: d.id, ...d.data() })) });
   } catch (e) { return handleError(e); }
 }
 

@@ -38,6 +38,8 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [ibPending, setIbPending] = useState(0);
   const [supportOpen, setSupportOpen] = useState(0);
+  const [chatOpen, setChatOpen] = useState(0);
+  const [chatUnread, setChatUnread] = useState(0);
   const user = a.status === "admin" ? a.user : null;
 
   useEffect(() => {
@@ -48,6 +50,9 @@ export default function DashboardPage() {
       .catch(() => {});
     apiFetch<{ openCount: number }>(user, "/api/admin/support")
       .then((d) => setSupportOpen(d.openCount))
+      .catch(() => {});
+    apiFetch<{ openCount: number; unreadCount: number }>(user, "/api/admin/chat")
+      .then((d) => { setChatOpen(d.openCount); setChatUnread(d.unreadCount); })
       .catch(() => {});
   }, [user]);
 
@@ -82,6 +87,12 @@ export default function DashboardPage() {
         <Link href="/dashboard/ib" className="alert row space">
           <b><Icon name="link" size={16} /> {ibPending} akun broker menunggu verifikasi</b>
           <span className="btn btn-sm btn-primary">Periksa sekarang</span>
+        </Link>
+      )}
+      {chatOpen > 0 && (
+        <Link href="/dashboard/chat" className="alert row space">
+          <b><Icon name="info" size={16} /> {chatUnread} pesan baru · {chatOpen} percakapan live chat terbuka</b>
+          <span className="btn btn-sm btn-primary">Balas chat</span>
         </Link>
       )}
       {supportOpen > 0 && (
