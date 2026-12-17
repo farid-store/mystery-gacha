@@ -1,5 +1,5 @@
 import "server-only";
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 let client: S3Client | null = null;
 function config() {
@@ -33,6 +33,24 @@ export async function getPrivateObject(key: string) {
 }
 export async function getPrivatePdf(key: string) { return getPrivateObject(key); }
 export async function deletePrivatePdf(key: string) {
+  const c = config();
+  await r2().send(new DeleteObjectCommand({ Bucket: c.bucket, Key: safeKey(key) }));
+}
+
+export async function listPrivateObjects(maxKeys = 500) {
+  const c = config();
+  const result = await r2().send(new ListObjectsV2Command({ Bucket: c.bucket, MaxKeys: Math.min(1000, Math.max(1, maxKeys)) }));
+  return {
+    truncated: Boolean(result.IsTruncated),
+    items: (result.Contents ?? []).map((item) => ({
+      key: String(item.Key ?? ""),
+      size: Number(item.Size ?? 0),
+      lastModified: item.LastModified?.toISOString() ?? "",
+      etag: String(item.ETag ?? "").replaceAll('"', ""),
+    })).filter((item) => item.key),
+  };
+}
+export async function deletePrivateObject(key: string) {
   const c = config();
   await r2().send(new DeleteObjectCommand({ Bucket: c.bucket, Key: safeKey(key) }));
 }
