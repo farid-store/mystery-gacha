@@ -9,7 +9,7 @@ export async function GET(req: Request) {
       id: d.id, userId: x.userId ?? null, userName: x.userName ?? "Pengunjung", userEmail: x.userEmail ?? null,
       status: x.status, lastMessage: x.lastMessage ?? "", messageCount: x.messageCount ?? 0,
       adminUnread: x.adminUnread === true, assignedAdminUid: x.assignedAdminUid ?? null,
-      assignedAdminName: x.assignedAdminName ?? null, createdAt: x.createdAt, updatedAt: x.updatedAt,
+      assignedAdminName: x.assignedAdminName ?? null, convertedTicketId: x.convertedTicketId ?? null, createdAt: x.createdAt, updatedAt: x.updatedAt,
     }; });
     const adminSnap = await db.collection("chatPresence").get();
     const admins = adminSnap.docs.map((d) => ({ uid: d.id, name: d.data().name ?? "Admin" }));
