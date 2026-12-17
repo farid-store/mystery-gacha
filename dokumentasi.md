@@ -7,6 +7,7 @@
 - Repository: https://github.com/farid-store/mystery-gacha
 - Website yang diminta: https://golden-break-capital.vercel.app/
 - Branch yang diperiksa: `main`
+- Snapshot source code: commit `d6a1ed672cdecd3c029946485f49283bacdbcf93` (17 Desember 2026)
 - Framework: Next.js 15.5.7, React 19, TypeScript 5.6
 - Database / Auth: Firebase Authentication, Cloud Firestore, Firebase Admin SDK
 - Deployment target yang tersirat dari konfigurasi: Vercel / Next.js runtime
@@ -620,13 +621,55 @@ State tracking disimpan di dokumen Firestore `system/vipSignalTracker`. Feed ale
 
 ### 10.4 Push notification
 
-- Browser mendaftarkan `/firebase-messaging-sw.js`.
-- Client meminta izin Notification dan mengambil FCM token menggunakan VAPID key.
-- Token disimpan melalui endpoint member push-token.
-- Admin/cron dapat memicu sinkronisasi atau push.
-- Service worker menangani pesan di background.
+#### Alur aktivasi perangkat
 
-Pada iOS, implementasi client mensyaratkan web app ditambahkan ke Home Screen sebelum push diaktifkan.
+1. Komponen `src/components/RealtimeSignalsSection.tsx` menyediakan kontrol **Aktifkan Notif** untuk akun yang memenuhi entitlement VIP.
+2. Fungsi `requestVipFcmToken()` di `src/lib/firebase/client.ts` memeriksa dukungan browser, meminta izin `Notification`, mendaftarkan `/firebase-messaging-sw.js` pada scope `/`, menunggu Service Worker aktif, lalu meminta token melalui Firebase `getToken()` dengan `NEXT_PUBLIC_FIREBASE_VAPID_KEY` dan registration yang sama.
+3. Client mengirim token ke `POST /api/member/push-token`.
+4. Server menyimpan `pushEnabled: true` dan menambahkan token memakai `FieldValue.arrayUnion` pada dokumen `users/{uid}`. Token perangkat lain yang sudah terdaftar tidak ditimpa.
+5. Saat push dimatikan, `DELETE /api/member/push-token` dapat menghapus token perangkat yang diberikan dengan `FieldValue.arrayRemove` dan mengubah `pushEnabled` menjadi `false`.
+
+#### Jalur pengiriman
+
+- **Test seluruh member/level:** `POST /api/admin/notifications/test`. Endpoint memerlukan admin, membuat satu dokumen inbox broadcast ketika target `all`, membaca user dengan `pushEnabled == true`, menerapkan filter level bila dipilih, menggabungkan token duplikat, lalu mengirim batch maksimal 500 token menggunakan Firebase Admin `sendEachForMulticast()`.
+- **Notifikasi admin biasa:** `POST /api/admin/notifications`. Dokumen notifikasi disimpan ke koleksi `notifications`; browser push dikirim bila `sendPush === true`.
+- **Push sinyal manual admin:** `POST /api/admin/push-signal`.
+- **Tes perangkat VIP:** `POST /api/member/test-push`.
+- **Sinyal VIP otomatis:** `src/lib/vipSignalEngine.ts` mengantrekan event pada `vipSignalPushQueue`, lalu mengirim push melalui Firebase Admin. Retry dan status antrean tetap dikelola oleh engine tersebut.
+
+Endpoint pengiriman menghapus token hanya jika Firebase mengembalikan error token yang memang tidak valid/tidak terdaftar. Perubahan push ini tidak mengubah struktur koleksi atau menghapus dokumen Firestore.
+
+#### Format payload dan penanganan browser
+
+Pengiriman Web Push yang diperbarui mengirim:
+- `data` berisi `title`, `body`, `url`, dan `tag` untuk handler aplikasi.
+- `webpush.notification` berisi judul, isi, ikon, badge, tag, serta `data.url` untuk tampilan notifikasi background.
+- Path tujuan disimpan pada payload notifikasi, bukan memakai `fcmOptions.link` relatif seperti `/` atau `/notifications`.
+
+Service Worker `public/firebase-messaging-sw.js`:
+- Menerima payload JSON dan fallback teks biasa.
+- Membaca field dari bentuk `data`, `notification`, maupun root payload.
+- Memvalidasi URL agar klik notifikasi hanya menuju origin website yang sama.
+- Memanggil `showNotification()` dan mencatat error tampil ke console Service Worker.
+- Menangani klik notifikasi dengan membuka/fokus tab website.
+
+Saat halaman website sedang aktif, `src/components/PushMessageHandler.tsx` memakai Firebase `onMessage()` dan menampilkan notifikasi melalui registration Service Worker yang siap.
+
+**Penting untuk diagnosis:** angka `sentCount` / “FCM diterima” adalah jumlah pesan yang diterima oleh layanan FCM untuk diproses, bukan bukti bahwa perangkat benar-benar menerima event push atau menampilkan notifikasi. Status tampil harus diuji di browser/perangkat tujuan.
+
+Pada iOS, implementasi client mensyaratkan web app ditambahkan ke Home Screen dan dibuka dari Home Screen sebelum push diaktifkan.
+
+#### Perubahan payload pada commit 17 Desember 2026
+
+Commit `d6a1ed672cdecd3c029946485f49283bacdbcf93` memperbarui enam file:
+- `public/firebase-messaging-sw.js`
+- `src/app/api/admin/notifications/test/route.ts`
+- `src/app/api/admin/notifications/route.ts`
+- `src/app/api/admin/push-signal/route.ts`
+- `src/app/api/member/test-push/route.ts`
+- `src/lib/vipSignalEngine.ts`
+
+Tujuannya menyamakan format payload data dan Web Push notification serta memperkuat parsing payload Service Worker. Perubahan ini memperbaiki format pengiriman yang sebelumnya menyertakan `fcmOptions.link` dengan path relatif. Namun, commit saja tidak membuktikan masalah pengiriman di seluruh browser telah selesai; hasil tetap harus diverifikasi setelah deployment.
 
 ---
 
@@ -1463,6 +1506,13 @@ Pada Git tree yang diperiksa:
 ### Realtime / PWA
 - [ ] User expired tidak lagi menerima VIP push.
 - [ ] User Verified hanya menerima data yang memang termasuk entitlement Verified.
+- [ ] Aktivasi push menghasilkan token FCM dan menyimpannya pada `users/{uid}.fcmTokens`.
+- [ ] Dua perangkat pada satu akun tetap memiliki token masing-masing setelah aktivasi ulang di salah satu perangkat.
+- [ ] Test push admin membuat inbox broadcast saat target `all` dan menampilkan ringkasan token eligible, sent, failed, serta failure reason.
+- [ ] Test push admin benar-benar menampilkan notifikasi pada setiap perangkat tujuan; jangan menyimpulkan delivery hanya dari `sentCount`.
+- [ ] Test perangkat VIP menampilkan notifikasi pada perangkat yang meminta tes.
+- [ ] Pesan foreground dan background sama-sama menampilkan notifikasi tanpa duplikasi.
+- [ ] Klik notifikasi membuka route internal yang sesuai.
 - [ ] Invalid FCM token dibersihkan.
 - [ ] Cron tanpa secret ditolak.
 - [ ] Cron paralel tidak menggandakan alert.
@@ -1495,5 +1545,14 @@ Jangan mengirim private key, service account JSON, PIN, owner key, Gemini API ke
 # 19. Catatan perubahan dokumentasi
 
 Bagian 18–19 ditambahkan setelah pemeriksaan source code branch `main`. Bagian sebelumnya tetap dipertahankan sebagai peta awal repository dan aplikasi. Jika temuan diperbaiki, update status AUD terkait dengan commit perbaikannya; jangan menghapus riwayat temuan tanpa catatan.
+
+### 19.1 Update Push Notification — 17 Desember 2026
+
+**Referensi kode:** commit `d6a1ed672cdecd3c029946485f49283bacdbcf93`.
+
+- Dokumentasi alur registrasi token, penyimpanan multi-perangkat, pengiriman admin/member, format payload, Service Worker, dan handler foreground diperinci pada §10.4.
+- Test plan §18.11 diperluas agar memeriksa hasil pada perangkat nyata, bukan sekadar respons sukses FCM.
+- Enam file kode pada commit tersebut diperbarui; `dokumentasi.md` tidak termasuk dalam commit kode itu dan diperbarui terpisah melalui catatan dokumentasi ini.
+- Pada saat catatan ini ditulis, commit kode telah masuk ke branch `main`. Status deployment production harus diperiksa terpisah di Vercel; dokumentasi ini tidak menyatakan push telah lulus uji produksi.
 
 **Dokumen ini bukan pengganti pengujian production atau audit backend eksternal.**
