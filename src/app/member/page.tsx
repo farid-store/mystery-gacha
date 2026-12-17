@@ -273,8 +273,8 @@ export default function MemberPage() {
                       </button>
                     </div>
                     {s.status === "pending" && <span className="gb-muted">Pengajuan sedang diperiksa admin. Anda tidak perlu mengirim ulang selama status masih menunggu.</span>}
-                    {s.status === "approved" && <span className="gb-muted">Pengajuan telah disetujui. Status membership mengikuti ketentuan level yang berlaku.</span>}
-                    {s.status === "rejected" && <span className="gb-muted">Alasan penolakan: {s.reason || "Belum ada keterangan dari admin."}</span>}
+                    {s.status === "approved" && <span className="gb-muted">Disetujui{s.reviewedAt ? ` pada ${formatDate(s.reviewedAt)}` : ""}. Status membership mengikuti ketentuan level yang berlaku.</span>}
+                    {s.status === "rejected" && <span className="gb-muted">Ditinjau{s.reviewedAt ? ` pada ${formatDate(s.reviewedAt)}` : ""}. Alasan penolakan: {s.reason || "Belum ada keterangan dari admin."}</span>}
                     {s.status !== "pending" && s.status !== "rejected" && s.reason && <span className="gb-muted">Catatan admin: {s.reason}</span>}
                   </div>
                   <span className={`badge ${st.cls}`} style={{ marginBottom: 0 }}>{st.label}</span>
@@ -296,7 +296,7 @@ export default function MemberPage() {
           <Link href="/notifications" className="btn btn-outline btn-sm">Buka semua notifikasi</Link>
         </section>
         <section className="gb-panel">
-          <div className="gb-panel-head"><b>Aktivitas reward terbaru</b><Link href="/rewards" className="small">Buka reward →</Link></div>
+          <div className="gb-panel-head"><b>Aktivitas gacha terbaru</b><Link href="/rewards" className="small">Buka reward →</Link></div>
           {rewardActivity.length === 0 ? <p className="gb-muted">Belum ada aktivitas gacha.</p> : <div className="gb-list">{rewardActivity.map((r) => <div className="gb-list-row" key={r.id}><div><b>{r.reward?.title ?? "Hadiah"}</b><span className="gb-muted">{r.packageName} · {r.reward?.rarity ?? "Reward"}</span><span className="gb-muted">{formatDate(r.createdAt)}</span></div></div>)}</div>}
         </section>
       </div>

@@ -12,9 +12,9 @@ export async function GET(req: Request) {
     const snap = await adminDb().collection("supportTickets").where("userId", "==", user.uid).limit(100).get();
     const items = snap.docs.map((d) => {
       const x = d.data();
-      return { id: d.id, subject: x.subject, category: x.category, status: x.status, createdAt: x.createdAt, updatedAt: x.updatedAt, lastMessage: x.lastMessage ?? "", messageCount: x.messageCount ?? 1 };
+      return { id: d.id, subject: x.subject, category: x.category, status: x.status, createdAt: x.createdAt, updatedAt: x.updatedAt, lastMessage: x.lastMessage ?? "", messageCount: x.messageCount ?? 1, userUnread: x.userUnread === true };
     }).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-    return Response.json({ items });
+    return Response.json({ items, unreadCount: items.filter((x) => x.userUnread).length });
   } catch (e) { return handleError(e); }
 }
 

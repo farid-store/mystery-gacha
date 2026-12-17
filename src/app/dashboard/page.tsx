@@ -36,6 +36,7 @@ export default function DashboardPage() {
   const a = useAdmin();
   const [stats, setStats] = useState<Stats | null>(null);
   const [ibPending, setIbPending] = useState(0);
+  const [supportOpen, setSupportOpen] = useState(0);
   const user = a.status === "admin" ? a.user : null;
 
   useEffect(() => {
@@ -43,6 +44,9 @@ export default function DashboardPage() {
     apiFetch<Stats>(user, "/api/admin/stats").then(setStats).catch(() => {});
     apiFetch<{ pending: unknown[] }>(user, "/api/admin/ib")
       .then((d) => setIbPending(d.pending.length))
+      .catch(() => {});
+    apiFetch<{ openCount: number }>(user, "/api/admin/support")
+      .then((d) => setSupportOpen(d.openCount))
       .catch(() => {});
   }, [user]);
 
@@ -79,7 +83,7 @@ export default function DashboardPage() {
           <span className="btn btn-sm btn-primary">Periksa sekarang</span>
         </Link>
       )}
-      {stats && stats.pending > 0 && (
+      {supportOpen > 0 && (\n        <Link href="/dashboard/support" className="alert row space">\n          <b><Icon name="info" size={16} /> {supportOpen} tiket support belum selesai</b>\n          <span className="btn btn-sm btn-primary">Buka tiket</span>\n        </Link>\n      )}\n      {stats && stats.pending > 0 && (
         <Link href="/dashboard/submissions" className="alert row space">
           <b><Icon name="bell" size={16} /> {stats.pending} bukti misi menunggu review</b>
           <span className="btn btn-sm btn-primary">Review sekarang</span>
