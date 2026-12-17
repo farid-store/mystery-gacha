@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 function pick(id: string, x: FirebaseFirestore.DocumentData) {
   return {
     id,
+    requestId: (x.requestId as string) ?? id,
+    featureType: (x.featureType as string) ?? "partner_verification",
     userEmail: (x.userEmail as string | null) ?? null,
     partnerName: x.partnerName as string,
     partnerKind: (x.partnerKind as string) ?? "broker",

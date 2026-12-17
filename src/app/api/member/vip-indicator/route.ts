@@ -81,6 +81,7 @@ export async function GET(req: Request) {
       status?: "pending" | "approved" | "rejected";
       tvUsername?: string;
       reviewReason?: string;
+      requestId?: string;
     };
     const status = rData.status ?? "pending";
 

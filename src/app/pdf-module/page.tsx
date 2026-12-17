@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
 
 type PdfItem = { id: string; title: string; description?: string; tier: "starter" | "advance"; pageCount: number; size: number; createdAt: string; accessible: boolean };
-type Checkout = { configured: boolean; eligible?: boolean; checkoutId?: string; expiresAtMs?: number; amount?: number; qris?: string; pending?: { id: string; amount: number; createdAt: string } | null; error?: string };
+type Checkout = { configured: boolean; eligible?: boolean; alreadyOwned?: boolean; checkoutId?: string; expiresAtMs?: number; amount?: number; qris?: string; pending?: { id: string; amount: number; createdAt: string } | null; error?: string };
 
 export default function PdfModulePage() {
   const { user, loading, login } = useAuth();

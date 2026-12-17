@@ -39,6 +39,7 @@ export async function GET(req: Request) {
         userEmail?: string | null;
         scriptTitle?: string;
         tvUsername?: string;
+        requestId?: string;
         createdAt?: string;
       };
       return {

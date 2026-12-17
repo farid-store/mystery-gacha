@@ -15,7 +15,7 @@ type Me = {
   credits: number;
   ib: { pending: number; approved: number };
 };
-type Sub = { id: string; partnerName: string; accountNo: string; status: string; reason: string; createdAt: string };
+type Sub = { id: string; requestId?: string; featureType?: string; partnerName: string; accountNo: string; status: string; reason: string; createdAt: string };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   pending: { label: "Menunggu", cls: "badge-scheduled" },
@@ -222,6 +222,7 @@ export default function MemberPage() {
                 <div className="gb-list-row" key={s.id}>
                   <div>
                     <b>{s.partnerName} / {s.accountNo}</b>
+                    <span className="gb-muted">{s.featureType ?? "partner_verification"} · Request ID: {s.requestId ?? s.id}</span>
                     <span className="gb-muted">{formatDate(s.createdAt)}{s.reason ? ` / ${s.reason}` : ""}</span>
                   </div>
                   <span className={`badge ${st.cls}`} style={{ marginBottom: 0 }}>{st.label}</span>
