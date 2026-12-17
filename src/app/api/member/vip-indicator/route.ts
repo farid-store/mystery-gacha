@@ -91,8 +91,9 @@ export async function POST(req: Request) {
   try {
     const authUser = (await requireUser(req)) as {
       uid: string;
-      email?: string | null;
-    } & Record<string, unknown>;
+      email?: string;
+      email_verified?: boolean;
+    };
     const db = adminDb();
     const b = await readJson(req);
 
