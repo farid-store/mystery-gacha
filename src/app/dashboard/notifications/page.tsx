@@ -83,6 +83,8 @@ export default function AdminNotificationsPage() {
         sentCount: number;
         failedCount: number;
         cleanedTokens: number;
+        inboxCreated: boolean;
+        failureReasons?: { code: string; count: number }[];
         message?: string;
       }>(user, "/api/admin/notifications/test", {
         method: "POST",
