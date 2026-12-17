@@ -1269,6 +1269,22 @@ export async function syncAndDispatchVipAlerts(
 
     const mergedFeed = [...newFeedItems, ...prevFeed].slice(0, 15);
 
+    // Persist inbox events in the same transaction as the tracker state.
+    // Deterministic IDs make retries idempotent and prevent duplicate inbox items.
+    for (const ev of evList) {
+      tx.set(db.collection("notifications").doc(ev.key), {
+        audience: "vip",
+        userId: null,
+        title: ev.title,
+        body: ev.body,
+        category: "trading_signals",
+        deepLink: "/",
+        source: "vip_signal_engine",
+        eventType: ev.type,
+        createdAt: nowIso,
+      });
+    }
+
     tx.set(
       stateRef,
       {
