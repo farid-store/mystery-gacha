@@ -16,6 +16,7 @@ type Me = {
   ib: { pending: number; approved: number };
 };
 type Sub = { id: string; requestId?: string; featureType?: string; partnerName: string; accountNo: string; status: string; reason: string; createdAt: string };
+type PdfAccess = { starter: boolean; advance: boolean };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   pending: { label: "Menunggu", cls: "badge-scheduled" },
@@ -30,6 +31,8 @@ export default function MemberPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [subs, setSubs] = useState<Sub[]>([]);
+  const [pdfAccess, setPdfAccess] = useState<PdfAccess>({ starter: false, advance: false });
+  const [unread, setUnread] = useState(0);
   const [busy, setBusy] = useState(false);
   const [need, setNeed] = useState<LevelKey | null>(null);
 
@@ -52,12 +55,16 @@ export default function MemberPage() {
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const [m, s] = await Promise.all([
+      const [m, s, pdf, notifications] = await Promise.all([
         apiFetch<Me>(user, "/api/member/me"),
         apiFetch<{ items: Sub[] }>(user, "/api/member/ib"),
+        apiFetch<{ access: PdfAccess }>(user, "/api/member/pdf"),
+        apiFetch<{ unread: number }>(user, "/api/notifications"),
       ]);
       setMe(m);
       setSubs(s.items);
+      setPdfAccess(pdf.access);
+      setUnread(notifications.unread);
     } catch (e) {
       toast((e as Error).message, "err");
     }
@@ -212,9 +219,21 @@ export default function MemberPage() {
         </section>
       )}
 
-      {subs.length > 0 && (
-        <section className="gb-panel">
-          <div className="gb-panel-head"><b>Status pengajuan</b></div>
+      <section className="gb-panel">
+        <div className="gb-panel-head"><b>Ringkasan akun</b></div>
+        <div className="grid">
+          <div className="gb-stat"><span className="gb-muted">Verifikasi partner</span><b>{me?.ib.approved ? "Terverifikasi" : me?.ib.pending ? "Menunggu review" : "Belum diverifikasi"}</b><span className="gb-muted">{me?.ib.approved ?? 0} disetujui · {me?.ib.pending ?? 0} menunggu</span></div>
+          <div className="gb-stat"><span className="gb-muted">PDF Starter</span><b>{pdfAccess.starter ? "Akses aktif" : "Belum terbuka"}</b><Link href="/pdf-module" className="small">Buka PDF Module →</Link></div>
+          <div className="gb-stat"><span className="gb-muted">PDF Advance</span><b>{pdfAccess.advance ? "Akses aktif" : "Belum terbuka"}</b><Link href="/pdf-module" className="small">Lihat akses →</Link></div>
+          <div className="gb-stat"><span className="gb-muted">Notifikasi</span><b>{unread} belum dibaca</b><Link href="/notifications" className="small">Buka inbox →</Link></div>
+        </div>
+      </section>
+
+      <section className="gb-panel">
+        <div className="gb-panel-head"><b>Riwayat pengajuan</b><span className="badge">{subs.length} pengajuan</span></div>
+        {subs.length === 0 ? (
+          <div className="gb-empty"><Icon name="clock" size={22} /><p>Belum ada riwayat pengajuan verifikasi partner.</p><Link href="#verifikasi" className="btn btn-outline btn-sm">Ajukan verifikasi</Link></div>
+        ) : (
           <div className="gb-list">
             {subs.map((s) => {
               const st = STATUS[s.status] ?? { label: s.status, cls: "" };
@@ -230,8 +249,8 @@ export default function MemberPage() {
               );
             })}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       <div className="gb-cta-row">
         <Link href="/terminal" className="btn btn-outline">Alat Trading</Link>
