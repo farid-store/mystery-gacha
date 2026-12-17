@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { requireAdmin, handleError } from "@/lib/auth/server";
 import type { PoolEntry } from "@/lib/server/gacha";
 import { readJson, str, oneOf, int, bad } from "@/lib/validate";
+import { notifyAllUsers } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,7 @@ export async function POST(req: Request) {
       createdAt: now,
     });
     await log(admin.uid, "redemption.create", ref.id);
+    if (b.status === "active") await notifyAllUsers({ title: "Reward baru tersedia", body: `Reward "${String(b.title)}" kini tersedia untuk diklaim jika persyaratan terpenuhi.`, category: "reward_updates", deepLink: "/rewards" });
     return Response.json({ id: ref.id });
   } catch (e) {
     return handleError(e);
@@ -97,9 +99,11 @@ export async function PATCH(req: Request) {
     if (id.includes("/")) bad("id tidak valid.");
     const status = oneOf(b.status, STATUSES, "Status");
     const ref = adminDb().collection("redemptions").doc(id);
-    if (!(await ref.get()).exists) bad("Penukaran tidak ditemukan.");
+    const before = await ref.get();
+    if (!before.exists) bad("Penukaran tidak ditemukan.");
     await ref.update({ status });
     await log(admin.uid, `redemption.status:${status}`, id);
+    if (status === "active" && before.data()?.status !== "active") await notifyAllUsers({ title: "Reward baru tersedia", body: `Reward "${String(before.data()?.title ?? "")}" kini tersedia untuk diklaim jika persyaratan terpenuhi.`, category: "reward_updates", deepLink: "/rewards" });
     return Response.json({ ok: true });
   } catch (e) {
     return handleError(e);

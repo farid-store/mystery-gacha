@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { adminAuth } from "@/lib/firebase/admin";
 import { handleError } from "@/lib/auth/server";
 import { readJson, str } from "@/lib/validate";
+import { notifyAdmins } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");

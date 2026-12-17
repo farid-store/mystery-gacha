@@ -2,6 +2,7 @@ import { adminDb, adminAuth } from "@/lib/firebase/admin";
 import { requireAdmin, handleError } from "@/lib/auth/server";
 import { readJson, str, int, bad } from "@/lib/validate";
 import { INITIAL_CREDITS } from "@/lib/gacha-constants";
+import { notifyUser } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export async function POST(req: Request) {
       return next;
     });
 
+    await notifyUser({ userId: uid, title: "Kredit Gacha ditambahkan", body: `${amount} kredit telah ditambahkan ke saldo akun Anda.`, category: "rewards_gacha", deepLink: "/gacha" });
     await db.collection("adminLogs").add({
       actorUid: admin.uid,
       action: `credits.grant:${amount}`,

@@ -1,6 +1,7 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { readJson, str, oneOf } from "@/lib/validate";
+import { notifyAdmins } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
       });
       tx.create(messageRef, { sender: "user", senderUid: user.uid, message, createdAt: now });
     });
+    await notifyAdmins({ title: "Ticket Support baru", body: `${user.name ?? user.email ?? "Member"}: ${subject}`, category: "ticket_support", deepLink: "/dashboard/support" });
     return Response.json({ ok: true, id: ref.id });
   } catch (e) { return handleError(e); }
 }

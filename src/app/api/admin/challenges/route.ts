@@ -5,6 +5,7 @@ import {
   readJson, str, oneOf, isoDate, httpsUrl, int, bad,
   CHALLENGE_STATUSES, VERIFICATIONS,
 } from "@/lib/validate";
+import { notifyAllUsers } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -117,6 +118,7 @@ export async function POST(req: Request) {
     }
     await batch.commit();
     await log(admin.uid, "challenge.create", ref.id);
+    if (b.status === "active") await notifyAllUsers({ title: "Challenge baru tersedia", body: `Challenge baru "${String(b.title)}" sudah dapat diikuti.`, category: "new_challenges", deepLink: `/challenges/${ref.id}` });
     return Response.json({ id: ref.id });
   } catch (e) {
     return handleError(e);
@@ -133,8 +135,10 @@ export async function PATCH(req: Request) {
     const status = oneOf(b.status, CHALLENGE_STATUSES, "Status");
     const ref = adminDb().collection("challenges").doc(id);
     if (!(await ref.get()).exists) bad("Challenge tidak ditemukan.");
+    const previous = (await ref.get()).data()?.status;
     await ref.update({ status, updatedAt: new Date().toISOString() });
     await log(admin.uid, `challenge.status:${status}`, id);
+    if (status === "active" && previous !== "active") await notifyAllUsers({ title: "Challenge baru tersedia", body: "Challenge kini aktif dan sudah dapat diikuti.", category: "new_challenges", deepLink: `/challenges/${id}` });
     return Response.json({ ok: true });
   } catch (e) {
     return handleError(e);

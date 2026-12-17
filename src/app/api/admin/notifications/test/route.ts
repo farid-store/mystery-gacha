@@ -12,6 +12,13 @@ const CATEGORY_LABELS: Record<(typeof NOTIF_CATEGORIES)[number], string> = {
   new_challenges: "Challenge Baru",
   reward_updates: "Hadiah",
   account_security: "Akun / Keamanan",
+  live_chat: "Live Chat",
+  ticket_support: "Ticket Support",
+  payments: "Pembayaran",
+  partners_ib: "Partner / IB",
+  pdf_module: "PDF Module",
+  membership_vip: "Membership / VIP",
+  rewards_gacha: "Gacha & Rewards",
 };
 
 export async function POST(req: Request) {

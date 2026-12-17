@@ -3,6 +3,7 @@ import { requireAdmin, handleError } from "@/lib/auth/server";
 import {
   readJson, str, oneOf, isoDate, internalLink, bad, EVENT_STATUSES,
 } from "@/lib/validate";
+import { notifyAllUsers } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
     };
     const ref = await adminDb().collection("events").add(data);
     await log(admin.uid, "event.create", ref.id);
+    if (data.status === "scheduled" || data.status === "active") await notifyAllUsers({ title: "Event baru diumumkan", body: `Event "${data.title}" telah diumumkan.`, category: "events_giveaways", deepLink: data.link ?? "/events" });
     return Response.json({ id: ref.id });
   } catch (e) {
     return handleError(e);
@@ -70,9 +72,11 @@ export async function PATCH(req: Request) {
     if (id.includes("/")) bad("id tidak valid.");
     const status = oneOf(b.status, EVENT_STATUSES, "Status");
     const ref = adminDb().collection("events").doc(id);
-    if (!(await ref.get()).exists) bad("Event tidak ditemukan.");
+    const before = await ref.get();
+    if (!before.exists) bad("Event tidak ditemukan.");
     await ref.update({ status, updatedAt: new Date().toISOString() });
     await log(admin.uid, `event.status:${status}`, id);
+    if ((status === "scheduled" || status === "active") && before.data()?.status !== status) await notifyAllUsers({ title: "Update Event", body: `Status event "${String(before.data()?.title ?? "")}" kini ${status}.`, category: "events_giveaways", deepLink: String(before.data()?.link ?? "/events") });
     return Response.json({ ok: true });
   } catch (e) {
     return handleError(e);

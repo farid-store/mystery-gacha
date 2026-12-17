@@ -5,6 +5,7 @@ import {
   type Task, type TaskState, type TxResult,
 } from "@/lib/server/challenges";
 import { readJson } from "@/lib/validate";
+import { notifyUser, notifyAdmins } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -107,6 +108,8 @@ export async function POST(
     });
 
     failIf(res);
+    if (res.status === "done") await notifyUser({ userId: user.uid, title: "Progres Challenge diperbarui", body: res.completed ? "Semua persyaratan challenge selesai. Hadiah sudah dapat diklaim." : "Satu tugas challenge berhasil diselesaikan.", category: "new_challenges", deepLink: `/challenges/${id}`, notificationId: `challenge_progress_${user.uid}_${id}_${taskId}` });
+    if (res.status === "submitted") await notifyAdmins({ title: "Bukti Challenge baru", body: `Member mengirim bukti untuk challenge ${id}.`, category: "new_challenges", deepLink: "/dashboard/submissions" });
     return Response.json({ ok: true, status: res.status, completed: res.completed ?? false });
   } catch (e) {
     return handleError(e);

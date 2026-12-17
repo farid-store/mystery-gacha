@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
 import { readJson, str, bad } from "@/lib/validate";
+import { notifyAdmins } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -153,6 +154,8 @@ export async function POST(req: Request) {
       },
       { merge: true }
     );
+
+    await notifyAdmins({ title: "Permintaan VIP Indicator baru", body: `${authUser.email ?? authUser.uid} mengajukan akses VIP Indicator.`, category: "membership_vip", deepLink: "/dashboard/submissions" });
 
     return NextResponse.json({
       ok: true,

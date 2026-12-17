@@ -67,6 +67,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     });
 
     failIf(res);
+    await notifyUser({ userId: user.uid, title: "Klaim reward berhasil", body: "Hadiah penukaran berhasil diklaim. Detail hadiah tersedia di halaman Rewards.", category: "rewards_gacha", deepLink: "/rewards", notificationId: `redemption_claim_${user.uid}_${id}` });
     return Response.json({ ok: true });
   } catch (e) {
     return handleError(e);

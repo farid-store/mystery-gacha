@@ -3,6 +3,7 @@ import { requireAdmin, handleError } from "@/lib/auth/server";
 import { effectiveLevel } from "@/lib/server/members";
 import { LEVELS } from "@/lib/brand";
 import { readJson, str, oneOf, int, bad } from "@/lib/validate";
+import { notifyUser } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +65,8 @@ export async function POST(req: Request) {
       },
       { merge: true }
     );
+    await notifyUser({ userId: uid, title: level === "member" ? "Status Membership diperbarui" : "Membership / VIP diperbarui", body: level === "member" ? "Status membership akun Anda telah diperbarui." : `Status akun Anda sekarang ${level.toUpperCase()}${days > 0 ? ` dengan masa berlaku ${days} hari` : ""}.`, category: "membership_vip", deepLink: "/member" });
+    if (level === "vip") await notifyUser({ userId: uid, title: "Akses PDF Module tersedia", body: "Akses PDF sesuai benefit membership Anda kini dapat dibuka.", category: "pdf_module", deepLink: "/pdf-module" });
     await db.collection("adminLogs").add({
       actorUid: admin.uid,
       action: `member.level:${level}:${days}`,

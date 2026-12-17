@@ -5,6 +5,7 @@ import {
   type PoolEntry, type Reward, type SessionOut,
 } from "@/lib/server/gacha";
 import { readJson, str, int, bad } from "@/lib/validate";
+import { notifyUser } from "@/lib/server/notifications";
 import {
   INITIAL_CREDITS, PULL_COOLDOWN_MS, MULTI_PULL, RARITY_RANK, type Rarity,
 } from "@/lib/gacha-constants";
@@ -131,6 +132,7 @@ export async function POST(req: Request) {
     });
 
     if (res.error) return new Response(res.error, { status: res.code ?? 400 });
+    if (res.session) await notifyUser({ userId: user.uid, title: "Hadiah Gacha diperoleh", body: `Anda memperoleh ${res.session.reward?.title ?? "hadiah baru"} dari paket ${res.session.packageName ?? "Gacha"}.`, category: "rewards_gacha", deepLink: "/gacha", notificationId: `gacha_reward_${sessionId}` });
     return Response.json({ session: res.session, resumed: res.resumed ?? false });
   } catch (e) {
     return handleError(e);

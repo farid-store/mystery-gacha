@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { isComplete, failIf, type TaskState, type TxResult } from "@/lib/server/challenges";
 import { readReward, applyReward, creditAmount, creditsOf, type RewardRead } from "@/lib/server/rewards";
+import { notifyUser } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     });
 
     failIf(res);
+    await notifyUser({ userId: user.uid, title: "Hadiah Challenge berhasil diklaim", body: "Hadiah challenge berhasil diklaim dan tersedia di akun Anda.", category: "reward_updates", deepLink: `/challenges/${id}`, notificationId: `challenge_claim_${user.uid}_${id}` });
     return Response.json({ ok: true });
   } catch (e) {
     return handleError(e);

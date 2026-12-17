@@ -25,7 +25,19 @@ export async function GET(req: Request) {
   try {
     await requireAdmin(req);
     const snap = await REF().get();
-    return Response.json({ settings: snap.exists ? snap.data() : DEFAULTS });
+    const saved = snap.data() ?? {};
+    const savedPrice = (saved.priceAlerts ?? {}) as Record<string, unknown>;
+    const savedAssets = (savedPrice.assets ?? {}) as Record<string, unknown>;
+    return Response.json({ settings: {
+      ...DEFAULTS,
+      ...saved,
+      categories: { ...DEFAULTS.categories, ...((saved.categories ?? {}) as Record<string, boolean>) },
+      priceAlerts: {
+        ...DEFAULTS.priceAlerts,
+        ...savedPrice,
+        assets: { ...DEFAULTS.priceAlerts.assets, ...savedAssets },
+      },
+    } });
   } catch (e) { return handleError(e); }
 }
 

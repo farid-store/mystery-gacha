@@ -49,7 +49,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       tx.update(ref, patch);
       if (message && chat.userId) {
         tx.set(db.collection("notifications").doc(), {
-          audience: "user", userId: chat.userId, category: "account_security",
+          audience: "user", userId: chat.userId, category: "live_chat",
           title: "Balasan baru dari Live Chat",
           body: "Tim Golden Break Support membalas percakapan Anda.",
           deepLink: "/support", createdAt: now,

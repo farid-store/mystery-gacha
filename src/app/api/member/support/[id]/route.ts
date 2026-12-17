@@ -1,6 +1,7 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { readJson, str } from "@/lib/validate";
+import { notifyAdmins } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       tx.create(ref.collection("messages").doc(), { sender: "user", senderUid: user.uid, message, createdAt: now });
       tx.update(ref, { status: "open", updatedAt: now, lastMessage: message, lastMessageAt: now, messageCount: Number(current.data()?.messageCount ?? 0) + 1, adminUnread: true, userUnread: false });
     });
+    await notifyAdmins({ title: "Balasan Ticket Support", body: `${user.name ?? user.email ?? "Member"} mengirim pesan baru pada tiket #${id}.`, category: "ticket_support", deepLink: "/dashboard/support" });
     return Response.json({ ok: true });
   } catch (e) { return handleError(e); }
 }

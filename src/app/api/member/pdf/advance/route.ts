@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { putPrivateObject, deletePrivatePdf } from "@/lib/server/pdf-storage";
 import { effectiveLevel } from "@/lib/server/members";
+import { notifyAdmins } from "@/lib/server/notifications";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const DEFAULT_QRIS_TEMPLATE = "00020101021126610014COM.GO-JEK.WWW01189360091436193861990210G6193861990303UMI51440014ID.CO.QRIS.WWW0215ID10253695792100303UMI5204573253033605802ID5919Farid Store, TAMPAN6009PEKANBARU61052829362070703A0163046C26";
@@ -128,6 +129,7 @@ export async function POST(req: Request) {
         return Response.json({ error: created.reason }, { status: 409 });
       }
     } catch (e) { await deletePrivatePdf(key); throw e; }
+    await notifyAdmins({ title: "Bukti pembayaran PDF Advance baru", body: `${user.email ?? user.uid} mengirim bukti pembayaran untuk ditinjau.`, category: "payments", deepLink: "/dashboard/submissions" });
     return Response.json({ ok: true, id });
   } catch (e) { return handleError(e); }
 }

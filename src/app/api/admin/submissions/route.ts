@@ -3,6 +3,7 @@ import { requireAdmin, handleError } from "@/lib/auth/server";
 import { isComplete, failIf, type TaskState, type TxResult } from "@/lib/server/challenges";
 import { readJson, str, oneOf, bad } from "@/lib/validate";
 import { effectiveLevel } from "@/lib/server/members";
+import { notifyUser } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -107,7 +108,7 @@ export async function POST(req: Request) {
         tx.update(paymentRef, { status: decision === "approve" ? "approved" : "rejected", reviewedBy: admin.uid, reviewedAt: now, reviewReason: reason });
         if (lockSnap.exists && lockSnap.data()?.paymentId === id) tx.update(lockRef, { status: decision === "approve" ? "approved" : "rejected", updatedAt: now });
         if (decision === "approve") tx.set(db.collection("pdfEntitlements").doc(String(payment.userId)), { userId: payment.userId, status: "approved", source: "advance_payment", paymentId: id, approvedAt: now, updatedAt: now }, { merge: true });
-        tx.set(db.collection("notifications").doc(), { audience: "user", userId: payment.userId, category: "reward_updates", title: decision === "approve" ? "Akses PDF Advance aktif" : "Bukti pembayaran PDF Advance ditolak", body: decision === "approve" ? "Pembayaran Anda disetujui. Dokumen PDF Advance sekarang dapat diakses." : "Bukti pembayaran PDF Advance ditolak." + (reason ? " Alasan: " + reason : ""), deepLink: "/pdf-module", createdAt: now });
+        tx.set(db.collection("notifications").doc(), { audience: "user", userId: payment.userId, category: "payments", title: decision === "approve" ? "Akses PDF Advance aktif" : "Bukti pembayaran PDF Advance ditolak", body: decision === "approve" ? "Pembayaran Anda disetujui. Dokumen PDF Advance sekarang dapat diakses." : "Bukti pembayaran PDF Advance ditolak." + (reason ? " Alasan: " + reason : ""), deepLink: "/pdf-module", createdAt: now });
         return { ok: true };
       });
       failIf(res);
@@ -135,7 +136,7 @@ export async function POST(req: Request) {
           tx.set(db.collection("notifications").doc(), {
             audience: "user",
             userId: v.userId,
-            category: "vip_indicator",
+            category: "membership_vip",
             title:
               decision === "approve"
                 ? "Akses VIP Indicator disetujui"

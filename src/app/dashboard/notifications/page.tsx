@@ -20,6 +20,13 @@ const CATS = [
   ["new_challenges", "Challenge Baru"],
   ["reward_updates", "Hadiah"],
   ["account_security", "Akun / Keamanan"],
+  ["live_chat", "Live Chat"],
+  ["ticket_support", "Ticket Support"],
+  ["payments", "Pembayaran"],
+  ["partners_ib", "Partner / IB"],
+  ["pdf_module", "PDF Module"],
+  ["membership_vip", "Membership / VIP"],
+  ["rewards_gacha", "Gacha & Rewards"],
 ];
 
 export default function AdminNotificationsPage() {

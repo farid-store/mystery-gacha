@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
 import { failIf, type TxResult } from "@/lib/server/challenges";
 import { readJson, str, bad } from "@/lib/validate";
+import { notifyAdmins } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,7 @@ export async function POST(req: Request) {
     });
 
     failIf(res);
+    await notifyAdmins({ title: "Pengajuan Partner / IB baru", body: `${user.email ?? user.uid} mengirim pengajuan verifikasi ${accountNo}.`, category: "partners_ib", deepLink: "/dashboard/ib" });
     return Response.json({ ok: true, id: subRef.id });
   } catch (e) {
     return handleError(e);

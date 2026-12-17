@@ -47,7 +47,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       tx.update(ref, patch);
       if (message && ticket.userId) {
         tx.set(db.collection("notifications").doc(), {
-          audience: "user", userId: ticket.userId, category: "account_security",
+          audience: "user", userId: ticket.userId, category: "ticket_support",
           title: "Balasan baru dari Ticket Support",
           body: "Admin membalas tiket: " + String(ticket.subject ?? "Pengaduan"),
           deepLink: "/support?ticket=" + id, createdAt: now,

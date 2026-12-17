@@ -5,6 +5,7 @@ import { creditsOf } from "@/lib/server/rewards";
 import { effectiveLevel } from "@/lib/server/members";
 import { LEVEL_RANK, levelInfo, type LevelKey } from "@/lib/brand";
 import { readJson, str, oneOf, bad } from "@/lib/validate";
+import { notifyUser } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +115,7 @@ export async function POST(req: Request) {
       tx.set(db.collection("notifications").doc(), {
         audience: "user",
         userId: s.userId,
-        category: "reward_updates",
+        category: "partners_ib",
         title,
         body,
         deepLink: "/member",
@@ -124,6 +125,14 @@ export async function POST(req: Request) {
     });
 
     failIf(res);
+    const reviewed = (await db.collection("ibSubmissions").doc(id).get()).data();
+    if (reviewed?.userId) {
+      await notifyUser({ userId: String(reviewed.userId), title: decision === "approve" ? "Verifikasi Partner disetujui" : "Verifikasi Partner ditolak", body: decision === "approve" ? `Akun ${reviewed.accountNo ?? ""} di ${reviewed.partnerName ?? "Partner"} berhasil diverifikasi.` : `Pengajuan verifikasi ditolak.${reason ? " Alasan: " + reason : ""}`, category: "partners_ib", deepLink: "/member", createInbox: false });
+      if (decision === "approve") {
+        const currentMember = (await db.collection("users").doc(String(reviewed.userId)).get()).data();
+        if (currentMember?.level === "vip") await notifyUser({ userId: String(reviewed.userId), title: "Akses PDF Module tersedia", body: "Benefit PDF sesuai status VIP Anda kini dapat diakses.", category: "pdf_module", deepLink: "/pdf-module" });
+      }
+    }
     await db.collection("adminLogs").add({
       actorUid: admin.uid,
       action: `ib.${decision}`,

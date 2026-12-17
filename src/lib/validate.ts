@@ -83,4 +83,11 @@ export const NOTIF_CATEGORIES = [
   "reward_updates",
   "account_security",
   "announcements",
+  "live_chat",
+  "ticket_support",
+  "payments",
+  "partners_ib",
+  "pdf_module",
+  "membership_vip",
+  "rewards_gacha",
 ] as const;
