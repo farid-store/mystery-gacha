@@ -87,7 +87,7 @@ export default function AdminPdfPage() {
   if (a.status === "denied") return <div className="card"><h3>Akses ditolak</h3></div>;
   if (a.status === "error") return <p className="muted">Error: {a.message}</p>;
 
-  return <div className="stack">
+  return <div className="stack pdf-admin-page">
     <div className="row space"><h1>PDF Module</h1><Link href="/dashboard" className="btn">← Dashboard</Link></div>
     <div className="card stack">
       <h3>Pengaturan PDF Advance</h3>
