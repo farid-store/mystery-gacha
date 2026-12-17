@@ -7,6 +7,7 @@ import { apiFetch, formatDate } from "@/lib/api";
 
 type Doc = { id: string; title: string; description?: string; tier: "starter" | "advance"; pageCount: number; size: number; active: boolean; createdAt: string };
 type Settings = { advancePrice: number; qrisTemplate: string; qrisConfigured: boolean };
+const DEFAULT_QRIS_TEMPLATE = "00020101021126610014COM.GO-JEK.WWW01189360091436193861990210G6193861990303UMI51440014ID.CO.QRIS.WWW0215ID10253695792100303UMI5204573253033605802ID5919Farid Store, TAMPAN6009PEKANBARU61052829362070703A0163046C26";
 
 export default function AdminPdfPage() {
   const a = useAdmin();
@@ -16,7 +17,7 @@ export default function AdminPdfPage() {
   const [description, setDescription] = useState("");
   const [tier, setTier] = useState<"starter" | "advance">("starter");
   const [file, setFile] = useState<File | null>(null);
-  const [settings, setSettings] = useState<Settings>({ advancePrice: 100000, qrisTemplate: "", qrisConfigured: false });
+  const [settings, setSettings] = useState<Settings>({ advancePrice: 100000, qrisTemplate: DEFAULT_QRIS_TEMPLATE, qrisConfigured: true });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 

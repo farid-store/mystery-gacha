@@ -31,7 +31,7 @@ Do not set `R2_PUBLIC_BASE_URL`. Keep the R2 bucket private. Scope the Cloudflar
 ## Admin setup
 Open Dashboard Admin → PDF Module:
 1. Set the Advance price (default Rp100,000).
-2. Paste the complete static QRIS EMV payload into the QRIS Statis field. It is stored in Firestore server-side and returned only by the admin settings endpoint to an authenticated admin.
+2. The QRIS Statis field is prefilled with the Farid Store static QRIS payload by default. You can replace it with another valid static QRIS payload at any time; custom values are stored server-side in Firestore and returned only to authenticated admins.
 3. Upload Starter or Advance PDFs (PDF only, max 20 MB).
 4. Review documents in the same admin page.
 

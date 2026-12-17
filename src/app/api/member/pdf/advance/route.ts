@@ -5,6 +5,7 @@ import { putPrivateObject, deletePrivatePdf } from "@/lib/server/pdf-storage";
 import { effectiveLevel } from "@/lib/server/members";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+const DEFAULT_QRIS_TEMPLATE = "00020101021126610014COM.GO-JEK.WWW01189360091436193861990210G6193861990303UMI51440014ID.CO.QRIS.WWW0215ID10253695792100303UMI5204573253033605802ID5919Farid Store, TAMPAN6009PEKANBARU61052829362070703A0163046C26";
 function crc16(value: string) {
   let c = 0xffff;
   for (let i = 0; i < value.length; i++) {
@@ -69,7 +70,7 @@ export async function GET(req: Request) {
     if (pendingDoc) return Response.json({ configured: true, eligible: true, alreadyOwned: false, pending: { id: pendingDoc.id, amount: pendingDoc.data().amount, createdAt: pendingDoc.data().createdAt } });
     const cfg = cfgSnap.data() ?? {};
     const amount = Number(cfg.advancePrice ?? 100000);
-    if (!cfg.qrisTemplate || !Number.isSafeInteger(amount)) return Response.json({ configured: false, eligible: true, error: "QRIS PDF belum dikonfigurasi admin." }, { status: 503 });
+    if (!Number.isSafeInteger(amount)) return Response.json({ configured: false, eligible: true, error: "QRIS PDF belum dikonfigurasi admin." }, { status: 503 });
     const checkoutRef = db.collection("pdfAdvanceCheckouts").doc(user.uid);
     const existingCheckout = await checkoutRef.get();
     const now = Date.now();
@@ -79,7 +80,7 @@ export async function GET(req: Request) {
       await checkoutRef.set(checkout);
     }
     const payable = Number(checkout.amount);
-    return Response.json({ configured: true, eligible: true, alreadyOwned: false, amount: payable, checkoutId: user.uid, expiresAtMs: checkout.expiresAtMs, qris: buildQRIS(payable, String(cfg.qrisTemplate)), pending: null });
+    return Response.json({ configured: true, eligible: true, alreadyOwned: false, amount: payable, checkoutId: user.uid, expiresAtMs: checkout.expiresAtMs, qris: buildQRIS(payable, String(cfg.qrisTemplate || DEFAULT_QRIS_TEMPLATE)), pending: null });
   } catch (e) { return handleError(e); }
 }
 export async function POST(req: Request) {
