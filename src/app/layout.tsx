@@ -6,6 +6,7 @@ import "@/styles/pwa-safe-area.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { ToastProvider } from "@/components/Toast";
 import { SessionSync } from "@/components/SessionSync";
+import { PushMessageHandler } from "@/components/PushMessageHandler";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { BRAND } from "@/lib/brand";
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <ToastProvider>
             <SessionSync />
+            <PushMessageHandler />
             <div className="gb-shell">
               <Nav />
               <main className="container gb-main">{children}</main>
