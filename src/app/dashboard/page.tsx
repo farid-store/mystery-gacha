@@ -16,7 +16,7 @@ type Stats = {
   claims: number;
 };
 
-const TILES = [
+const TILES: { href: string; icon: IconName; title: string; text: string }[] = [
   { href: "/dashboard/members", icon: "users", title: "Member", text: "Cari member, ubah level, masa berlaku" },
   { href: "/dashboard/ib", icon: "link", title: "IB & Partner", text: "Verifikasi akun broker, link partner" },
   { href: "/dashboard/gacha", icon: "gift", title: "Paket Gacha", text: "Buat paket, isi kartu, atur peluang" },
