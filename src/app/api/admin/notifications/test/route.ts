@@ -108,7 +108,10 @@ export async function POST(req: Request) {
           category,
           systemTest: "true",
         },
-        webpush: { headers: { Urgency: "high" } },
+        webpush: {
+          headers: { Urgency: "high" },
+          fcmOptions: { link: "/notifications" },
+        },
         apns: {
           headers: { "apns-priority": "10" },
           payload: {
