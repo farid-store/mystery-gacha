@@ -227,7 +227,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
         var news=document.getElementById("newsInfoWrap");
         if(news)news.remove();
         if(card&&target){
-          target.appendChild(card);
+          var mtfCards=document.getElementById("mtfCards");
+          if(mtfCards)mtfCards.after(card);else target.appendChild(card);
           var grid=card.parentElement;
           if(grid&&grid.classList.contains("grid2")&&!grid.children.length)grid.remove();
         }
@@ -247,6 +248,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
         node.style.marginTop="0";card.appendChild(node);
         var form=document.getElementById("newsForm")?.closest(".card");
         if(form)form.after(card);else target.appendChild(card);
+        var heading=target.querySelector(".section-head h2");
+        if(heading)heading.textContent="Event & Alert";
+        var description=target.querySelector(".section-head p");
+        if(description)description.textContent="Catat event tambahan yang perlu dipantau dan memicu alert. Kalender ekonomi MT5 tersedia pada tab Kalender.";
+        var note=target.querySelector(".news-form")?.parentElement?.querySelector(".note");
+        if(note)note.textContent="Kalender ekonomi utama tersedia pada tab Kalender. Gunakan form ini hanya untuk event tambahan seperti pidato, pengumuman lokal, atau agenda yang belum masuk feed MT5.";
       }
       if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",move,{once:true});else move();
     })();`,
