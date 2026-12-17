@@ -111,7 +111,7 @@ export default function VipIndicatorPage() {
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             <Link href="/member" className="btn btn-primary">
-              Lihat Syarat Level VIP
+              Lihat syarat peningkatan level
             </Link>
             <Link href="/partner" className="btn btn-outline">
               Buka Akun Partner
