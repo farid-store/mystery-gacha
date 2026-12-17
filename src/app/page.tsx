@@ -205,7 +205,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1c2024}
         />
       ) : (
         <div className="gb-partner-ad-placeholder">
-          <span className="gb-partner-ad-mark"><Icon name="image" size={28} /></span>
+          <span className="gb-partner-ad-mark"><Icon name="layout" size={28} /></span>
           <b>Ruang banner partner</b>
           <span>Tempatkan materi promosi Anda di sini.</span>
           <small>Image banner atau script iklan</small>
@@ -213,7 +213,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1c2024}
       )}
       <div className="gb-partner-ad-foot">
         <span>Partner resmi</span>
-        <span>Pelajari penawaran <Icon name="arrow-up-right" size={13} /></span>
+        <span>Pelajari penawaran <Icon name="external" size={13} /></span>
       </div>
     </aside>
   );
