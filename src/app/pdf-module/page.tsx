@@ -78,6 +78,8 @@ export default function PdfModulePage() {
       const body = new FormData(); body.set("proof", proof); body.set("checkoutId", checkout?.checkoutId ?? "");
       const res = await fetch("/api/member/pdf/advance", { method: "POST", headers: { Authorization: "Bearer " + token }, body });
       if (!res.ok) throw new Error(await res.text());
+      const submitted = await res.json() as { id?: string };
+      setCheckout(current => current ? { ...current, pending: { id: submitted.id ?? "terkirim", amount: current.amount ?? 0, createdAt: new Date().toISOString() } } : current);
       setProof(null); setMessage("Bukti berhasil dikirim. Admin akan memeriksanya melalui menu Review Bukti.");
       const picker = document.getElementById("pdf-payment-proof") as HTMLInputElement | null;
       if (picker) picker.value = "";
