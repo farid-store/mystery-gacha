@@ -183,13 +183,38 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     const economicNewsView = `<style id="gb-economic-news-view">
       #view-overview{padding-top:0!important}
       #view-overview>*:not(#ovCalCard){display:none!important}
-      #view-overview #ovCalCard{display:block!important;margin:0!important;width:100%;max-width:none;border:1px solid rgba(148,163,184,.18);border-radius:13px;background:rgba(13,20,31,.94);box-shadow:0 12px 30px rgba(0,0,0,.16)}
-      #view-overview #ovCalCard>.panel-title{padding:14px 16px;border-bottom:1px solid rgba(148,163,184,.14)}
-      #view-overview #ovCalCard>.panel-title h3{font:600 16px/1.3 "DM Sans",system-ui,sans-serif;color:#e8edf5}
-      #view-overview #ovCalCard #calBody{padding:10px 14px}
-      .layout>.nav{display:none!important}
-      @media(max-width:760px){#view-overview #ovCalCard>.panel-title{padding:12px}#view-overview #ovCalCard #calBody{padding:8px}}
-    </style>`;
+      #view-overview #ovCalCard{display:block!important;margin:0!important;width:100%;max-width:none;border:1px solid rgba(148,163,184,.16);border-radius:12px;background:rgba(13,20,31,.94);box-shadow:0 8px 24px rgba(0,0,0,.14)}
+      #view-overview #ovCalCard>.panel-title{padding:13px 15px;border-bottom:1px solid rgba(148,163,184,.12)}
+      #view-overview #ovCalCard>.panel-title h3{font:650 15px/1.35 "DM Sans",system-ui,sans-serif;color:#e8edf5}
+      #view-overview #ovCalCard #calBody{padding:10px 12px}
+      #view-news{padding-top:0!important}
+      #view-news>.hero{display:none!important}
+      #view-news>.section-head{margin:0 0 12px!important}
+      #view-news>.card{margin:0!important}
+      #view-news .news-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(190px,1fr) minmax(110px,.7fr) minmax(120px,.8fr) auto;gap:8px;align-items:center}
+      .layout>.nav{display:flex!important;position:sticky;top:48px;z-index:30}
+      .layout>.nav .tab{min-width:112px}
+      @media(max-width:760px){
+        #view-overview #ovCalCard>.panel-title{padding:11px}
+        #view-overview #ovCalCard #calBody{padding:8px}
+        #view-news .news-form{grid-template-columns:1fr 1fr}
+        #view-news .news-form>*{min-width:0;width:100%}
+        .layout>.nav{top:42px}
+        .layout>.nav .tab{min-width:auto}
+      }
+      @media(max-width:420px){#view-news .news-form{grid-template-columns:1fr}}
+    </style>
+    <script id="gb-economic-news-tabs">
+      (function(){
+        function label(){
+          var a=document.querySelector('.nav .tab[data-view="overview"]');
+          var b=document.querySelector('.nav .tab[data-view="news"]');
+          if(a&&a.lastElementChild)a.lastElementChild.textContent="Kalender";
+          if(b&&b.lastElementChild)b.lastElementChild.textContent="Event & Alert";
+        }
+        if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",label,{once:true});else label();
+      })();
+    </script>`;
     output = output.replace("</head>", economicNewsView + "</head>");
   }
   return new Response(output, {
