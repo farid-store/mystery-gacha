@@ -113,15 +113,10 @@ export async function POST(req: Request) {
           targetLevel,
           systemTest: "true",
         },
+        // Keep the same data-only Web Push format as the previously working
+        // VIP device test. The service worker owns notification display.
         webpush: {
           headers: { Urgency: "high" },
-          notification: {
-            title,
-            body: messageBody,
-            icon: "/icons/icon-192.png",
-            badge: "/icons/icon-192.png",
-            tag,
-          },
           fcmOptions: { link: "/notifications" },
         },
         apns: {
