@@ -1,4 +1,4 @@
-import { requireUser, isSuperAdmin, handleError } from "@/lib/auth/server";
+import { requireUser, isSuperAdmin, isModerator, handleError } from "@/lib/auth/server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +9,7 @@ export async function GET(req: Request) {
       uid: user.uid,
       email: user.email ?? null,
       isAdmin: isSuperAdmin(user),
+      isModerator: await isModerator(user),
     });
   } catch (e) {
     return handleError(e);
