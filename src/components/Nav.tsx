@@ -222,7 +222,7 @@ export function Nav() {
 
       <nav className="gb-tabbar" aria-label="Navigasi bawah">
         {TABS.map((t) => (
-          <Link key={t.href} href={t.href} className={`gb-tab ${t.match(path) ? "on" : ""}`}>
+          <Link key={t.href} href={t.href} className={`gb-tab${t.href === "/" ? " gb-tab-home" : ""} ${t.match(path) ? "on" : ""}`}>
             <Icon name={t.icon} size={22} />
             <span>{t.label}</span>
           </Link>

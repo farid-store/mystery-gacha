@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import Link from "next/link";
 import CommunityImage from "@/components/CommunityImage";
 import { Icon } from "@/components/Icon";
+import CommunityNavigation from "@/components/CommunityNavigation";
 
 type Post = { id: string; body: string; type: string; createdAt: string; likeCount: number; commentCount: number; liked: boolean; authorUid: string; imageKeys:string[]; author: { nickname: string; username: string }; comments: { id: string; body: string; nickname: string; replies: { id:string; body:string; nickname:string }[] }[] };
 export default function CommunityPage() {
@@ -20,6 +21,7 @@ export default function CommunityPage() {
   async function reportContent(targetType:"post"|"comment",postId:string,commentId?:string){if(!user)return;const detail=window.prompt("Jelaskan alasan laporan (maksimal 500 karakter):");if(detail===null||!detail.trim())return;const ok=window.confirm("Kirim laporan ini ke tim moderasi?");if(!ok)return;await apiFetch(user,"/api/community/reports",{method:"POST",body:JSON.stringify({targetType,postId,commentId,reason:"other",detail})});window.alert("Laporan terkirim. Terima kasih sudah membantu menjaga komunitas.");}
   return <div className="community-shell">
     <div className="community-topline"><div className="community-brand"><span className="community-brand-mark">GB</span><div><b>Community</b><small>Golden Break Capital</small></div></div></div>
+    <CommunityNavigation active="feed" />
     <div className="community-layout">
       <aside className="community-left">
         <div className="community-nav-card">

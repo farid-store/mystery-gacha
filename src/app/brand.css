@@ -2738,3 +2738,18 @@ body:has(.community-subpage) .gb-tabbar { display: revert !important; }
   .gb-terminal-page .gb-grid-2 { gap: 8px; }
   .gb-terminal-page .gb-tool { padding: 11px; }
 }
+
+
+/* Responsive compact grid correction: keep dashboard cards in two columns on mobile. */
+@media (max-width: 680px) {
+  .gb-grid-tools,
+  .gb-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 390px) {
+  .gb-grid-tools,
+  .gb-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
