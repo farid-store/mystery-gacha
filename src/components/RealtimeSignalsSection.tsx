@@ -538,11 +538,9 @@ function TradeReplayChart({ bars, trade }: { bars: TradeReplayBar[]; trade: Dail
   const closeIdx = candles.reduce((best, bar, index) => Math.abs(bar.time - trade.closeTimeSec) < Math.abs(candles[best].time - trade.closeTimeSec) ? index : best, 0);
   return (
     <div style={{ borderRadius: 10, overflow: "hidden", border: "1px solid rgba(197,164,109,.22)", background: "#101214" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "9px 11px", background: "#16191D", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
-        <div style={{ color: "#F2EFE8", fontSize: 11, fontWeight: 700 }}>OHLC TRADE REPLAY · {tf} <span style={{ color: coverage ? "#2DF5A3" : "#C5A46D", marginLeft: 6 }}>{coverage ? "Cakupan waktu lengkap" : "Cakupan sebagian"}</span></div>
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {availableTfs.map((option) => <button key={option} type="button" onClick={() => setTf(option)} style={{ padding: "3px 7px", borderRadius: 5, border: tf === option ? "1px solid #C5A46D" : "1px solid rgba(255,255,255,.1)", background: tf === option ? "rgba(197,164,109,.16)" : "transparent", color: tf === option ? "#C5A46D" : "#A5A7A8", fontSize: 10, cursor: "pointer" }}>{option}</button>)}
-        </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 10px", background: "#16191D", borderBottom: "1px solid rgba(255,255,255,.06)", whiteSpace: "nowrap" }}>
+        <span style={{ color: "#F2EFE8", fontSize: 11, fontWeight: 700 }}>Trade Replay</span>
+        <span style={{ padding: "2px 7px", borderRadius: 5, border: "1px solid rgba(197,164,109,.3)", background: "rgba(197,164,109,.12)", color: "#C5A46D", fontSize: 9.5, fontWeight: 800 }}>{tf}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", width: "100%", aspectRatio: "1 / 1", height: "auto" }}>
         <rect x={left + step * Math.min(openIdx, closeIdx)} y={top} width={Math.max(step, step * (Math.abs(closeIdx - openIdx) + 1))} height={bottom - top} fill={trade.netProfit >= 0 ? "rgba(45,245,163,.075)" : "rgba(255,90,115,.075)"} />
