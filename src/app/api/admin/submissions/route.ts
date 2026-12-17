@@ -112,6 +112,11 @@ export async function POST(req: Request) {
         return { ok: true };
       });
       failIf(res);
+      const reviewedPayment = (await db.collection("pdfAdvancePayments").doc(id).get()).data();
+      if (reviewedPayment?.userId) {
+        await notifyUser({ userId: String(reviewedPayment.userId), title: decision === "approve" ? "Pembayaran PDF Advance disetujui" : "Bukti pembayaran PDF Advance ditolak", body: decision === "approve" ? "Pembayaran Anda disetujui." : "Bukti pembayaran PDF Advance ditolak." + (reason ? " Alasan: " + reason : ""), category: "payments", deepLink: "/pdf-module", createInbox: false });
+        if (decision === "approve") await notifyUser({ userId: String(reviewedPayment.userId), title: "Akses PDF Advance aktif", body: "Modul PDF Advance sekarang dapat diakses dari akun Anda.", category: "pdf_module", deepLink: "/pdf-module" });
+      }
       await db.collection("adminLogs").add({ actorUid: admin.uid, action: "pdf_advance." + decision, targetType: "pdfAdvancePayment", targetId: id, createdAt: new Date().toISOString() });
       return Response.json({ ok: true });
     }
@@ -154,6 +159,8 @@ export async function POST(req: Request) {
       });
 
       failIf(res);
+      const reviewedVip = (await db.collection("vipIndicatorRequests").doc(id).get()).data();
+      if (reviewedVip?.userId) await notifyUser({ userId: String(reviewedVip.userId), title: decision === "approve" ? "Akses VIP Indicator disetujui" : "Akses VIP Indicator ditolak", body: decision === "approve" ? "Pengajuan VIP Indicator Anda telah disetujui." : "Pengajuan VIP Indicator Anda ditolak." + (reason ? " Alasan: " + reason : ""), category: "membership_vip", deepLink: "/vip-indicator", createInbox: false });
 
       await db.collection("adminLogs").add({
         actorUid: admin.uid,
@@ -223,6 +230,8 @@ export async function POST(req: Request) {
     });
 
     failIf(res);
+    const reviewedSubmission = (await db.collection("challengeSubmissions").doc(id).get()).data();
+    if (reviewedSubmission?.userId) await notifyUser({ userId: String(reviewedSubmission.userId), title: decision === "approve" ? "Bukti Challenge disetujui" : "Bukti Challenge ditolak", body: decision === "approve" ? `Tugas "${reviewedSubmission.taskTitle ?? ""}" disetujui.` : `Bukti tugas "${reviewedSubmission.taskTitle ?? ""}" ditolak.${reason ? " Alasan: " + reason : ""}`, category: "reward_updates", deepLink: `/challenges/${reviewedSubmission.challengeId ?? ""}`, createInbox: false });
 
     await db.collection("adminLogs").add({
       actorUid: admin.uid,

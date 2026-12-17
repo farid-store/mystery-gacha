@@ -1,6 +1,7 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { requireAdmin, handleError } from "@/lib/auth/server";
 import { readJson, str, oneOf } from "@/lib/validate";
+import { notifyUser } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 const STATUSES = ["open", "closed"] as const;
@@ -56,6 +57,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         });
       }
     });
+    if (message && chat.userId) await notifyUser({ userId: String(chat.userId), title: "Balasan baru dari Live Chat", body: "Tim Golden Break Support membalas percakapan Anda.", category: "live_chat", deepLink: "/support", createInbox: false });
     await db.collection("adminLogs").add({ actorUid: admin.uid, action: message ? "livechat.reply" : "livechat.status", targetType: "liveChat", targetId: id, createdAt: now });
     return Response.json({ ok: true });
   } catch (e) { return handleError(e); }

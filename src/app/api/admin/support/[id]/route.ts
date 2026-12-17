@@ -1,6 +1,7 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { requireAdmin, handleError } from "@/lib/auth/server";
 import { readJson, str, oneOf } from "@/lib/validate";
+import { notifyUser } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
 const STATUSES = ["open", "in_progress", "waiting_user", "resolved"] as const;
@@ -54,6 +55,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         });
       }
     });
+    if (ticket.userId) await notifyUser({ userId: String(ticket.userId), title: message ? "Balasan Ticket Support" : "Status tiket diperbarui", body: message ? `Admin membalas tiket: ${String(ticket.subject ?? "Pengaduan")}` : `Status tiket "${String(ticket.subject ?? "Pengaduan")}" berubah menjadi ${nextStatus}.`, category: "ticket_support", deepLink: `/support?ticket=${id}`, createInbox: !message });
     await db.collection("adminLogs").add({ actorUid: admin.uid, action: message ? "support.reply" : "support.status", targetType: "supportTicket", targetId: id, createdAt: now });
     return Response.json({ ok: true, status: nextStatus });
   } catch (e) { return handleError(e); }
