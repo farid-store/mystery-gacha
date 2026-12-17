@@ -42,7 +42,7 @@ function buildQRIS(amount: number, template: string) {
   if (!/^[\x20-\x7E]+$/.test(clean) || clean.length < 50) throw new Error("QRIS template tidak valid.");
   const source = parseEmv(clean);
   if (source[source.length - 1]?.tag !== "63" || source[source.length - 1]?.value.length !== 4) throw new Error("QRIS template harus memiliki CRC di bagian akhir.");
-  const sourceWithoutCrc = clean.slice(0, -8);
+  const sourceWithoutCrc = clean.slice(0, -4);
   if (crc16(sourceWithoutCrc) !== clean.slice(-4).toUpperCase()) throw new Error("CRC QRIS template tidak cocok. Salin ulang payload QRIS statis.");
   if (source.find((f) => f.tag === "01")?.value !== "11" || source.some((f) => f.tag === "54")) throw new Error("Gunakan QRIS statis tanpa nominal.");
   const fields = source.slice(0, -1).map((f) => ({ ...f }));
