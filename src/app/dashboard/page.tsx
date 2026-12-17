@@ -25,6 +25,7 @@ const TILES = [
   { href: "/dashboard/challenges", icon: "🎯", title: "Misi", text: "Buat misi dan tugas" },
   { href: "/dashboard/submissions", icon: "✅", title: "Review Bukti", text: "Setujui atau tolak bukti misi dan PDF Advance" },
   { href: "/dashboard/pdf", icon: "📚", title: "PDF Module", text: "Unggah dan kelola materi Starter & Advance" },
+  { href: "/dashboard/partner-banner", icon: "🖼️", title: "Banner Partner", text: "Atur gambar iklan dan link affiliate homepage" },
   { href: "/dashboard/events", icon: "🎉", title: "Event", text: "Event dan giveaway" },
   { href: "/dashboard/notifications", icon: "📣", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
 ];

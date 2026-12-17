@@ -137,40 +137,41 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
 ];
 
 const CHECKIN_BONUS = ["1x", "1,5x", "2x"];
-/**
- * Homepage partner banner configuration.
- * mode: "image" | "script"
- * Image mode: set imageUrl + targetUrl.
- * Script mode: paste the ad provider's embed HTML into scriptHtml.
- * Keep third-party scripts isolated in the sandboxed iframe below.
- */
-const PARTNER_AD_CONFIG = {
-  mode: "image" as "image" | "script",
-  imageUrl: "",
-  targetUrl: "",
-  imageAlt: "Banner partner Golden Break Capital",
-  scriptHtml: "",
+type PartnerBannerSettings = {
+  enabled: boolean;
+  imageUrl: string;
+  targetUrl: string;
+  imageAlt: string;
 };
 
 function PartnerAdBanner() {
-  const { mode, imageUrl, targetUrl, imageAlt, scriptHtml } = PARTNER_AD_CONFIG;
-  const hasImage = mode === "image" && Boolean(imageUrl.trim());
-  const hasScript = mode === "script" && Boolean(scriptHtml.trim());
-  const scriptDocument = hasScript
-    ? `<!doctype html>
-<html lang="id">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1c2024}
-.ad-root{width:100%;height:100%;display:grid;place-items:center}
-.ad-root>*{max-width:100%;max-height:100%}
-</style>
-</head>
-<body><div class="ad-root">${scriptHtml}</div></body>
-</html>`
-    : undefined;
+  const [settings, setSettings] = useState<PartnerBannerSettings | null>(null);
+
+  useEffect(() => {
+    fetch("/api/public/partner-banner", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { settings?: PartnerBannerSettings } | null) => {
+        setSettings(d?.settings ?? null);
+      })
+      .catch(() => setSettings(null));
+  }, []);
+
+  if (!settings?.enabled || !settings.imageUrl) {
+    return (
+      <aside className="gb-partner-ad" aria-label="Banner partner">
+        <div className="gb-partner-ad-head">
+          <span className="gb-eyebrow">Partner spotlight</span>
+          <span className="gb-partner-ad-label">ADVERTISEMENT</span>
+        </div>
+        <div className="gb-partner-ad-placeholder">
+          <span className="gb-partner-ad-mark"><Icon name="layout" size={28} /></span>
+          <b>Ruang banner partner</b>
+          <span>Tempatkan materi promosi partner di sini.</span>
+        </div>
+        <div className="gb-partner-ad-foot"><span>Partner resmi</span><span>Golden Break Capital</span></div>
+      </aside>
+    );
+  }
 
   return (
     <aside className="gb-partner-ad" aria-label="Banner partner">
@@ -178,47 +179,22 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1c2024}
         <span className="gb-eyebrow">Partner spotlight</span>
         <span className="gb-partner-ad-label">ADVERTISEMENT</span>
       </div>
-      {hasImage ? (
-        targetUrl.trim() ? (
-          <a
-            className="gb-partner-ad-media"
-            href={targetUrl}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            aria-label={imageAlt}
-          >
-            <img src={imageUrl} alt={imageAlt} />
-          </a>
-        ) : (
-          <div className="gb-partner-ad-media">
-            <img src={imageUrl} alt={imageAlt} />
-          </div>
-        )
-      ) : hasScript ? (
-        <iframe
-          className="gb-partner-ad-frame"
-          title="Iklan partner"
-          srcDoc={scriptDocument}
-          sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
-          referrerPolicy="no-referrer"
-          loading="lazy"
-        />
-      ) : (
-        <div className="gb-partner-ad-placeholder">
-          <span className="gb-partner-ad-mark"><Icon name="layout" size={28} /></span>
-          <b>Ruang banner partner</b>
-          <span>Tempatkan materi promosi Anda di sini.</span>
-          <small>Image banner atau script iklan</small>
-        </div>
-      )}
+      <a
+        className="gb-partner-ad-media"
+        href={settings.targetUrl}
+        target="_blank"
+        rel="sponsored noopener noreferrer"
+        aria-label={settings.imageAlt || "Kunjungi partner"}
+      >
+        <img src={settings.imageUrl} alt={settings.imageAlt || "Banner partner"} />
+      </a>
       <div className="gb-partner-ad-foot">
         <span>Partner resmi</span>
-        <span>Pelajari penawaran <Icon name="external" size={13} /></span>
+        <span>Kunjungi penawaran <Icon name="external" size={13} /></span>
       </div>
     </aside>
   );
 }
-
 
 export default function HomePage() {
   const { user, loading } = useAuth();
