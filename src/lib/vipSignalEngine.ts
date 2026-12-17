@@ -593,10 +593,16 @@ export async function fetchTradeDetailFromFj(ticket: string): Promise<{
   trade: DailyTradeDetail | null;
   bars: TradeReplayBar[];
 }> {
-  const { payload } = await fetchRealtimeSignalsFromFj(Date.now());
-  if (!payload?.accountId || !ticket) return { trade: null, bars: [] };
-
-  const accountId = payload.accountId;
+  if (!ticket) return { trade: null, bars: [] };
+  const accountRes = await fetch(
+    `${FIRESTORE_BASE}/accounts?pageSize=10&key=${FJ_API_KEY}`,
+    { cache: "no-store" }
+  );
+  if (!accountRes.ok) throw new Error(`Firestore account lookup ${accountRes.status}`);
+  const accountJson = (await accountRes.json()) as { documents?: Record<string, unknown>[] };
+  const chosen = pickLiveAccount((accountJson.documents || []).map(parseFsDoc), Date.now());
+  if (!chosen) return { trade: null, bars: [] };
+  const accountId = chosen.id;
   const docUrl = `${FIRESTORE_BASE}/accounts/${encodeURIComponent(accountId)}/history/${encodeURIComponent(ticket)}?key=${FJ_API_KEY}`;
   const tradeRes = await fetch(docUrl, { cache: "no-store" });
   if (tradeRes.status === 404) return { trade: null, bars: [] };
@@ -645,7 +651,7 @@ export async function fetchTradeDetailFromFj(ticket: string): Promise<{
     ] : [];
     const structuredQuery: Record<string, unknown> = {
       from: [{ collectionId: "marketBars" }],
-      orderBy: [{ field: { fieldPath: "time" }, direction: "ASCENDING" }],
+      orderBy: [{ field: { fieldPath: "time" }, direction: ranged ? "ASCENDING" : "DESCENDING" }],
       limit,
     };
     if (filters.length) structuredQuery.where = { compositeFilter: { op: "AND", filters } };
