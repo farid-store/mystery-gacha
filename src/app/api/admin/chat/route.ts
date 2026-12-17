@@ -1,9 +1,9 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { requireAdmin, handleError } from "@/lib/auth/server";
+import { requireSupportStaff, handleError } from "@/lib/auth/server";
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
-    await requireAdmin(req);
+    await requireSupportStaff(req);
     const db = adminDb(), snap = await db.collection("liveChats").orderBy("updatedAt", "desc").limit(200).get();
     const items = snap.docs.map((d) => { const x = d.data(); return {
       id: d.id, userId: x.userId ?? null, userName: x.userName ?? "Pengunjung", userEmail: x.userEmail ?? null,
