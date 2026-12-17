@@ -526,7 +526,7 @@ function TradeReplayChart({ bars, trade }: { bars: TradeReplayBar[]; trade: Dail
   if (!(maxPrice > minPrice)) maxPrice = minPrice + 1;
   const pad = (maxPrice - minPrice) * 0.08;
   minPrice -= pad; maxPrice += pad;
-  const W = 820, H = 300, left = 12, right = 650, top = 18, bottom = 258;
+  const W = 820, H = 820, left = 12, right = 650, top = 38, bottom = 748;
   const y = (price: number) => bottom - ((price - minPrice) / (maxPrice - minPrice)) * (bottom - top);
   const step = (right - left) / candles.length;
   const bodyW = Math.max(2, Math.min(9, step * 0.62));
@@ -1723,15 +1723,16 @@ export function RealtimeSignalsSection({
                             }
                           } : undefined}
                           style={{
-                            padding: "9px 11px",
-                            borderRadius: 10,
+                            padding: "6px 9px",
+                            borderRadius: 8,
                             background: "#14171A",
                             border: "1px solid rgba(255,255,255,0.06)",
                             borderLeft: `3px solid ${accent.borderLeft}`,
                             display: "flex",
                             justifyContent: "space-between",
                             alignItems: "flex-start",
-                            gap: 8,
+                            gap: 6,
+                            alignItems: "center",
                             cursor: isExpandable ? "pointer" : "default",
                           }}
                         >
@@ -1740,35 +1741,35 @@ export function RealtimeSignalsSection({
                               <span style={{ fontSize: 9.5, fontWeight: 700, padding: "1px 6px", borderRadius: 4, background: accent.badgeBg, color: accent.badgeColor }}>
                                 {item.source}
                               </span>
-                              <b style={{ color: "#F2EFE8", fontSize: 12 }}>{item.title}</b>
+                              <b style={{ color: "#F2EFE8", fontSize: 11.5 }}>{item.title}</b>
                             </div>
-                            <span style={{ color: "#A5A7A8", fontSize: 11.5, display: "block", marginTop: 2 }}>
+                            <span style={{ color: "#A5A7A8", fontSize: 10.5, display: "block", marginTop: 1 }}>
                               {item.body}
                             </span>
-                            {isExpandable && <span style={{ display: "inline-block", marginTop: 5, fontSize: 10.5, color: "#C5A46D" }}>{isSelected ? "Tutup detail" : "Lihat detail trade ↗"}</span>}
+                            {isExpandable && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 3, fontSize: 10, color: "#C5A46D" }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H17a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M8 8h8M8 12h5M15 16l2 2 4-4"/></svg>{isSelected ? "Tutup detail" : "Detail"}</span>}
                           </div>
-                          <span style={{ fontSize: 10.5, color: "#A5A7A8", whiteSpace: "nowrap", fontFamily: "var(--font-mono, monospace)" }}>
+                          <span style={{ fontSize: 9.5, color: "#A5A7A8", whiteSpace: "nowrap", fontFamily: "var(--font-mono, monospace)" }}>
                             {formatWibTime(item.at)}
                           </span>
                         </div>
                         {isSelected && (
-                          <div style={{ marginTop: 7, padding: 12, borderRadius: 10, background: "#101214", border: "1px solid rgba(197,164,109,.22)" }}>
+                          <div style={{ marginTop: 5, padding: 9, borderRadius: 8, background: "#101214", border: "1px solid rgba(197,164,109,.22)" }}>
                             {tradeDetailLoading ? (
                               <div style={{ color: "#A5A7A8", fontSize: 12 }}>Memuat detail trade dan candle OHLC…</div>
                             ) : tradeDetailError ? (
                               <div style={{ color: "#FF8A9B", fontSize: 12 }}>{tradeDetailError}</div>
                             ) : detail ? (
                               <>
-                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 7 }}>
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(105px,1fr))", gap: 7 }}>
                                   {detailRows.map(([label, value]) => (
-                                    <div key={label} style={{ padding: "8px 9px", borderRadius: 8, background: "#181C20", border: "1px solid rgba(255,255,255,.05)" }}>
+                                    <div key={label} style={{ padding: "6px 7px", borderRadius: 7, background: "#181C20", border: "1px solid rgba(255,255,255,.05)" }}>
                                       <span style={{ display: "block", fontSize: 9.5, color: "#858B91", marginBottom: 3 }}>{label}</span>
                                       <b style={{ display: "block", fontSize: 11.5, color: label === "Net P/L" ? (detail.netProfit >= 0 ? "#2DF5A3" : "#FF5A73") : "#F2EFE8", overflowWrap: "anywhere" }}>{value}</b>
                                     </div>
                                   ))}
                                 </div>
-                                <div style={{ marginTop: 12 }}>
-                                  <div style={{ color: "#F2EFE8", fontSize: 11, fontWeight: 700, marginBottom: 7 }}>CHART REPLAY</div>
+                                <div style={{ marginTop: 9 }}>
+                                  <div style={{ color: "#F2EFE8", fontSize: 10.5, fontWeight: 700, marginBottom: 6, display: "flex", alignItems: "center", gap: 5 }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg>CHART REPLAY</div>
                                   <TradeReplayChart key={detail.ticket} bars={tradeDetail?.bars ?? []} trade={detail} />
                                 </div>
                               </>
