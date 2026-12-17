@@ -544,7 +544,8 @@ function TradeReplayChart({ bars, trade }: { bars: TradeReplayBar[]; trade: Dail
           {availableTfs.map((option) => <button key={option} type="button" onClick={() => setTf(option)} style={{ padding: "3px 7px", borderRadius: 5, border: tf === option ? "1px solid #C5A46D" : "1px solid rgba(255,255,255,.1)", background: tf === option ? "rgba(197,164,109,.16)" : "transparent", color: tf === option ? "#C5A46D" : "#A5A7A8", fontSize: 10, cursor: "pointer" }}>{option}</button>)}
         </div>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", height: "auto" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", width: "100%", aspectRatio: "1 / 1", height: "auto" }}>
+        <rect x={left + step * Math.min(openIdx, closeIdx)} y={top} width={Math.max(step, step * (Math.abs(closeIdx - openIdx) + 1))} height={bottom - top} fill={trade.netProfit >= 0 ? "rgba(45,245,163,.075)" : "rgba(255,90,115,.075)"} />
         {[0,1,2,3,4].map((n) => <line key={n} x1={left} x2={right} y1={top + (bottom-top)*n/4} y2={top + (bottom-top)*n/4} stroke="rgba(255,255,255,.07)" />)}
         {visibleLevels.map((level) => {
           const yy = y(level.value);
