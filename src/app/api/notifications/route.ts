@@ -9,16 +9,19 @@ export async function GET(req: Request) {
     const user = await requireUser(req);
     const db = adminDb();
 
-    const [broadcast, personal, reads] = await Promise.all([
+    const [broadcast, personal, reads, deleted] = await Promise.all([
       db.collection("notifications").where("audience", "==", "all").limit(100).get(),
       db.collection("notifications").where("userId", "==", user.uid).limit(100).get(),
       db.collection("notificationReads").where("userId", "==", user.uid).limit(500).get(),
+      db.collection("notificationDeletes").where("userId", "==", user.uid).limit(500).get(),
     ]);
 
     const readSet = new Set(reads.docs.map((d) => d.data().notificationId as string));
+    const deletedSet = new Set(deleted.docs.map((d) => d.data().notificationId as string));
 
     const map = new Map<string, Record<string, unknown>>();
     for (const d of [...broadcast.docs, ...personal.docs]) {
+      if (deletedSet.has(d.id)) continue;
       const x = d.data();
       map.set(d.id, {
         id: d.id,
@@ -64,6 +67,32 @@ export async function POST(req: Request) {
     }
     await batch.commit();
     return Response.json({ ok: true });
+  } catch (e) {
+    return handleError(e);
+  }
+}
+
+ 
+// Hapus hanya dari inbox user yang sedang login; dokumen broadcast/personal asli tetap utuh.
+export async function DELETE(req: Request) {
+  try {
+    const user = await requireUser(req);
+    const body = await readJson(req);
+    const ids = body.ids;
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100) bad("ids tidak valid.");
+
+    const db = adminDb();
+    const batch = db.batch();
+    for (const id of ids as unknown[]) {
+      if (typeof id !== "string" || !id || id.includes("/")) bad("id tidak valid.");
+      batch.set(db.collection("notificationDeletes").doc(`${user.uid}_${id}`), {
+        userId: user.uid,
+        notificationId: id,
+        deletedAt: new Date().toISOString(),
+      });
+    }
+    await batch.commit();
+    return Response.json({ ok: true, deletedCount: ids.length });
   } catch (e) {
     return handleError(e);
   }
