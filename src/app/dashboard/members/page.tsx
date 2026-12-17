@@ -146,7 +146,10 @@ export default function AdminMembersPage() {
                   <input value={e.note} maxLength={300} onChange={(ev) => setEd(m, { note: ev.target.value })} />
                 </label>
               </div>
-              <div className="row">\n                <button className="btn btn-primary" disabled={busy === m.uid} onClick={() => save(m)}>Simpan Level</button>\n                <button className="btn" disabled={busy === m.uid} onClick={() => void toggleModerator(m)}>{m.isModerator ? "Cabut Moderator" : "Jadikan Moderator"}</button>\n              </div>
+              <div className="row">
+                <button className="btn btn-primary" disabled={busy === m.uid} onClick={() => save(m)}>Simpan Level</button>
+                <button className="btn" disabled={busy === m.uid} onClick={() => void toggleModerator(m)}>{m.isModerator ? "Cabut Moderator" : "Jadikan Moderator"}</button>
+              </div>
             </div>
           );
         })}
