@@ -4,7 +4,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
 import Link from "next/link";
 import CommunityImage from "@/components/CommunityImage";
-import Icon from "@/components/Icon";
+import { Icon } from "@/components/Icon";
 
 type Post = { id: string; body: string; type: string; createdAt: string; likeCount: number; commentCount: number; liked: boolean; authorUid: string; imageKeys:string[]; author: { nickname: string; username: string }; comments: { id: string; body: string; nickname: string; replies: { id:string; body:string; nickname:string }[] }[] };
 export default function CommunityPage() {
