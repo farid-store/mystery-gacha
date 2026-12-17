@@ -113,6 +113,24 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     </script>`;
     output = output.replace("</head>", startup + "</head>");
   }
+  // Tool alias berbagi runtime akun, tetapi tidak boleh membawa chrome Account Dashboard.
+  // Sembunyikan HUD dan strip global untuk setiap alat mandiri; view yang diizinkan
+  // tetap dirender dari runtime asli agar data, event, dan kalkulasi tidak diduplikasi.
+  if (mod.pageKey === "akun" && mod.key !== "account-dashboard") {
+    const standaloneToolView = `<style id="gb-standalone-tool-shell">
+      .app>.hud,.app>.ea-strip,.app>.account-strip,.app>#diagBanner,.app>#alertsBox{display:none!important}
+      .app>.layout{margin-top:14px}
+      .app>.layout>.view{min-width:0}
+      .app>.layout>.view.active{display:block}
+      @media(max-width:760px){.app>.layout{margin-top:9px}}
+    </style>`;
+    output = output.replace("</head>", standaloneToolView + "</head>");
+  }
+  const safeToolTitle = mod.title.replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[ch] ?? ch));
+  output = output.replace("&#127984; Dashboard Akun", safeToolTitle);
+
   if (mod.key === "economic-news") {
     const economicNewsView = `<style id="gb-economic-news-view">
       #view-overview{padding-top:0!important}
