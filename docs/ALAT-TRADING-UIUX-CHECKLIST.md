@@ -297,3 +297,38 @@ Audit struktur sumber dilakukan pada `src/terminal/meta.ts`, `src/terminal/pages
 - [ ] Setiap halaman harus diuji saat data tersedia, kosong, loading, error, stale, dan offline.
 - [ ] Jangan menghapus fitur dari iframe atau sumber HTML sebelum pemilik fungsi dan ketergantungannya terverifikasi.
 - [ ] Uji regresi bahwa pemindahan panel tidak mengubah kalkulasi, Firestore, webhook, MT5, permission, atau data historis.
+
+
+## Audit menyeluruh runtime akun — pemetaan 21 view
+Sumber utama: `src/terminal/pages/akun.ts` (HTML runtime bersama) dan konfigurasi `src/terminal/meta.ts`. Satu view yang tidak dipetakan berarti kontennya tidak tampil pada alat mandiri; temuan tersebut harus dicatat, bukan dibiarkan tersembunyi.
+
+| View sumber | Konten inti | Pemilik yang ditetapkan | Keputusan |
+|---|---|---|---|
+| `overview` | KPI akun, equity/balance, koneksi, kalender ekonomi, trend/sesi, guard, posisi ringkas | Account Dashboard + News (kalender) + Market Analysis (trend) + Risk (guard) + Trade Management (posisi) | Pecah berdasarkan fungsi; node asli dipindah atau disembunyikan secara terkontrol |
+| `control` | Master Switch, tutup posisi, order manual, command log | Trade Management | Dipindahkan ke tab pertama Trade Management; sebelumnya belum terpetakan di daftar view modul |
+| `positions` | Open Positions | Trade Management | Pertahankan |
+| `orders` | Pending Orders | Trade Management | Pertahankan |
+| `history` | Trade History | Trade Management | Pertahankan |
+| `analytics` | Analytics, win/loss, trade quality | Performance | Pertahankan |
+| `calendar` | PnL Calendar | Performance | Pertahankan; kalender ekonomi tetap milik News |
+| `portfolio` | Portfolio snapshot, balance curve, drawdown | Performance | Pertahankan; pastikan tidak menduplikasi KPI ringkas dashboard |
+| `risk` | Risk Monitor, margin, lot limit, risk/position, exposure | Risk & Compliance | Pertahankan sebagai risiko live |
+| `news` | News / Calendar Filter dan event tambahan | News | Pertahankan; jangan duplikasi kalender PnL |
+| `accounts` | Multi-Account Management, Account Details | Account Manager | Pertahankan |
+| `mtf` | Trend MTF, level Fibonacci potensial/aktif | Market Analysis | Pertahankan |
+| `sig` | Radar sinyal, key levels, akurasi, kalibrasi, signal log | Signal Center | Pertahankan; audit key-level overlap dengan Market Analysis |
+| `edge` | Heatmap jam×hari, segment performance, MAE/MFE | Performance | Pertahankan sebagai analitik lanjutan |
+| `journal` | Trade Journal | Trading Journal | Pertahankan |
+| `challenge` | Challenge Tracker, aturan, progres, Monte Carlo | Risk & Compliance | Pertahankan; pisahkan simulasi dari status live |
+| `compliance` | Compliance Auditor, hasil pemeriksaan, ambang aturan | Risk & Compliance | Pertahankan |
+| `share` | PNG PnL Calendar Recap, Manual Trade Recap Studio | Share Center | Pertahankan sebagai alat distribusi; sumber data tetap Performance |
+| `kl` | Key Levels, zona konfluensi terdekat | Market Analysis | Pertahankan; bandingkan dengan key levels pada Signal Center agar tidak duplikat UI |
+| `liq` | Liquidity Heatmap, derivatif Binance, alert likuiditas, level kuat, likuidasi realtime | Market Analysis | Pertahankan sebagai market structure/liquidity; bukan News |
+| `intel` | Data Integrity, Prop Firm Survival, Market Alignment, Performance Intelligence, Market Replay, Trading Cost/ROI, private tracker | Command Intelligence | Audit subfitur satu per satu; beberapa berpotensi overlap dengan Risk, Market Analysis, Performance, Backtest, dan Capital Tracker |
+
+### Keputusan temuan penting
+- [x] `control` tidak tercantum pada konfigurasi view Trade Management sebelumnya. Sekarang ditambahkan sebagai tab pertama agar Master Switch, order manual, close-position, dan command log tidak menjadi view yatim.
+- [~] `intel` tetap dipertahankan sebagai Command Intelligence sampai setiap subfitur dan dependensinya dipetakan. Jangan hapus atau pindahkan subfitur hanya berdasarkan kemiripan nama.
+- [~] Key Levels muncul di `sig` dan `kl`; tentukan perbedaan peran (level pemicu sinyal vs peta level pasar) setelah audit komponen dan kalkulasi.
+- [~] Portfolio/Balance Curve di Performance dan KPI/Equity chart di Account Dashboard perlu dibedakan sebagai ringkasan live vs analitik historis.
+- [ ] Uji setiap tab hasil perubahan pada desktop dan mobile serta verifikasi listener, updater, API, dan hak akses.
