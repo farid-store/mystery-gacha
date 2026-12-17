@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { requireAdmin, handleError } from "@/lib/auth/server";
+import { requireSupportStaff, handleError } from "@/lib/auth/server";
 import { readJson, str, oneOf } from "@/lib/validate";
 import { notifyUser } from "@/lib/server/notifications";
 export const dynamic = "force-dynamic";
@@ -7,7 +7,7 @@ const STATUSES = ["open", "closed"] as const;
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    await requireAdmin(req);
+    await requireSupportStaff(req);
     const { id } = await context.params;
     if (!id || id.includes("/")) return new Response("ID chat tidak valid.", { status: 400 });
     const db = adminDb(), ref = db.collection("liveChats").doc(id), snap = await ref.get();
@@ -24,7 +24,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await requireAdmin(req), { id } = await context.params;
+    const admin = await requireSupportStaff(req), { id } = await context.params;
     if (!id || id.includes("/")) return new Response("ID chat tidak valid.", { status: 400 });
     const body = await readJson(req);
     const message = str(body.message ?? "", 2000, "Balasan", false);
