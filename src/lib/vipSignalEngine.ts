@@ -1,6 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { adminDb } from "@/lib/firebase/admin";
+import { effectiveLevel } from "@/lib/server/members";
 
 const STALE_SEC = 45;
 const OFFLINE_SEC = 120;
@@ -700,22 +701,31 @@ export async function fetchTradeDetailFromFj(ticket: string): Promise<{
 }
 
 export async function fetchRealtimeSignalsFromFj(
-  nowMs: number
+  nowMs: number,
+  preferredAccountId?: string
 ): Promise<{
   payload: RealtimeSignalsPayload | null;
   rawAccountData: Record<string, unknown> | null;
 }> {
-  const accRes = await fetch(
-    `${FIRESTORE_BASE}/accounts?pageSize=10&key=${FJ_API_KEY}`,
-    { cache: "no-store" }
-  );
+  const accountId = String(preferredAccountId || "").trim();
+  const accountUrl = accountId
+    ? `${FIRESTORE_BASE}/accounts/${encodeURIComponent(accountId)}?key=${FJ_API_KEY}`
+    : `${FIRESTORE_BASE}/accounts?pageSize=10&key=${FJ_API_KEY}`;
+  const accRes = await fetch(accountUrl, { cache: "no-store" });
 
+  if (accountId && accRes.status === 404) {
+    return { payload: null, rawAccountData: null };
+  }
   if (!accRes.ok) {
     throw new Error(`Firestore REST error ${accRes.status}`);
   }
 
-  const accJson = (await accRes.json()) as { documents?: Record<string, unknown>[] };
-  const rawDocs = (accJson.documents || []).map(parseFsDoc);
+  const accJson = (await accRes.json()) as Record<string, unknown> & {
+    documents?: Record<string, unknown>[];
+  };
+  const rawDocs = accountId
+    ? [parseFsDoc(accJson)]
+    : (accJson.documents || []).map(parseFsDoc);
   const chosen = pickLiveAccount(rawDocs, nowMs);
   if (!chosen) return { payload: null, rawAccountData: null };
 
@@ -1122,34 +1132,62 @@ export async function syncAndDispatchVipAlerts(
     return { eventsDispatched: 0 };
   }
 
-  // Snapshot enabled VIP/admin recipients before the event transaction so each
-  // newly detected event and its delivery queue are persisted atomically.
-  const [vipSnap, adminSnap] = await Promise.all([
-    db.collection("users")
-      .where("level", "==", "vip")
-      .where("pushEnabled", "==", true)
-      .limit(200)
-      .get(),
-    db.collection("users")
-      .where("isAdmin", "==", true)
-      .where("pushEnabled", "==", true)
-      .limit(200)
-      .get(),
-  ]);
+  // Use the same admin allowlist as the UI and manual test endpoint.
+  // The old VIP/admin queries missed allowlisted super-admins whose user
+  // document did not also contain level="vip" or isAdmin=true.
+  const adminEmails = new Set(
+    (process.env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean)
+  );
 
   const recipientMap = new Map<string, Set<string>>();
-  [...vipSnap.docs, ...adminSnap.docs].forEach((doc) => {
-    const data = doc.data() as { fcmTokens?: unknown };
-    if (!Array.isArray(data.fcmTokens)) return;
-    for (const rawToken of data.fcmTokens) {
-      if (typeof rawToken !== "string") continue;
-      const token = rawToken.trim();
-      if (!token) continue;
-      const userIds = recipientMap.get(token) || new Set<string>();
-      userIds.add(doc.id);
-      recipientMap.set(token, userIds);
+  let recipientCursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+
+  // Read all push-enabled users in pages; do not stop after the first 200.
+  while (true) {
+    let recipientQuery = db.collection("users")
+      .where("pushEnabled", "==", true)
+      .orderBy("__name__")
+      .limit(500);
+    if (recipientCursor) recipientQuery = recipientQuery.startAfter(recipientCursor);
+
+    const recipientSnap = await recipientQuery.get();
+    if (recipientSnap.empty) break;
+    recipientCursor = recipientSnap.docs[recipientSnap.docs.length - 1];
+
+    for (const doc of recipientSnap.docs) {
+      const data = doc.data() as {
+        level?: unknown;
+        levelExpiresAt?: unknown;
+        isAdmin?: unknown;
+        email?: unknown;
+        emailLower?: unknown;
+        fcmTokens?: unknown;
+      };
+      const email = String(data.emailLower ?? data.email ?? "").trim().toLowerCase();
+      const isAllowlistedAdmin = email.length > 0 && adminEmails.has(email);
+      const isVip = effectiveLevel({
+        level: data.level,
+        levelExpiresAt: data.levelExpiresAt,
+      }) === "vip";
+
+      if (!isVip && data.isAdmin !== true && !isAllowlistedAdmin) continue;
+      if (!Array.isArray(data.fcmTokens)) continue;
+
+      for (const rawToken of data.fcmTokens) {
+        if (typeof rawToken !== "string") continue;
+        const token = rawToken.trim();
+        if (!token) continue;
+        const userIds = recipientMap.get(token) || new Set<string>();
+        userIds.add(doc.id);
+        recipientMap.set(token, userIds);
+      }
     }
-  });
+
+    if (recipientSnap.size < 500) break;
+  }
   const recipients: VipPushRecipient[] = Array.from(recipientMap.entries()).map(
     ([token, userIds]) => ({ token, userIds: Array.from(userIds) })
   );
