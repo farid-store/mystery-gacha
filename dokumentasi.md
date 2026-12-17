@@ -1556,3 +1556,37 @@ Bagian 18–19 ditambahkan setelah pemeriksaan source code branch `main`. Bagian
 - Pada saat catatan ini ditulis, commit kode telah masuk ke branch `main`. Status deployment production harus diperiksa terpisah di Vercel; dokumentasi ini tidak menyatakan push telah lulus uji produksi.
 
 **Dokumen ini bukan pengganti pengujian production atau audit backend eksternal.**
+
+## 19. Event-driven push trading MT5
+
+Push trading otomatis dipicu oleh backend MT5, bukan oleh browser yang sedang terbuka dan bukan oleh Vercel Cron.
+
+### Alur
+
+1. EA MT5 tetap mengirim snapshot ke `funded-journey/api/webhook.js` seperti sebelumnya.
+2. Backend menyimpan snapshot pada `accounts/{accountId}`.
+3. Saat state posisi/pending order berubah, backend mengirim `POST` server-to-server ke `/api/webhooks/mt5-signal` pada Member Hub.
+4. Member Hub membaca dokumen akun yang spesifik dari Firestore project `funded-journey`, menjalankan `syncAndDispatchVipAlerts()`, lalu menyimpan event ke inbox dan mengirim FCM.
+5. Hash state terakhir yang berhasil diproses disimpan pada dokumen akun untuk mencegah duplikasi. Bila request ke Member Hub gagal, hash delivered tidak diperbarui sehingga snapshot EA berikutnya mencoba ulang.
+
+### Environment variables
+
+Pada Vercel project **Golden Break Member Hub**:
+
+- `MT5_SIGNAL_WEBHOOK_SECRET`: secret acak untuk autentikasi server-to-server.
+
+Pada Vercel project **funded-journey**:
+
+- `GBC_SIGNAL_WEBHOOK_URL`: `https://golden-break-capital.vercel.app/api/webhooks/mt5-signal`.
+- `GBC_SIGNAL_WEBHOOK_SECRET`: isi sama persis dengan `MT5_SIGNAL_WEBHOOK_SECRET`.
+- `GBC_SIGNAL_WEBHOOK_TIMEOUT_MS`: opsional, default 8000 ms.
+
+Jangan gunakan `EA_WEBHOOK_SECRET` untuk integrasi antar-project ini. Secret tidak boleh diletakkan di URL, source browser, atau dikirim ke client.
+
+### Catatan operasional
+
+- Tidak perlu Vercel Cron dan tidak membutuhkan paket Vercel Pro.
+- Endpoint hanya menerima HTTPS POST dengan Bearer secret.
+- Snapshot ditargetkan berdasarkan `accountId` agar tidak salah memilih akun lain yang lebih baru.
+- Polling halaman Realtime Signal tetap dipertahankan sebagai fallback saat halaman dibuka.
+- Tidak ada collection, dokumen, history, ataupun data MT5 yang dihapus.
