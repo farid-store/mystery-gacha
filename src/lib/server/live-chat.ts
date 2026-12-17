@@ -1,9 +1,9 @@
 import { createHash } from "crypto";
 import { adminAuth } from "@/lib/firebase/admin";
-import { requireAdmin } from "@/lib/auth/server";
+import { requireSupportStaff } from "@/lib/auth/server";
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export async function authorizeLiveChat(req: Request, chat: Record<string, unknown>) {
-  try { const admin = await requireAdmin(req); return { uid: admin.uid, kind: "admin" as const }; } catch {}
+  try { const admin = await requireSupportStaff(req); return { uid: admin.uid, kind: "admin" as const }; } catch {}
   const header = req.headers.get("authorization") ?? "";
   if (header.startsWith("Bearer ")) {
     try { const user = await adminAuth().verifyIdToken(header.slice(7)); if (chat.userId === user.uid) return { uid: user.uid, kind: "member" as const }; } catch {}
