@@ -52,6 +52,19 @@ export default function AdminMembersPage() {
   const ed = (m: M): Edit => edits[m.uid] ?? { level: (m.level as LevelKey) ?? "member", days: "0", note: m.adminNote };
   const setEd = (m: M, patch: Partial<Edit>) => setEdits({ ...edits, [m.uid]: { ...ed(m), ...patch } });
 
+  async function toggleModerator(m: M) {
+    if (!user) return;
+    const enabled = !m.isModerator;
+    if (!window.confirm(enabled ? "Jadikan member ini moderator Support?" : "Cabut akses moderator member ini?")) return;
+    setBusy(m.uid);
+    try {
+      await apiFetch(user, "/api/admin/moderators", { method: "POST", body: JSON.stringify({ uid: m.uid, enabled }) });
+      toast(enabled ? "Akses moderator diberikan." : "Akses moderator dicabut.", "ok");
+      await load(q);
+    } catch (e) { toast((e as Error).message, "err"); }
+    finally { setBusy(null); }
+  }
+
   async function save(m: M) {
     if (!user) return;
     const e = ed(m);
@@ -133,7 +146,7 @@ export default function AdminMembersPage() {
                   <input value={e.note} maxLength={300} onChange={(ev) => setEd(m, { note: ev.target.value })} />
                 </label>
               </div>
-              <div><button className="btn btn-primary" disabled={busy === m.uid} onClick={() => save(m)}>Simpan</button></div>
+              <div className="row">\n                <button className="btn btn-primary" disabled={busy === m.uid} onClick={() => save(m)}>Simpan Level</button>\n                <button className="btn" disabled={busy === m.uid} onClick={() => void toggleModerator(m)}>{m.isModerator ? "Cabut Moderator" : "Jadikan Moderator"}</button>\n              </div>
             </div>
           );
         })}
