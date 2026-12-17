@@ -1,11 +1,11 @@
 import { adminDb } from "@/lib/firebase/admin";
-import { requireAdmin, handleError } from "@/lib/auth/server";
+import { requireSupportStaff, handleError } from "@/lib/auth/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    await requireAdmin(req);
+    await requireSupportStaff(req);
     const snap = await adminDb().collection("supportTickets").limit(200).get();
     const items = snap.docs.map((d) => {
       const x = d.data();
