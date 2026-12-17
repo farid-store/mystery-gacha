@@ -8,11 +8,10 @@ export const dynamic = "force-dynamic";
 
 function isAuthorizedCron(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return true;
+  if (!secret) return false;
+
   const authHeader = req.headers.get("authorization") || "";
-  const url = new URL(req.url);
-  const querySecret = url.searchParams.get("secret") || "";
-  return authHeader === `Bearer ${secret}` || querySecret === secret;
+  return authHeader === `Bearer ${secret}`;
 }
 
 export async function GET(req: Request) {
