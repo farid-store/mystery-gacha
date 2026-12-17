@@ -12,9 +12,20 @@ export const dynamic = "force-dynamic";
 const TV_SCRIPT_URL =
   "https://www.tradingview.com/script/wBNwPPdk-Golden-Zone-Confluence-SMC-OTE-FVG/";
 
+function cookieOf(req: Request, name: string): string | null {
+  const raw = req.headers.get("cookie") ?? "";
+  for (const part of raw.split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    if (part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return null;
+}
+
 async function resolveUserAccess(
   db: FirebaseFirestore.Firestore,
-  authUser: { uid: string; email?: string; email_verified?: boolean }
+  authUser: { uid: string; email?: string; email_verified?: boolean },
+  viewAs: string | null
 ) {
   const [userSnap, settingsSnap] = await Promise.all([
     db.collection("users").doc(authUser.uid).get(),
@@ -31,8 +42,11 @@ async function resolveUserAccess(
   const rawLevel = String(uData.level ?? "member") as LevelKey;
   const expires = uData.levelExpiresAt;
   const expired = typeof expires === "string" && new Date().toISOString() > expires;
-  const effectiveLevel: LevelKey = admin ? "vip" : expired ? "member" : (rawLevel in LEVEL_RANK ? rawLevel : "member");
-  const hasVipAccess = admin || LEVEL_RANK[effectiveLevel] >= LEVEL_RANK[minLevel];
+  const validViewAs = viewAs === "member" || viewAs === "verified" || viewAs === "vip" ? viewAs : null;
+  const effectiveLevel: LevelKey = admin
+    ? validViewAs ?? "vip"
+    : expired ? "member" : (rawLevel in LEVEL_RANK ? rawLevel : "member");
+  const hasVipAccess = admin && !validViewAs ? true : LEVEL_RANK[effectiveLevel] >= LEVEL_RANK[minLevel];
   return { uData, isAdmin: admin, effectiveLevel, minLevel, hasVipAccess };
 }
 
@@ -46,7 +60,7 @@ export async function GET(req: Request) {
     const db = adminDb();
 
     const [{ hasVipAccess }, reqSnap] = await Promise.all([
-      resolveUserAccess(db, authUser),
+      resolveUserAccess(db, authUser, cookieOf(req, "gb_viewas")),
       db.collection("vipIndicatorRequests").doc(authUser.uid).get(),
     ]);
 
@@ -109,7 +123,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { uData, hasVipAccess } = await resolveUserAccess(db, authUser);
+    const { uData, hasVipAccess } = await resolveUserAccess(db, authUser, cookieOf(req, "gb_viewas"));
 
     if (!hasVipAccess) {
       return NextResponse.json(
