@@ -25,16 +25,16 @@ export default function AdminLiveChatPage() {
     const d=await apiFetch<{items:Chat[];admins:Admin[]}>(user,"/api/admin/chat");
     setItems(d.items); setAdmins(d.admins ?? []);
   },[user]);
-  const loadThread=useCallback(async(id:string)=>{
+  const loadThread=useCallback(async(id:string,syncControls=false)=>{
     if(!user||!id)return;
     const d=await apiFetch<{chat:Chat;messages:Message[]}>(user,"/api/admin/chat/"+encodeURIComponent(id));
-    setMessages(d.messages); setStatus(d.chat.status); setAssigned(d.chat.assignedAdminUid ?? "");
+    setMessages(d.messages); if(syncControls){setStatus(d.chat.status);setAssigned(d.chat.assignedAdminUid ?? "");}
     setMemberTyping(Number(d.chat.typingUserUntil ?? 0)>Date.now());
   },[user]);
 
   useEffect(()=>{if(!user)return;void load().catch(()=>{});const t=window.setInterval(()=>void load().catch(()=>{}),5000);return()=>window.clearInterval(t);},[user,load]);
   useEffect(()=>{if(!user)return;const beat=()=>apiFetch(user,"/api/admin/chat/presence",{method:"POST",body:JSON.stringify({})}).catch(()=>{});void beat();const t=window.setInterval(beat,15000);return()=>window.clearInterval(t);},[user]);
-  useEffect(()=>{if(!selected)return;void loadThread(selected).catch(()=>{});const t=window.setInterval(()=>void loadThread(selected).catch(()=>{}),2500);return()=>window.clearInterval(t);},[selected,loadThread]);
+  useEffect(()=>{if(!selected)return;void loadThread(selected,true).catch(()=>{});const t=window.setInterval(()=>void loadThread(selected,false).catch(()=>{}),2500);return()=>window.clearInterval(t);},[selected,loadThread]);
   useEffect(()=>{
     if(!selected||!user||!draft.trim())return;
     const ping=()=>apiFetch(user,"/api/chat/"+encodeURIComponent(selected)+"/typing",{method:"POST",body:JSON.stringify({typing:true})}).catch(()=>{});
@@ -49,13 +49,14 @@ export default function AdminLiveChatPage() {
   },[selected,user,messages]);
 
   async function submit(){
-    if(!user||!selected||busy||(!draft.trim()&&!file&&status===items.find(x=>x.id===selected)?.status&&!assigned))return;
+    const active = items.find(x=>x.id===selected);
+    if(!user||!selected||busy||(!draft.trim()&&!file&&status===active?.status&&assigned===(active?.assignedAdminUid??"")))return;
     setBusy(true);setNotice("");
     try{
       let attachmentId="";
       if(file){const token=await user.getIdToken(),form=new FormData();form.set("file",file);const r=await fetch("/api/chat/"+encodeURIComponent(selected)+"/attachments",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});if(!r.ok)throw new Error(await r.text());attachmentId=(await r.json()).attachment.id;}
       await apiFetch(user,"/api/admin/chat/"+encodeURIComponent(selected),{method:"POST",body:JSON.stringify({message:draft.trim(),status,...(assigned!==undefined?{assignedAdminUid:assigned}:{}),...(attachmentId?{attachmentId}:{})})});
-      setDraft("");setFile(null);await Promise.all([load(),loadThread(selected)]);
+      setDraft("");setFile(null);await Promise.all([load(),loadThread(selected,true)]);
     }catch(e){setNotice((e as Error).message);}finally{setBusy(false);}
   }
   async function convert(){

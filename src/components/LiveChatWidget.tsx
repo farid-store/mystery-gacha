@@ -33,7 +33,7 @@ export function LiveChatWidget() {
     const h: Record<string,string> = {};
     if (json) h["Content-Type"] = "application/json";
     if (user) h.Authorization = "Bearer " + await user.getIdToken();
-    else if (chat?.accessToken) h["x-chat-access-token"] = chat.accessToken;
+    if (chat?.accessToken) h["x-chat-access-token"] = chat.accessToken;
     return h;
   }, [user, chat]);
 
