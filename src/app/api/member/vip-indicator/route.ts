@@ -14,7 +14,7 @@ const TV_SCRIPT_URL =
 
 async function resolveUserAccess(
   db: FirebaseFirestore.Firestore,
-  authUser: { uid: string; email?: string | null } & Record<string, unknown>
+  authUser: { uid: string; email?: string; email_verified?: boolean }
 ) {
   const [userSnap, settingsSnap] = await Promise.all([
     db.collection("users").doc(authUser.uid).get(),
@@ -24,7 +24,7 @@ async function resolveUserAccess(
   const module = MODULES.find((item) => item.key === "golden-zone-vip");
   const saved = (settingsSnap.data()?.minLevels ?? {}) as Record<string, unknown>;
   const candidate = saved["golden-zone-vip"];
-  const minLevel: LevelKey = candidate && candidate in LEVEL_RANK
+  const minLevel: LevelKey = typeof candidate === "string" && candidate in LEVEL_RANK
     ? candidate as LevelKey
     : module?.minLevel ?? "vip";
   const admin = isSuperAdmin(authUser);
@@ -40,8 +40,9 @@ export async function GET(req: Request) {
   try {
     const authUser = (await requireUser(req)) as {
       uid: string;
-      email?: string | null;
-    } & Record<string, unknown>;
+      email?: string;
+      email_verified?: boolean;
+    };
     const db = adminDb();
 
     const [{ hasVipAccess }, reqSnap] = await Promise.all([
