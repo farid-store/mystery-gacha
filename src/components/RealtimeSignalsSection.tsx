@@ -1047,13 +1047,49 @@ export function RealtimeSignalsSection({
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [pushEnabled, setPushEnabled] = useState(false);
   const [currentFcmToken, setCurrentFcmToken] = useState<string | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [disablePushBusy, setDisablePushBusy] = useState(false);
   const [testBusy, setTestBusy] = useState(false);
   const [headerCopied, setHeaderCopied] = useState(false);
   const [pushMsg, setPushMsg] = useState<string | null>(null);
+  const pushEnabled = Boolean(currentFcmToken);
+
+  // Restore this browser/PWA's own token after reload, but never prompt unless
+  // the user has already granted notification permission on this device.
+  useEffect(() => {
+    let active = true;
+    setCurrentFcmToken(null);
+
+    if (
+      !user ||
+      !canUsePush ||
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      Notification.permission !== "granted"
+    ) {
+      return () => {
+        active = false;
+      };
+    }
+
+    void requestVipFcmToken()
+      .then(async (token) => {
+        if (!active || !token) return;
+        await apiFetch(user, "/api/member/push-token", {
+          method: "POST",
+          body: JSON.stringify({ token }),
+        });
+        if (active) setCurrentFcmToken(token);
+      })
+      .catch((error) => {
+        console.warn("[Push] Gagal memulihkan token perangkat ini:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user, canUsePush]);
 
   const loadSignals = useCallback(
     async (manual = false) => {
@@ -1069,7 +1105,6 @@ export function RealtimeSignalsSection({
         setSessionNow(res.sessionNow);
         setConnectionStatus(res.connectionStatus ?? null);
         setUpdatedAt(res.updatedAt ?? Date.now());
-        setPushEnabled(res.pushEnabled);
         setBarsMap(res.bars ?? {});
         setRunning(res.running ?? []);
         setPending(res.pending ?? []);
@@ -1159,7 +1194,6 @@ export function RealtimeSignalsSection({
         body: JSON.stringify({ token }),
       });
       setCurrentFcmToken(token);
-      setPushEnabled(true);
       setPushMsg("Push Notification VIP aktif untuk perangkat ini.");
     } catch (err) {
       setPushMsg((err as Error).message);
@@ -1177,8 +1211,8 @@ export function RealtimeSignalsSection({
         method: "DELETE",
         body: JSON.stringify({ token: currentFcmToken || "" }),
       });
-      setPushEnabled(false);
-      setPushMsg("Push Notification VIP telah dinonaktifkan.");
+      setCurrentFcmToken(null);
+      setPushMsg("Push Notification VIP dinonaktifkan pada perangkat ini.");
     } catch (err) {
       setPushMsg((err as Error).message);
     } finally {
