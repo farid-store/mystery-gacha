@@ -248,3 +248,52 @@ Catatan keputusan:
 Saat ini sebagian modul akun masih memakai dokumen HTML/runtime `akun` yang sama dan dibedakan lewat `views`. Pembatasan tab saja belum cukup untuk menjamin setiap halaman bersih. Audit berikutnya harus memetakan isi setiap view dan memisahkan komponen yang tidak relevan secara eksplisit. Hindari membuat duplikasi runtime atau menulis ulang sumber data jika cukup menggunakan komponen yang sudah ada dengan scope yang benar.
 
 **Definisi selesai:** sebuah alat baru boleh dicentang selesai jika kontennya terisolasi, tampilan desktop dan mobile lolos pemeriksaan, fungsi utamanya berjalan, serta tidak menimbulkan regresi pada modul lain.
+
+
+## Audit lanjutan — alat mandiri
+
+Audit struktur sumber dilakukan pada `src/terminal/meta.ts`, `src/terminal/pages/terminal.ts`, `src/terminal/pages/backtest.ts`, `src/terminal/pages/qdom.ts`, dan `src/app/t/[name]/route.ts`. Ini inventaris struktur kode, bukan klaim bahwa UI sudah lolos QA.
+
+### 12. Terminal Chart — inventaris awal
+| Item yang ditemukan | Keputusan sementara | Tujuan | Status |
+|---|---|---|---|
+| Integrated Market Terminal dalam iframe (`#terminalFrame`) | Pertahankan sebagai workspace chart | Terminal Chart | [~] Sumber iframe perlu diaudit |
+| Chart dan kontrol chart | Pertahankan | Terminal Chart | [~] Perlu cek toolbar, ukuran, interaksi mobile |
+| Multi-timeframe / heatmap / berita / AI pada deskripsi modul | Audit tumpang tindih; jangan tampilkan salinan fungsi milik alat lain | Market Analysis / News bila benar-benar sama | [ ] Belum diverifikasi di sumber iframe |
+| Reload dan overlay status (`#terminalReload`, `#terminalOverlay`) | Pertahankan dan rapikan | Terminal Chart | [ ] QA loading/error/offline |
+
+**Catatan:** konten iframe belum boleh dipangkas hanya berdasarkan deskripsi modul. Sumber dan hak kontrolnya harus diperiksa dahulu.
+
+### 13. Backtest Lab — inventaris awal
+| Item yang ditemukan | Keputusan sementara | Tujuan | Status |
+|---|---|---|---|
+| Data source, file import, simbol, timeframe, jumlah bar, end date | Pertahankan dan kelompokkan | Backtest Lab — Data Setup | [~] Struktur ID ditemukan; UX belum diaudit |
+| Chart replay, timeframe, indikator, magnet, auto, zoom, fullscreen | Pertahankan | Backtest Lab — Replay Workspace | [~] Struktur ID ditemukan |
+| Play, rewind, step, speed, jump-to, progress | Pertahankan sebagai playback controls | Backtest Lab — Replay Controls | [~] Struktur ID ditemukan |
+| Order ticket, lot, entry, SL, TP, RR, auto SL, risk, kalkulasi lot | Pertahankan sebagai simulasi | Backtest Lab — Order Ticket | [~] Struktur ID ditemukan; rumus tidak diubah |
+| Posisi simulasi, close all, rule state, prop firm settings | Pertahankan sebagai simulasi lokal | Backtest Lab — Simulation & Rules | [~] Perlu cek batas konfigurasi |
+| KPI, statistik, equity curve, trade history, filter, export CSV/PNG | Pertahankan dan susun sebagai hasil backtest | Backtest Lab — Results & Reports | [~] Struktur ID ditemukan |
+| Cloud save/restore dan autentikasi cloud | Pertahankan; pisahkan secara visual dari kontrol replay | Backtest Lab — Cloud Sync | [~] Perlu QA autentikasi/sinkronisasi |
+| Margin, leverage, spread, commission, prop firm, daily/overall DD, target, consistency | Pertahankan sebagai konfigurasi simulasi | Backtest Lab — Simulation Rules | [~] Jangan campur dengan Risk & Compliance live |
+
+**Batas fungsi:** seluruh angka Backtest adalah simulasi. Tidak boleh dipindahkan atau disamakan dengan Max Floating Loss/Guard Status live milik Risk & Compliance.
+
+### 14. Quantum DOM — inventaris awal
+| Item yang ditemukan | Keputusan sementara | Tujuan | Status |
+|---|---|---|---|
+| Pair/mode/preset dan konfigurasi engine | Pertahankan, kelompokkan dalam Settings | Quantum DOM — Configuration | [~] Struktur ID ditemukan |
+| XAU dan QQQ market panels, price/live/stale state | Pertahankan sebagai dua panel pasar | Quantum DOM — Market Overview | [~] Perlu cek responsif |
+| Liquidity heatmap, liquidity window/range/basis/volume | Pertahankan | Quantum DOM — Liquidity | [~] Struktur ID ditemukan |
+| Order-flow/CVD, absorption, footprint/delta, heat layers | Pertahankan sebagai analisis order flow | Quantum DOM — Order Flow | [~] Struktur ID ditemukan |
+| Supply/Demand, zones, levels, plan, RR | Pertahankan dalam kelompok struktur/plan | Quantum DOM — Zones & Plan | [~] Struktur ID ditemukan |
+| Signal/scalp, bias, alert, notification/sound | Pertahankan sebagai Signal & Alerts | Quantum DOM — Signal Center internal | [~] Struktur ID ditemukan |
+| News impact filter / news dampening | Audit batas dengan alat News; jangan menduplikasi kalender penuh | Quantum DOM + News | [ ] Perlu telusuri sumber data |
+| Monte Carlo / preset / mode simulasi | Pertahankan sebagai simulasi analisis QDOM | Quantum DOM — Simulation | [~] Perlu QA kalkulasi |
+| Layout, tabs, layers, focus, reload | Pertahankan dan rapikan kontrol workspace | Quantum DOM — Workspace Controls | [~] Struktur ID ditemukan |
+
+### Risiko teknis yang wajib diuji sebelum status selesai
+- [ ] Runtime relocation harus diuji pada setiap alias alat; node asli yang dipindah harus tetap menerima updater dan event listener.
+- [ ] CSS `:has()` pada Account Dashboard harus diuji pada browser target; sediakan selector alternatif bila ada masalah kompatibilitas.
+- [ ] Setiap halaman harus diuji saat data tersedia, kosong, loading, error, stale, dan offline.
+- [ ] Jangan menghapus fitur dari iframe atau sumber HTML sebelum pemilik fungsi dan ketergantungannya terverifikasi.
+- [ ] Uji regresi bahwa pemindahan panel tidak mengubah kalkulasi, Firestore, webhook, MT5, permission, atau data historis.
