@@ -120,6 +120,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   // Trade Management disembunyikan khusus pada halaman dashboard.
   if (mod.key === "account-dashboard") {
     const dashboardScope = `<style id="gb-account-dashboard-scope">
+      .app>.hud{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px clamp(10px,2vw,18px);margin:0;background:rgba(10,17,27,.96);border-bottom:1px solid rgba(148,163,184,.12)}
+      .app>.hud>.brand,.app>.hud>.ticker{display:none!important}
+      .app>.hud>.res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+      .app>.hud>.res .rchip{min-width:0;padding:10px 12px;border-radius:9px}
+      .app>.hud>.res .rchip .ri{display:none}
+      .app>.hud>.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin:0;border-radius:9px}
+      .app>.hud>.top-actions #fxBtn,.app>.hud>.top-actions #notifBtn,.app>.hud>.top-actions #diagBtn,.app>.hud>.top-actions #ecoReads,.app>.hud>.top-actions #ecoBtn,.app>.hud>.top-actions #ecoFullBtn,.app>.hud>.top-actions #limitsBtn{display:none!important}
+      .app>.account-strip{display:flex;gap:8px 16px;flex-wrap:wrap;padding:8px clamp(12px,2vw,22px);font-size:10px}
+      .app>.ea-strip{display:none!important}
       .app>.layout{width:min(100% - 28px,1500px);margin:14px auto 30px}
       .app>.layout>.nav{display:none!important}
       #view-overview{display:block!important;min-width:0}
@@ -142,6 +151,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       #view-overview .chart{min-width:0;max-width:100%;overflow:hidden}
       @media(max-width:900px){
         .app>.layout{width:calc(100% - 22px);margin:10px auto 22px}
+        .app>.hud>.res{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .app>.hud>.top-actions{gap:6px}
         #view-overview>.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       }
       @media(max-width:600px){
@@ -164,10 +175,44 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   if (mod.pageKey === "akun" && mod.key !== "account-dashboard") {
     const standaloneToolView = `<style id="gb-standalone-tool-shell">
       .app>.hud,.app>.ea-strip,.app>.account-strip,.app>#diagBanner,.app>#alertsBox{display:none!important}
-      .app>.layout{margin-top:14px}
-      .app>.layout>.view{min-width:0}
+      .app>.layout{width:min(calc(100% - 28px),1500px);margin:14px auto 28px;display:block;min-width:0}
+      .app>.layout>.nav{margin:0 0 14px;position:sticky;top:48px;z-index:30}
+      .app>.layout>.stage,.app>.layout>.stage>main,.app>.layout>.stage>#content{display:block;width:100%;min-width:0;max-width:100%}
+      .app>.layout>.view{min-width:0;width:100%;max-width:100%;padding:0}
       .app>.layout>.view.active{display:block}
-      @media(max-width:760px){.app>.layout{margin-top:9px}}
+      .app>.layout .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 10px}
+      .app>.layout .section-head h2{margin:0;font:650 15px/1.35 "DM Sans",system-ui,sans-serif;letter-spacing:.01em}
+      .app>.layout .section-head p{margin:4px 0 0;font:400 11px/1.55 "DM Sans",system-ui,sans-serif;color:#91a0b4}
+      .app>.layout .card,.app>.layout .table-card{min-width:0;max-width:100%;border-radius:12px}
+      .app>.layout .grid2,.app>.layout .grid3{min-width:0;gap:12px}
+      .app>.layout .hero{min-height:0!important;margin:0 0 14px!important;padding:13px 15px!important;border-radius:11px!important}
+      .app>.layout .hero-scene{display:none!important}
+      .app>.layout .hero-info{position:static!important;max-width:100%}
+      .app>.layout .hero-info>b{font:650 13px/1.3 "DM Sans",system-ui,sans-serif}
+      .app>.layout .hero-info>span{font:400 10px/1.5 "DM Sans",system-ui,sans-serif}
+      .app>.layout .ctl,.app>.layout .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+      .app>.layout input,.app>.layout select,.app>.layout button{max-width:100%}
+      .app>.layout .table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+      .app>.layout canvas,.app>.layout svg{max-width:100%}
+      @media(max-width:900px){
+        .app>.layout{width:calc(100% - 22px);margin:10px auto 22px}
+        .app>.layout .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
+      }
+      @media(max-width:760px){
+        .app>.layout{width:calc(100% - 16px);margin:8px auto 18px}
+        .app>.layout>.nav{top:42px;margin-bottom:10px}
+        .app>.layout .grid2,.app>.layout .grid3{grid-template-columns:minmax(0,1fr)!important;gap:9px}
+        .app>.layout .section-head{margin:14px 0 8px}
+        .app>.layout .section-head h2{font-size:14px}
+        .app>.layout .card,.app>.layout .table-card{border-radius:10px}
+        .app>.layout .hero{padding:11px 12px!important;margin-bottom:10px!important}
+        .app>.layout .ctl,.app>.layout .toolbar{align-items:stretch}
+        .app>.layout .toolbar input,.app>.layout .toolbar select{flex:1 1 130px;min-width:0}
+      }
+      @media(max-width:420px){
+        .app>.layout .grid3{grid-template-columns:minmax(0,1fr)!important}
+        .app>.layout .section-head{align-items:flex-start}
+      }
     </style>`;
     output = output.replace("</head>", standaloneToolView + "</head>");
   }
