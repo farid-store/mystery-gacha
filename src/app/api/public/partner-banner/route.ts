@@ -15,6 +15,6 @@ export async function GET() {
       },
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
-    return Response.json({ settings: { enabled: false, imageUrl: "", targetUrl: "", imageAlt: "Banner partner Golden Break Capital" } });
+    return Response.json({ settings: { enabled: false, imageUrl: "https://ma.valetax.com/api.user.marketing.common.getImage?id=1e4362b2-1e61-41b3-b250-8718c928bb99", targetUrl: "", imageAlt: "Banner partner Golden Break Capital" } });
   }
 }

@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 const REF = () => adminDb().collection("siteSettings").doc("partnerBanner");
 const DEFAULTS = {
   enabled: false,
-  imageUrl: "",
+  imageUrl: "https://ma.valetax.com/api.user.marketing.common.getImage?id=1e4362b2-1e61-41b3-b250-8718c928bb99",
   targetUrl: "",
   imageAlt: "Banner partner Golden Break Capital",
 };
