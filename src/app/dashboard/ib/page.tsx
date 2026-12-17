@@ -32,6 +32,9 @@ type Partner = {
   clicks: number;
   tagline?: string;
   code?: string;
+  url?: string;
+  logo?: string;
+  instructions?: string;
 };
 
 export default function AdminIbPage() {
@@ -54,6 +57,7 @@ export default function AdminIbPage() {
   const [grantLevel, setGrantLevel] = useState<"verified" | "vip">("verified");
   const [grantDays, setGrantDays] = useState("0");
   const [bonus, setBonus] = useState("0");
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const user = a.status === "admin" ? a.user : null;
 
@@ -93,6 +97,28 @@ export default function AdminIbPage() {
     }
   }
 
+  function resetPartnerForm() {
+    setEditingId(null);
+    setName(""); setKind("broker"); setUrl(""); setTagline(""); setCode("");
+    setLogo(""); setInstructions(""); setGrantLevel("verified");
+    setGrantDays("0"); setBonus("0");
+  }
+
+  function editPartner(p: Partner) {
+    setEditingId(p.id);
+    setName(p.name ?? "");
+    setKind(p.kind === "prop" ? "prop" : "broker");
+    setUrl(p.url ?? "");
+    setTagline(p.tagline ?? "");
+    setCode(p.code ?? "");
+    setLogo(p.logo ?? "");
+    setInstructions(p.instructions ?? "");
+    setGrantLevel(p.grantLevel === "vip" ? "vip" : "verified");
+    setGrantDays(String(p.grantDays ?? 0));
+    setBonus(String(p.bonusCredits ?? 0));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   async function addPartner() {
     if (!user) return;
     if (!name.trim()) return toast("Isi nama partner.", "err");
@@ -100,12 +126,11 @@ export default function AdminIbPage() {
     setBusy("add");
     try {
       await apiFetch(user, "/api/admin/partners", {
-        method: "POST",
-        body: JSON.stringify({ name, kind, url, tagline, code, logo, instructions, grantLevel, grantDays, bonusCredits: bonus }),
+        method: editingId ? "PATCH" : "POST",
+        body: JSON.stringify({ ...(editingId ? { id: editingId } : {}), name, kind, url, tagline, code, logo, instructions, grantLevel, grantDays, bonusCredits: bonus }),
       });
-      toast("Partner ditambahkan 🎉", "ok");
-      setName(""); setUrl(""); setTagline(""); setCode(""); setLogo(""); setInstructions("");
-      setGrantDays("0"); setBonus("0");
+      toast(editingId ? "Perubahan partner berhasil disimpan." : "Partner ditambahkan.", "ok");
+      resetPartnerForm();
       load();
     } catch (e) {
       toast((e as Error).message, "err");
@@ -207,7 +232,7 @@ export default function AdminIbPage() {
       {tab === "partners" && (
         <>
           <div className="card stack">
-            <h3>Tambah partner</h3>
+            <div className="row space"><h3>{editingId ? "Edit partner" : "Tambah partner"}</h3>{editingId && <button type="button" className="btn btn-sm" onClick={resetPartnerForm}>Batal edit</button>}</div>
             <div className="chips">
               <button className={`chip ${kind === "broker" ? "on" : ""}`} onClick={() => setKind("broker")}>Broker</button>
               <button className={`chip ${kind === "prop" ? "on" : ""}`} onClick={() => setKind("prop")}>Prop Firm</button>
@@ -235,7 +260,7 @@ export default function AdminIbPage() {
                 <input type="number" min={0} value={bonus} onChange={(e) => setBonus(e.target.value)} />
               </label>
             </div>
-            <div><button className="btn btn-primary btn-lg" disabled={busy === "add"} onClick={addPartner}>Tambah partner</button></div>
+            <div><button className="btn btn-primary btn-lg" disabled={busy === "add"} onClick={addPartner}>{busy === "add" ? "Menyimpan..." : editingId ? "Simpan perubahan" : "Tambah partner"}</button></div>
           </div>
 
           {partners.length === 0 && <p className="muted">Belum ada partner.</p>}
@@ -250,6 +275,7 @@ export default function AdminIbPage() {
                   Beri {p.grantLevel}{p.grantDays > 0 ? ` ${p.grantDays} hari` : " permanen"} · bonus {p.bonusCredits} kredit · {p.clicks ?? 0} klik
                 </p>
                 <div className="row">
+                  <button className="btn btn-sm" onClick={() => editPartner(p)}>Edit</button>
                   <button className="btn btn-sm" onClick={() => toggle(p)}>{p.active ? "Nonaktifkan" : "Aktifkan"}</button>
                   <button className="btn btn-sm btn-danger" onClick={() => remove(p)}>Hapus</button>
                 </div>
