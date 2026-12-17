@@ -1797,3 +1797,42 @@ Status ☐ berarti belum dinyatakan selesai melalui audit khusus. Perubahan glob
 - Pengujian visual di perangkat nyata tetap diperlukan setelah deployment.
 
 **Catatan verifikasi:** perubahan kode sudah dikirim ke branch `main`. Build dan pengujian production belum dapat dinyatakan lolos selama deployment Vercel masih terkena rate limit.
+
+
+---
+
+# 23. Community Hub — fondasi tahap pertama
+
+## 23.1 Fitur yang ditambahkan
+- Halaman `/community` untuk feed komunitas.
+- Member dapat membuat posting teks dengan tipe Post, Trading Setup, Diskusi, atau Artikel.
+- Like/unlike dan komentar dasar pada postingan.
+- Follow akun dengan status `active` untuk profil publik dan `pending` untuk profil private.
+- Pengaturan akun sosial pada `/community/settings`: nickname, username unik, bio, profil publik/private, kebijakan DM, serta preferensi notifikasi like/komentar/follower/mention.
+- Aktivitas like, komentar, dan follower menggunakan helper `notifyUser` agar masuk ke inbox dan mengikuti sistem FCM yang telah ada.
+- Menu Community Hub dan Pengaturan Sosial ditambahkan ke navigasi akun.
+- Reminder PWA dirancang berurutan: tawaran instalasi lebih dahulu, kemudian pengingat push; tidak menampilkan dua reminder bersamaan.
+
+## 23.2 Model data awal
+- `communityProfiles/{uid}`: nickname, username, bio, visibility, dmPolicy, preferensi notifikasi.
+- `communityUsernames/{username}`: pemetaan username unik ke UID.
+- `communityPosts/{postId}`: authorUid, body, type, status, visibility, counters, createdAt, archiveAt.
+- `communityPosts/{postId}/likes/{uid}`: satu dokumen per akun agar like idempotent.
+- `communityPosts/{postId}/comments/{commentId}`: komentar teks.
+- `communityFollows/{followerUid_followingUid}`: relasi follow dan status active/pending.
+
+## 23.3 Batas tahap pertama dan pekerjaan lanjutan
+Tahap pertama ini adalah fondasi feed teks dan pengaturan profil, bukan rilis lengkap semua fungsi sosial. Upload gambar R2 (maksimal 3 gambar, WebP/JPEG/PNG), balasan komentar bertingkat, persetujuan follow request, profil publik dinamis, share card, pencarian/halaman eksplorasi, artikel editor, moderation center, storage lifecycle, dan DM belum dinyatakan selesai.
+
+DM sengaja belum dibuka. Pengaturan `dmPolicy` baru menyimpan preferensi akun. Pesan pribadi baru boleh diaktifkan setelah enkripsi end-to-end, manajemen kunci multi-perangkat, pelaporan pesan oleh peserta, rate limit, serta penghapusan 3–6 bulan diuji. Admin tidak boleh memiliki endpoint untuk membaca plaintext DM.
+
+## 23.4 Retensi dan storage
+- Post teks diberi metadata `archiveAt` 90 hari; belum ada job penghapusan otomatis pada tahap ini.
+- Gambar komunitas belum diunggah ke R2 pada tahap ini. Jangan menerapkan lifecycle ke seluruh bucket R2 karena bucket yang sama juga menyimpan PDF dan lampiran Live Chat.
+- Cleanup harus memeriksa referensi dokumen sebelum menghapus objek.
+- Scheduler dan kuota free-tier harus diverifikasi sebelum diaktifkan agar tidak menimbulkan biaya yang tidak disengaja.
+
+## 23.5 Pengujian
+- Perubahan source telah dikomit, tetapi build, emulator Firestore, pengujian multi-akun, push lintas perangkat, dan uji keamanan belum dijalankan.
+- Periksa aturan Firestore/indeks sebelum rilis; seluruh operasi sensitif dilakukan melalui API server yang memverifikasi Firebase ID token.
+- Deployment production belum dikonfirmasi.

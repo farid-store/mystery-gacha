@@ -373,3 +373,16 @@ details[open] > summary { color: var(--text); margin-bottom: 12px; }
   .pdf-admin-page .row.space > div:last-child .btn { flex: 1 1 0; min-width: 0; }
   .pdf-admin-page input[type="file"] { font-size: 12px; }
 }
+
+
+/* Community Hub */
+.community-page { gap: 24px; }
+.community-composer { display: grid; gap: 12px; }
+.community-composer textarea { width: 100%; min-width: 0; resize: vertical; }
+.community-feed { display: grid; gap: 16px; min-width: 0; }
+.community-post { display: grid; gap: 14px; min-width: 0; }
+.community-post-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.community-comment { display: grid; gap: 3px; padding: 10px 12px; border-left: 2px solid var(--line-2); background: var(--panel-2); border-radius: 0 8px 8px 0; font-size: 13px; overflow-wrap: anywhere; }
+.community-comment span { color: var(--muted); }
+.community-post .row { min-width: 0; flex-wrap: wrap; }
+.community-post .row input { min-width: 0; flex: 1 1 160px; }

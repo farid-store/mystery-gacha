@@ -18,6 +18,7 @@ const TOP_LINKS: { href: string; label: string; match: (p: string) => boolean }[
   { href: "/partner", label: "Partner", match: (p) => p.startsWith("/partner") },
   { href: "/pdf-module", label: "PDF Module", match: (p) => p.startsWith("/pdf-module") },
   { href: "/hiburan", label: "Rewards", match: (p) => REWARD_PATHS.some((x) => p.startsWith(x)) },
+  { href: "/community", label: "Community", match: (p) => p.startsWith("/community") },
   { href: "/support", label: "Support", match: (p) => p.startsWith("/support") },
 ];
 
@@ -172,6 +173,8 @@ export function Nav() {
                       <Link href="/member" className="gb-menu-item" role="menuitem">
                         <Icon name="user" size={17} /> Akun Member
                       </Link>
+                      <Link href="/community" className="gb-menu-item" role="menuitem"><Icon name="users" size={17} /> Community Hub</Link>
+                      <Link href="/community/settings" className="gb-menu-item" role="menuitem"><Icon name="settings" size={17} /> Pengaturan Sosial</Link>
                       <Link href="/support" className="gb-menu-item" role="menuitem"><Icon name="info" size={17} /> Ticket Support</Link>
                       <Link href="/notifications" className="gb-menu-item" role="menuitem">
                         <Icon name="bell" size={17} /> Notifikasi

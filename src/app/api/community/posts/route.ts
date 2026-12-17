@@ -1,0 +1,50 @@
+import { adminDb } from "@/lib/firebase/admin";
+import { requireUser, handleError } from "@/lib/auth/server";
+import { readJson, str, oneOf } from "@/lib/validate";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  try {
+    const user = await requireUser(req), db = adminDb();
+    const snap = await db.collection("communityPosts").orderBy("createdAt", "desc").limit(40).get();
+    const items = [];
+    for (const doc of snap.docs) {
+      const post = doc.data();
+      if (post.status !== "active") continue;
+      const profileSnap = await db.collection("communityProfiles").doc(String(post.authorUid)).get();
+      const profile = profileSnap.data() ?? {};
+      if (profile.visibility === "private" && post.authorUid !== user.uid) continue;
+      const [like, comments] = await Promise.all([
+        doc.ref.collection("likes").doc(user.uid).get(),
+        doc.ref.collection("comments").orderBy("createdAt", "desc").limit(3).get(),
+      ]);
+      items.push({
+        id: doc.id, body: post.body, type: post.type, createdAt: post.createdAt,
+        likeCount: Number(post.likeCount ?? 0), commentCount: Number(post.commentCount ?? 0),
+        liked: like.exists, authorUid: post.authorUid,
+        author: { nickname: profile.nickname ?? post.authorNickname ?? "Member", username: profile.username ?? "" },
+        comments: comments.docs.map(c => ({ id: c.id, body: c.data().body, authorUid: c.data().authorUid, nickname: c.data().nickname ?? "Member", createdAt: c.data().createdAt })),
+      });
+      if (items.length >= 20) break;
+    }
+    return Response.json({ items });
+  } catch (e) { return handleError(e); }
+}
+
+export async function POST(req: Request) {
+  try {
+    const user = await requireUser(req), body = await readJson(req);
+    const text = str(body.body, 3000, "Isi postingan");
+    const type = oneOf(body.type ?? "post", ["post", "setup", "article", "discussion"] as const, "Jenis postingan");
+    const db = adminDb(), profile = (await db.collection("communityProfiles").doc(user.uid).get()).data() ?? {};
+    const ref = db.collection("communityPosts").doc(), now = new Date().toISOString();
+    await ref.set({
+      authorUid: user.uid, authorNickname: profile.nickname ?? user.name ?? "Member",
+      body: text, type, status: "active", visibility: profile.visibility ?? "public",
+      likeCount: 0, commentCount: 0, createdAt: now, updatedAt: now,
+      archiveAt: new Date(Date.now() + 90 * 86400000).toISOString(),
+    });
+    return Response.json({ ok: true, id: ref.id });
+  } catch (e) { return handleError(e); }
+}

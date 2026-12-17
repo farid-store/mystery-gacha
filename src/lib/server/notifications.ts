@@ -9,6 +9,7 @@ type Notice = {
   deepLink?: string;
   createInbox?: boolean;
   notificationId?: string;
+  preferenceKey?: "notifyLikes" | "notifyComments" | "notifyFollows" | "notifyMentions";
 };
 
 const safePath = (value?: string) =>
@@ -20,6 +21,10 @@ export async function notifyUser(input: Notice): Promise<string | null> {
     const db = adminDb();
     const settings = (await db.collection("notificationSettings").doc("global").get()).data();
     if (settings?.categories?.[input.category] === false) return null;
+    if (input.preferenceKey) {
+      const profile = (await db.collection("communityProfiles").doc(input.userId).get()).data();
+      if (profile?.[input.preferenceKey] === false) return null;
+    }
 
     let notificationId = input.notificationId;
     if (input.createInbox !== false) {
