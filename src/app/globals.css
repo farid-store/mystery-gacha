@@ -711,7 +711,7 @@ body:has(.community-subpage) .gb-tabbar {
   .gb-steps.three p { font-size: 11px; line-height: 1.45; }
   .gb-learning-tier { padding: 9px; gap: 8px; }
 }
-@media (max-width: 390px) {
+@media (max-width: 360px) {
   .gb-grid-tools,
   .gb-grid-3 { gap: 8px; }
   .gb-feature,
