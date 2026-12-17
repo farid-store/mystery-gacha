@@ -2619,3 +2619,8 @@ details[open] > summary { color: #e9c46b; }
   .gb-chat-upload{max-width:100%}
   .gb-chat-notice{overflow-wrap:anywhere}
 }
+
+
+/* Partner banner images use their original aspect ratio on every breakpoint */
+.gb-partner-ad-media { aspect-ratio: auto !important; height: auto; max-height: 320px; }
+.gb-partner-ad-media img { width: 100%; height: auto; max-height: 320px; object-fit: contain; }
