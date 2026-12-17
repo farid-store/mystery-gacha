@@ -312,6 +312,28 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     .replace(/'/g, "&#39;");
   output = output.replace("&#127984; Dashboard Akun", safeToolTitle);
 
+  if (mod.key === "signal-center") {
+    const signalScope = `<script id="gb-signal-center-labels">
+      (function(){
+        function label(){
+          var view=document.getElementById("view-sig");
+          if(!view)return;
+          var heads=view.querySelectorAll(".section-head");
+          heads.forEach(function(section){
+            var h=section.querySelector("h2");
+            if(h&&h.textContent.trim()==="Level Kunci"){
+              h.textContent="Level Konfluensi Sinyal";
+              var p=section.querySelector("p");
+              if(p)p.textContent="Level acuan yang dihitung EA sebagai konteks konfluensi, deteksi sweep, dan penalti bila level menghalangi setup. Untuk peta level pasar, VWAP, sesi, dan zona harga berbasis Binance, gunakan Market Analysis → Key Levels.";
+            }
+          });
+        }
+        if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",label,{once:true});else label();
+      })();
+    </script>`;
+    output = output.replace("</body>", signalScope + "</body>");
+  }
+
   if (mod.key === "economic-news") {
     const economicNewsView = `<style id="gb-economic-news-view">
       #view-overview{padding-top:0!important}
