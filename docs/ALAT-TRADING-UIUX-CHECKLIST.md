@@ -237,6 +237,12 @@ Catatan keputusan:
 6. [ ] **QA regresi:** verifikasi fungsi, data, akses, integrasi MT5/webhook/Firestore, dan modul lain.
 7. [ ] **Commit bertahap:** commit per kelompok modul dengan ringkasan file dan hasil pengujian.
 
+## Status validasi terakhir
+
+- [~] Perubahan pemisahan dan shell responsif sudah di-commit ke `main`.
+- [ ] Build/deployment belum tervalidasi. Status Vercel untuk commit terakhir melaporkan gagal dengan tautan status yang mengindikasikan batas build/rate limit; jangan anggap perubahan sudah live sebelum Vercel berhasil.
+- [ ] Browser QA desktop/mobile dan QA regresi belum dilakukan. Semua item yang ditandai [~] tetap membutuhkan pemeriksaan langsung.
+
 ## Catatan implementasi
 
 Saat ini sebagian modul akun masih memakai dokumen HTML/runtime `akun` yang sama dan dibedakan lewat `views`. Pembatasan tab saja belum cukup untuk menjamin setiap halaman bersih. Audit berikutnya harus memetakan isi setiap view dan memisahkan komponen yang tidak relevan secara eksplisit. Hindari membuat duplikasi runtime atau menulis ulang sumber data jika cukup menggunakan komponen yang sudah ada dengan scope yang benar.
