@@ -22,5 +22,5 @@ export default function CommunitySettingsPage(){
  {([["notifyLikes","Like pada postingan"],["notifyComments","Komentar dan balasan"],["notifyFollows","Follower baru"],["notifyMentions","Mention akun"]] as const).map(([key,label])=><label key={key} className="row space"><span>{label}</span><input type="checkbox" checked={p[key]} onChange={e=>patch({[key]:e.target.checked})}/></label>)}
  <button className="btn btn-primary" disabled={busy} onClick={()=>void save()}>{busy?"Menyimpan…":"Simpan Pengaturan"}</button>
  <p className="gb-note">Pengaturan DM disimpan sekarang sebagai preferensi akun. Pengiriman pesan pribadi belum dibuka sampai enkripsi end-to-end dan penghapusan otomatis selesai diuji.</p>
- </section></div>;
+ </section></div></div>;
 }
