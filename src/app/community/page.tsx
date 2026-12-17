@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
 import Link from "next/link";
+import CommunityImage from "@/components/CommunityImage";
 
 type Post = { id: string; body: string; type: string; createdAt: string; likeCount: number; commentCount: number; liked: boolean; authorUid: string; imageKeys:string[]; author: { nickname: string; username: string }; comments: { id: string; body: string; nickname: string }[] };
 export default function CommunityPage() {
@@ -28,7 +29,7 @@ export default function CommunityPage() {
       <section className="community-feed">{items.map(p=><article className="gb-panel community-post" key={p.id}>
         <div className="gb-panel-head"><div><b>{p.author.nickname}</b><div className="gb-muted">{p.author.username ? "@"+p.author.username+" · " : ""}{p.type}</div></div><span className="gb-muted">{new Date(p.createdAt).toLocaleDateString("id-ID")}</span></div>
         <p className="community-post-body">{p.body}</p>
-        {p.imageKeys?.length>0&&<div className="community-post-images">{p.imageKeys.map((key,i)=><img key={key} src={"/api/community/media?key="+encodeURIComponent(key)} alt={"Lampiran postingan "+(i+1)}/>)}</div>}
+        {p.imageKeys?.length>0&&<div className="community-post-images">{p.imageKeys.map((key,i)=><CommunityImage key={key} imageKey={key} alt={"Lampiran postingan "+(i+1)}/>)}</div>}
         <div className="row space"><button className="btn btn-ghost btn-sm" onClick={()=>void like(p)}>{p.liked?"♥ Disukai":"♡ Suka"} · {p.likeCount}</button><span className="gb-muted">{p.commentCount} komentar</span><button className="btn btn-ghost btn-sm" onClick={()=>void navigator.clipboard.writeText(location.origin+"/community?post="+p.id)}>Bagikan</button></div>
         {p.comments.map(c=><div className="community-comment" key={c.id}><b>{c.nickname}</b><span>{c.body}</span></div>)}
         <div className="row"><input value={comment[p.id]??""} onChange={e=>setComment({...comment,[p.id]:e.target.value})} maxLength={1000} placeholder="Tulis komentar…"/><button className="btn btn-outline btn-sm" onClick={()=>void commentPost(p)}>Kirim</button></div>
