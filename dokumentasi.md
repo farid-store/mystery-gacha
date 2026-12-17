@@ -1557,6 +1557,47 @@ Bagian 18–19 ditambahkan setelah pemeriksaan source code branch `main`. Bagian
 
 **Dokumen ini bukan pengganti pengujian production atau audit backend eksternal.**
 
+
+
+### 19.2 Hasil troubleshooting push PWA desktop dan iPhone — 17 Desember 2026
+
+**Status pengujian perangkat:** berhasil untuk Test Push pada PWA desktop dan iPhone setelah langkah pemulihan di bawah. Ini adalah hasil uji perangkat yang dilaporkan pengguna, bukan klaim bahwa seluruh jenis event trading MT5 sudah diuji.
+
+#### Hasil yang terkonfirmasi
+
+- **Desktop:** PWA menampilkan push notification sebagai notifikasi sistem.
+- **iPhone sebelum pemulihan:** pesan masuk ke Inbox/lonceng aplikasi, tetapi banner notifikasi iOS tidak tampil.
+- **iPhone setelah instalasi ulang:** banner push berhasil tampil setelah PWA dihapus dari Home Screen, dipasang ulang melalui Safari, izin notifikasi diminta kembali, lalu pengguna memilih Allow dan mengaktifkan Push Notification di aplikasi.
+- Test Push setelah langkah tersebut berhasil menampilkan notifikasi pada **kedua perangkat**.
+
+#### Prosedur pemulihan iPhone jika Inbox masuk tetapi banner tidak tampil
+
+1. Hapus ikon PWA Golden Break Capital dari Home Screen.
+2. Jangan menghapus data Safari atau website data sebagai langkah awal.
+3. Buka URL `https://golden-break-capital.vercel.app` menggunakan **Safari**.
+4. Gunakan Share → Add to Home Screen untuk memasang PWA kembali.
+5. Jalankan aplikasi dari ikon Home Screen.
+6. Saat prompt izin notifikasi muncul, pilih **Allow**.
+7. Login, buka Realtime Signals, lalu aktifkan Push Notification.
+8. Jalankan Test Push dan pastikan banner tampil di iPhone.
+
+#### Catatan diagnosis
+
+- Jika notifikasi sudah tersimpan di Inbox tetapi banner tidak tampil, pisahkan diagnosis antara backend/inbox delivery dan izin/registrasi Web Push pada instalasi PWA iOS.
+- Instalasi ulang PWA dapat memunculkan kembali prompt izin dan memungkinkan registrasi push perangkat dilakukan ulang.
+- Keberhasilan di desktop tidak otomatis membuktikan registrasi perangkat iPhone sudah benar; setiap perangkat harus diuji sendiri.
+- Pada kasus yang dicatat di sini, pemulihan dilakukan melalui instalasi ulang dan pemberian izin. **Tidak ada perubahan kode Service Worker atau konfigurasi backend yang dilakukan sebagai bagian dari langkah pemulihan iPhone ini.**
+- Pertahankan implementasi yang sudah berjalan; jangan mengubah Service Worker hanya untuk mengatasi kasus instalasi/izin perangkat sebelum ada bukti masalah kode.
+
+#### Pengujian lanjutan yang masih diperlukan
+
+- [ ] Uji push otomatis dari event posisi MT5.
+- [ ] Uji push otomatis saat pending order dibuat/dihapus/berubah.
+- [ ] Uji push saat SL/TP dimodifikasi.
+- [ ] Uji push saat posisi ditutup dan event history terkait.
+- [ ] Uji kondisi PWA tertutup/background pada desktop dan iPhone.
+- [ ] Pastikan tidak ada notifikasi ganda dan Inbox tetap konsisten dengan banner sistem.
+
 ## 19. Event-driven push trading MT5
 
 Push trading otomatis dipicu oleh backend MT5, bukan oleh browser yang sedang terbuka dan bukan oleh Vercel Cron.
