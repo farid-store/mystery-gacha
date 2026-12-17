@@ -132,7 +132,7 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "grid",
     title: "Akses alat lebih lengkap",
-    text: "Verified membuka Dashboard Akun dan sinyal EA. VIP membuka Quantum DOM dan indikator TradingView eksklusif.",
+    text: "Verified membuka Dashboard Akun dan sinyal EA. VIP membuka Quantum DOM dan indikator TradingView eksklusif. PDF Learning Module memiliki aktivasi tersendiri.",
   },
 ];
 
@@ -284,7 +284,7 @@ export default function HomePage() {
             Semua yang Anda butuhkan untuk menganalisis pasar
           </h2>
           <p style={{ color: "#A5A7A8" }}>
-            Dipindahkan dari terminal Golden Break. Akses diatur menurut level Anda.
+            Alat trading mengikuti level akun. PDF Learning Module memiliki jalur akses tersendiri.
           </p>
         </div>
         <div className="gb-grid-tools">
@@ -335,6 +335,31 @@ export default function HomePage() {
               </Link>
             );
           })}
+          <Link
+            href="/pdf-module"
+            className="gb-feature gb-learning-feature"
+            style={{
+              backgroundColor: "#1C2024",
+              borderColor: "rgba(197, 164, 109, 0.3)",
+            }}
+          >
+            <span className="gb-feature-icon" style={{ color: "#C5A46D" }}>
+              <Icon name="book" size={24} />
+            </span>
+            <span className="gb-learning-kicker">Materi edukasi</span>
+            <h3>PDF Learning Module</h3>
+            <p style={{ color: "#A5A7A8" }}>
+              Materi pembelajaran trading terstruktur untuk membantu proses belajar dari dasar hingga lanjutan.
+            </p>
+            <span className="gb-feature-foot">
+              <span className="gb-feature-meta">
+                <span className="gb-muted">Starter &amp; Advance</span>
+              </span>
+              <span className="gb-feature-arrow" aria-hidden="true">
+                <Icon name="arrow-right" size={16} />
+              </span>
+            </span>
+          </Link>
         </div>
       </section>
 
@@ -517,6 +542,37 @@ export default function HomePage() {
               </div>
             );
           })}
+        </div>
+
+        <div className="gb-learning-benefit">
+          <div className="gb-learning-benefit-copy">
+            <span className="gb-eyebrow" style={{ color: "#C5A46D" }}>
+              Learning Library
+            </span>
+            <h3>Belajar trading dengan materi yang lebih terarah</h3>
+            <p>
+              Akses materi PDF tersedia dalam dua kategori. Setiap kategori memiliki ketentuan akses dan proses aktivasi masing-masing.
+            </p>
+          </div>
+          <div className="gb-learning-tiers">
+            <div className="gb-learning-tier">
+              <span className="gb-learning-tier-icon"><Icon name="book" size={19} /></span>
+              <div>
+                <b>Starter</b>
+                <p>Materi fondasi dan pembelajaran dasar.</p>
+              </div>
+            </div>
+            <div className="gb-learning-tier">
+              <span className="gb-learning-tier-icon"><Icon name="layers" size={19} /></span>
+              <div>
+                <b>Advance</b>
+                <p>Materi lanjutan untuk pendalaman metode trading.</p>
+              </div>
+            </div>
+          </div>
+          <Link href="/pdf-module" className="btn btn-outline gb-learning-cta">
+            Buka Learning Library <Icon name="arrow-right" size={16} />
+          </Link>
         </div>
       </section>
 
