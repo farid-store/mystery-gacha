@@ -1731,9 +1731,8 @@ export function RealtimeSignalsSection({
                             borderLeft: `3px solid ${accent.borderLeft}`,
                             display: "flex",
                             justifyContent: "space-between",
-                            alignItems: "flex-start",
-                            gap: 6,
                             alignItems: "center",
+                            gap: 6,
                             cursor: isExpandable ? "pointer" : "default",
                           }}
                         >
