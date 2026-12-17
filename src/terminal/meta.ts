@@ -14,7 +14,7 @@ export type TerminalModule = {
 };
 
 const accountTools: TerminalModule[] = [
-  { key: "account-dashboard", title: "Account Dashboard", iconName: "grid", desc: "Ringkasan akun, equity, balance, status sinkronisasi EA, dan kalender ekonomi ringkas.", minLevel: "verified", ready: true, pageKey: "akun", views: ["overview"] },
+  { key: "account-dashboard", title: "Account Dashboard", iconName: "grid", desc: "Ringkasan balance, equity, kondisi akun, dan status koneksi serta sinkronisasi EA.", minLevel: "verified", ready: true, pageKey: "akun", views: ["overview"] },
   { key: "market-analysis", title: "Market Analysis", iconName: "candles", desc: "Trend multi-timeframe, liquidity heatmap, key levels, berita, dan kalender ekonomi realtime.", minLevel: "verified", ready: true, pageKey: "akun", views: ["mtf", "liq", "kl", "news"] },
   { key: "trade-management", title: "Trade Management", iconName: "trending-up", desc: "Pantau posisi berjalan, pending orders, dan riwayat transaksi dalam satu alat.", minLevel: "verified", ready: true, pageKey: "akun", views: ["positions", "orders", "history"] },
   { key: "performance", title: "Performance", iconName: "bar-chart", desc: "Analitik performa, kalender PnL, portfolio, dan Edge Lab.", minLevel: "verified", ready: true, pageKey: "akun", views: ["analytics", "calendar", "portfolio", "edge"] },
