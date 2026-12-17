@@ -26,6 +26,7 @@ const TILES: { href: string; icon: IconName; title: string; text: string }[] = [
   { href: "/dashboard/challenges", icon: "target", title: "Misi", text: "Buat misi dan tugas" },
   { href: "/dashboard/submissions", icon: "check", title: "Review Bukti", text: "Setujui atau tolak bukti misi dan PDF Advance" },
   { href: "/dashboard/verification-history", icon: "clock", title: "Riwayat Verifikasi", text: "Riwayat persetujuan, penolakan, dan perubahan level member" },
+  { href: "/dashboard/storage", icon: "layers", title: "Cloud Storage", text: "Pantau kapasitas, cari, unduh, dan bersihkan file orphan R2" },
   { href: "/dashboard/pdf", icon: "book", title: "PDF Module", text: "Unggah dan kelola materi Starter & Advance" },
   { href: "/dashboard/partner-banner", icon: "layout", title: "Banner Partner", text: "Atur gambar iklan dan link affiliate homepage" },
   { href: "/dashboard/events", icon: "calendar", title: "Event", text: "Event dan giveaway" },
