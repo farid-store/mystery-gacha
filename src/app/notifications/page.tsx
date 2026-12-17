@@ -42,6 +42,22 @@ export default function NotificationsPage() {
     load();
   }, [load]);
 
+  async function deleteNotifications(ids: string[]) {
+    if (!user || ids.length === 0) return;
+    if (!window.confirm(ids.length === 1 ? "Hapus notifikasi ini dari inbox Anda?" : `Hapus ${ids.length} notifikasi dari inbox Anda?`)) return;
+    const previous = items;
+    setItems((prev) => prev?.filter((i) => !ids.includes(i.id)) ?? prev);
+    try {
+      await apiFetch(user, "/api/notifications", {
+        method: "DELETE",
+        body: JSON.stringify({ ids: ids.slice(0, 100) }),
+      });
+    } catch (e) {
+      setItems(previous);
+      setError((e as Error).message);
+    }
+  }
+
   async function markRead(ids: string[]) {
     if (!user || ids.length === 0) return;
     setItems((prev) => prev?.map((i) => (ids.includes(i.id) ? { ...i, read: true } : i)) ?? prev);
@@ -72,9 +88,14 @@ export default function NotificationsPage() {
     <div className="stack">
       <div className="row space">
         <h1>Notifikasi</h1>
-        <button className="btn" disabled={unreadIds.length === 0} onClick={() => markRead(unreadIds)}>
-          Tandai semua dibaca
-        </button>
+        <div className="row">
+          <button className="btn" disabled={unreadIds.length === 0} onClick={() => markRead(unreadIds)}>
+            Tandai semua dibaca
+          </button>
+          <button className="btn btn-danger" disabled={items.length === 0} onClick={() => deleteNotifications(items.map((i) => i.id))}>
+            Hapus semua
+          </button>
+        </div>
       </div>
 
       {items.length === 0 && (
@@ -99,6 +120,7 @@ export default function NotificationsPage() {
               {!n.read && (
                 <button className="btn" onClick={() => markRead([n.id])}>Tandai dibaca</button>
               )}
+              <button className="btn btn-danger" onClick={() => deleteNotifications([n.id])}>Hapus</button>
             </div>
           </div>
         ))}
