@@ -73,7 +73,17 @@ export async function POST(req: Request) {
           const result = await getMessaging().sendEachForMulticast({
             tokens: batch,
             data: { title: data.title, body: data.body, url: data.deepLink || "/notifications", tag: `admin-notif-${ref.id}` },
-            webpush: { headers: { Urgency: "high" } },
+            webpush: {
+              headers: { Urgency: "high" },
+              notification: {
+                title: data.title,
+                body: data.body,
+                icon: "/icons/icon-192.png",
+                badge: "/icons/icon-192.png",
+                tag: `admin-notif-${ref.id}`,
+              },
+              fcmOptions: { link: data.deepLink || "/notifications" },
+            },
           });
           sentCount += result.successCount;
           failedCount += result.failureCount;
