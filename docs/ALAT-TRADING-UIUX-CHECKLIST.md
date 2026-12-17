@@ -1,0 +1,184 @@
+# Checklist Audit & Revisi UI/UX — Alat Trading Golden Break
+
+Dokumen kerja induk untuk audit dan pembenahan seluruh halaman di menu **Alat Trading**.
+
+**Prinsip wajib**
+- Setiap alat adalah halaman mandiri dengan fungsi dan konten yang spesifik.
+- Tidak boleh ada widget, panel, kalender, statistik, atau navigasi milik alat lain yang ikut tampil.
+- Data/API/runtime boleh digunakan bersama bila memang diperlukan, tetapi tampilan dan ruang lingkup kontennya harus dipisahkan.
+- Pertahankan seluruh logika bisnis, kalkulasi, integrasi MT5/EA, webhook, Firestore, hak akses, dan alur data yang sudah berjalan. Perubahan hanya pada pemisahan halaman serta UI/UX, kecuali ada bug yang memang harus diperbaiki dan disetujui.
+- Jangan menghapus koleksi database, field, endpoint, maupun histori.
+- Tema: navy/graphite yang konsisten dengan navbar utama, aksen gold secukupnya, tipografi rapi, hierarki jelas, tidak terlalu lebar atau penuh dekorasi.
+
+## Status global
+
+| Area | Status | Catatan |
+|---|---|---|
+| Inventaris 15 alat | [x] | Terdata dari `src/terminal/meta.ts`. |
+| Navigasi workspace bersama | [~] | Styling dasar sudah pernah ditambahkan; perlu audit konsistensi dan responsivitas pada semua alat. |
+| Pemisahan chrome dashboard dari alias alat | [~] | Shell umum sudah menyembunyikan sebagian HUD/strip untuk alat alias; belum membuktikan konten setiap view sudah spesifik. |
+| Isolasi News dari Account Dashboard | [~] | Ada aturan khusus untuk menampilkan kartu kalender ekonomi; perlu validasi runtime, filter, dan tampilan mobile/desktop. |
+| Audit konten per alat | [ ] | Belum selesai. |
+| Redesign UI/UX per alat | [ ] | Belum dimulai secara menyeluruh. |
+| QA desktop | [ ] | Belum diuji menyeluruh. |
+| QA mobile | [ ] | Belum diuji menyeluruh. |
+| QA fungsi dan regresi | [ ] | Belum diuji menyeluruh. |
+
+Keterangan: `[x]` selesai, `[~]` sebagian/perlu validasi, `[ ]` belum dikerjakan.
+
+## Standar audit untuk SETIAP alat
+
+- [ ] **Scope konten:** hanya komponen yang relevan dengan fungsi alat tersebut.
+- [ ] **Isolasi:** tidak ada widget dari Account Dashboard atau alat lain yang bocor.
+- [ ] **Navigasi:** judul, tombol kembali, tab/subtab, dan breadcrumb sesuai konteks alat.
+- [ ] **Desktop:** grid proporsional, lebar konten terkontrol, tidak ada kartu terlalu melebar atau ruang kosong berlebihan.
+- [ ] **Mobile:** satu kolom bila sesuai, tabel punya strategi scroll/card, kontrol tidak bertumpuk atau keluar viewport.
+- [ ] **Visual:** konsisten navy/graphite, kontras teks memadai, jarak dan ukuran komponen konsisten.
+- [ ] **State:** loading, kosong, error, offline/stale, dan data tersedia ditampilkan dengan jelas.
+- [ ] **Interaksi:** tombol, filter, sort, modal, export, dan aksi utama berfungsi.
+- [ ] **Data:** sumber data dan rentang waktunya benar; tidak ada data duplikat atau salah konteks.
+- [ ] **Regresi:** tidak mengubah perilaku alat lain, hak akses, API, MT5, webhook, atau penyimpanan.
+- [ ] **QA:** diuji pada desktop dan viewport mobile; hasil dicatat.
+
+## Checklist per halaman
+
+### 1. Account Dashboard — `account-dashboard`
+Fokus: ringkasan akun dan kondisi akun trading.
+- [ ] Hanya ringkasan balance/equity/floating/margin, status koneksi/sinkronisasi, dan ringkasan aktivitas akun.
+- [ ] Kalender ekonomi lengkap dan panel News tidak tampil di sini.
+- [ ] Widget khusus Market Analysis, Performance, Risk, Signal, Journal, dan Share tidak tampil.
+- [ ] Informasi posisi/order/riwayat hanya berupa ringkasan yang memang dibutuhkan dashboard; detail tetap di Trade Management.
+- [ ] Susunan KPI, status akun, dan ringkasan aktivitas ditata ulang untuk desktop/mobile.
+- [ ] QA data dan status koneksi.
+
+### 2. Market Analysis — `market-analysis`
+Fokus: analisis kondisi pasar.
+- [ ] Hanya multi-timeframe, trend, liquidity, key levels, dan komponen analisis pasar yang memang tersedia.
+- [ ] Pisahkan kalender/news menjadi alat News; jangan tampilkan kalender penuh di sini kecuali ringkasan kontekstual yang memang diperlukan.
+- [ ] Grafik/panel analisis punya hierarki dan ukuran yang proporsional.
+- [ ] Filter simbol/timeframe dan state data jelas.
+- [ ] QA desktop/mobile.
+
+### 3. Trade Management — `trade-management`
+Fokus: posisi berjalan, pending orders, dan histori transaksi.
+- [ ] Hanya Positions, Orders, dan History.
+- [ ] Tabel desktop terbaca; mobile memakai scroll terarah atau kartu ringkas tanpa memotong informasi penting.
+- [ ] Detail trade menampilkan informasi yang tersedia seperti symbol, side, lot, entry, SL/TP, waktu, status, dan P/L.
+- [ ] Filter/sort/pencarian dan detail transaksi berfungsi.
+- [ ] QA data live dan histori.
+
+### 4. Performance — `performance`
+Fokus: analitik hasil trading.
+- [ ] Hanya Analytics, PnL Calendar, Portfolio, dan Edge Lab.
+- [ ] Tidak membawa kalender ekonomi/news.
+- [ ] KPI, grafik, kalender PnL, dan analitik disusun berdasarkan prioritas.
+- [ ] Rentang waktu, akun, dan satuan metrik jelas.
+- [ ] Grafik responsif dan tidak overflow di mobile.
+- [ ] QA perhitungan terhadap sumber data yang sudah ada.
+
+### 5. Risk & Compliance — `risk-compliance`
+Fokus: pengawasan risiko dan kepatuhan.
+- [ ] Hanya Risk Monitor, Compliance Auditor, dan Challenge Tracker.
+- [ ] Daily/overall drawdown, batas risiko, dan status challenge punya visual prioritas yang jelas.
+- [ ] Status aman/peringatan/kritis tidak hanya dibedakan dengan warna.
+- [ ] Penjelasan nilai dan sumber perhitungan mudah dipahami.
+- [ ] QA kalkulasi dan batas akun.
+
+### 6. Signal Center — `signal-center`
+Fokus: radar dan evaluasi sinyal.
+- [ ] Hanya signal radar, key levels terkait sinyal, akurasi/kalibrasi, dan signal log.
+- [ ] Sinyal aktif, historis, dan statusnya dibedakan jelas.
+- [ ] Detail sinyal tidak tercampur dengan riwayat posisi akun.
+- [ ] Filter simbol/timeframe/status berfungsi.
+- [ ] QA data sinyal dan tampilan mobile.
+
+### 7. Trading Journal — `trading-journal`
+Fokus: catatan dan evaluasi trading.
+- [ ] Hanya jurnal, catatan, dan evaluasi terkait trade.
+- [ ] Alur tambah/lihat/edit (jika sudah didukung) mudah digunakan.
+- [ ] Form nyaman di mobile; input tidak terpotong.
+- [ ] Empty state, pencarian, filter tanggal, dan detail catatan jelas.
+- [ ] QA penyimpanan dan relasi data.
+
+### 8. Account Manager — `account-manager`
+Fokus: pengelolaan akun dan koneksi.
+- [ ] Hanya daftar akun, detail akun, dan status koneksi yang relevan.
+- [ ] Aksi tambah/pilih/kelola akun mengikuti hak akses yang sudah berlaku.
+- [ ] Informasi sensitif tidak terekspos berlebihan.
+- [ ] Form dan selector nyaman digunakan di mobile.
+- [ ] QA integrasi akun dan sinkronisasi.
+
+### 9. Command Intelligence — `command-intel`
+Fokus: intel performa, replay, prop firm survival, capital flow, dan insight.
+- [ ] Hanya panel intel dan fitur yang menjadi bagian Command Intelligence.
+- [ ] Subbagian dipisah dengan navigasi/section yang mudah dipahami.
+- [ ] Market replay dan share-card reply tetap berfungsi bila menjadi bagian modul ini.
+- [ ] Grafik, insight, dan detail tidak menumpuk dalam satu kolom panjang yang tidak terstruktur.
+- [ ] QA interaksi dan sumber data.
+
+### 10. Share Center — `share-center`
+Fokus: pembuatan dan pembagian recap.
+- [ ] Hanya fitur recap/share yang relevan.
+- [ ] Preview hasil, pengaturan periode, tema, rasio, dan sumber data tertata jelas.
+- [ ] Tombol generate, download, copy, dan share diuji.
+- [ ] Canvas/preview menyesuaikan layar mobile tanpa memotong kontrol.
+- [ ] QA hasil export dan sinkronisasi data.
+
+### 11. News — `economic-news`
+Fokus: kalender ekonomi.
+- [~] Kartu kalender ekonomi sudah dipisahkan dari konten overview lain melalui aturan khusus; perlu pengujian.
+- [ ] Tidak menampilkan HUD, ringkasan akun, posisi, PnL, atau widget dashboard.
+- [ ] Filter tanggal, negara/mata uang, impact, dan pencarian (sesuai kemampuan yang tersedia) mudah digunakan.
+- [ ] Event menampilkan waktu, mata uang/negara, impact, aktual/forecast/previous bila tersedia.
+- [ ] Zona waktu dinyatakan jelas dan konsisten.
+- [ ] Layout list/calendar nyaman di desktop dan mobile.
+- [ ] Loading, data kosong, error, dan sinkronisasi MT5 ditangani.
+- [ ] QA filter dan pembaruan data.
+
+### 12. Terminal Chart — `terminal`
+Fokus: chart dan workspace analisis chart.
+- [ ] Hanya chart, timeframe, simbol, indikator, dan fitur chart yang memang tersedia.
+- [ ] Panel tambahan tidak menutupi area chart secara berlebihan.
+- [ ] Toolbar dan kontrol chart usable di mobile.
+- [ ] Tidak menampilkan dashboard akun atau kalender ekonomi penuh.
+- [ ] QA chart, pergantian simbol/timeframe, dan panel.
+
+### 13. Backtest Lab — `backtest`
+Fokus: simulasi dan evaluasi strategi.
+- [ ] Hanya parameter backtest, replay, hasil simulasi, dan metrik evaluasi.
+- [ ] Form parameter dikelompokkan; hasil dan metrik punya hierarki yang jelas.
+- [ ] Kontrol simulasi nyaman di mobile.
+- [ ] State proses, hasil kosong, dan error jelas.
+- [ ] QA simulasi dan kalkulasi; jangan mengubah rumus yang sudah benar.
+
+### 14. Quantum DOM — `qdom`
+Fokus: order flow dua pasar, Supply/Demand, sinyal, dan Monte Carlo.
+- [ ] Hanya modul order flow dan fitur Quantum DOM.
+- [ ] Panel XAU/QQQ dan perbandingan tidak saling menimpa.
+- [ ] Density data tinggi tetap terbaca di desktop; mobile punya fallback layout yang masuk akal.
+- [ ] Status realtime, stale, dan offline jelas.
+- [ ] QA feed dan kalkulasi.
+
+### 15. Golden Zone Confluence VIP — `golden-zone-vip`
+Fokus: indikator eksklusif TradingView dan panduan akses.
+- [ ] Halaman VIP hanya memuat indikator, penjelasan, instruksi aktivasi, dan status akses yang relevan.
+- [ ] Tidak membawa komponen Account Dashboard.
+- [ ] Instruksi penggunaan jelas pada desktop/mobile.
+- [ ] Hak akses VIP dan mode admin/view-as tetap sesuai konfigurasi.
+- [ ] QA akses dan tautan eksternal.
+
+## Urutan pengerjaan
+
+1. [ ] **Audit inventaris dan pemetaan DOM:** identifikasi setiap view, kartu, selector, event handler, sumber data, serta komponen yang bocor antarhalaman.
+2. [ ] **Pemisahan konten:** buat scope/komposisi halaman per alat. Jangan hanya menyembunyikan beberapa elemen dashboard secara global jika konten view masih tercampur.
+3. [ ] **Redesign fondasi UI:** header, navigasi, container, grid, kartu, tabel, filter, modal, empty/loading/error states.
+4. [ ] **Redesign per alat:** kerjakan satu modul per tahap dan centang checklist modul setelah implementasi.
+5. [ ] **QA desktop dan mobile:** uji viewport lebar dan sempit, overflow, scroll, tap target, serta keterbacaan.
+6. [ ] **QA regresi:** verifikasi fungsi, data, akses, integrasi MT5/webhook/Firestore, dan modul lain.
+7. [ ] **Commit bertahap:** commit per kelompok modul dengan ringkasan file dan hasil pengujian.
+
+## Catatan implementasi
+
+Saat ini sebagian modul akun masih memakai dokumen HTML/runtime `akun` yang sama dan dibedakan lewat `views`. Pembatasan tab saja belum cukup untuk menjamin setiap halaman bersih. Audit berikutnya harus memetakan isi setiap view dan memisahkan komponen yang tidak relevan secara eksplisit. Hindari membuat duplikasi runtime atau menulis ulang sumber data jika cukup menggunakan komponen yang sudah ada dengan scope yang benar.
+
+**Definisi selesai:** sebuah alat baru boleh dicentang selesai jika kontennya terisolasi, tampilan desktop dan mobile lolos pemeriksaan, fungsi utamanya berjalan, serta tidak menimbulkan regresi pada modul lain.
