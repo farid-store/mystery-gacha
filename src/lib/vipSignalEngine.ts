@@ -642,12 +642,12 @@ export async function fetchTradeDetailFromFj(ticket: string): Promise<{
   const padBefore = Math.max(3 * 3600, Math.min(86400 * 2, (closeTimeSec - openTimeSec) * 0.8));
   const padAfter = Math.max(6 * 3600, Math.min(86400 * 2, (closeTimeSec - openTimeSec) * 2 + 6 * 3600));
   const fromSec = Math.max(1, Math.floor(openTimeSec - padBefore));
-  const toSec = Math.ceil(closeTimeSec + padAfter);
+  const endSec = Math.ceil(closeTimeSec + padAfter);
   const queryUrl = `${FIRESTORE_BASE}/accounts/${encodeURIComponent(accountId)}:runQuery?key=${FJ_API_KEY}`;
   const query = async (limit: number, ranged: boolean) => {
     const filters = ranged ? [
       { fieldFilter: { field: { fieldPath: "time" }, op: "GREATER_THAN_OR_EQUAL", value: { integerValue: String(fromSec) } } },
-      { fieldFilter: { field: { fieldPath: "time" }, op: "LESS_THAN_OR_EQUAL", value: { integerValue: String(toSec) } } },
+      { fieldFilter: { field: { fieldPath: "time" }, op: "LESS_THAN_OR_EQUAL", value: { integerValue: String(endSec) } } },
     ] : [];
     const structuredQuery: Record<string, unknown> = {
       from: [{ collectionId: "marketBars" }],
@@ -688,7 +688,7 @@ export async function fetchTradeDetailFromFj(ticket: string): Promise<{
     const got = normSymbol(barSymbol);
     if (!time || ![open, high, low, close].every(Number.isFinite)) return [];
     if (got && wanted && got !== wanted && !got.startsWith(wanted) && !wanted.startsWith(got)) return [];
-    if (time < fromSec || time > toSec) return [];
+    if (time < fromSec || time > endSec) return [];
     return [{
       time, open, high, low, close,
       symbol: barSymbol || symbol,
