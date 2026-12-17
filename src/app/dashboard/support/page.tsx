@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useAdmin } from "@/lib/auth/useAdmin";
+import { useSupportStaff } from "@/lib/auth/useSupportStaff";
 import { useToast } from "@/components/Toast";
 import { apiFetch, formatDate } from "@/lib/api";
 import { Icon } from "@/components/Icon";
@@ -13,7 +13,7 @@ const STATUS: Record<string, string> = { open: "Baru", in_progress: "Sedang dita
 const CATEGORIES: Record<string, string> = { account: "Akun", verification: "Verifikasi", payment: "Pembayaran", pdf: "PDF Module", reward: "Reward", technical: "Teknis", other: "Lainnya" };
 
 export default function AdminSupportPage() {
-  const a = useAdmin();
+  const a = useSupportStaff();
   const toast = useToast();
   const [items, setItems] = useState<Ticket[]>([]);
   const [selected, setSelected] = useState("");
@@ -21,7 +21,7 @@ export default function AdminSupportPage() {
   const [reply, setReply] = useState("");
   const [status, setStatus] = useState("in_progress");
   const [busy, setBusy] = useState(false);
-  const user = a.status === "admin" ? a.user : null;
+  const user = a.status === "staff" ? a.user : null;
 
   const load = useCallback(async () => {
     if (!user) return;
