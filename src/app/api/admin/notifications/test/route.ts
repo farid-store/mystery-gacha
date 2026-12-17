@@ -24,6 +24,20 @@ export async function POST(req: Request) {
     const messageBody = `Ini hanya test sistem, bukan notifikasi resmi. Push test untuk kategori ${label}.`;
     const db = adminDb();
 
+    // Simpan juga ke inbox broadcast agar test terlihat pada halaman Notifikasi/lonceng.
+    // Dokumen ini hanya penanda test; tidak memicu reward atau proses bisnis lain.
+    const inboxRef = await db.collection("notifications").add({
+      audience: "all",
+      userId: null,
+      title,
+      body: messageBody,
+      category,
+      deepLink: "/notifications",
+      systemTest: true,
+      createdBy: admin.uid,
+      createdAt: new Date().toISOString(),
+    });
+
     // Kumpulkan token unik dari semua user yang mengaktifkan browser push.
     const tokenOwners = new Map<string, Set<string>>();
     let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
@@ -53,19 +67,31 @@ export async function POST(req: Request) {
 
     const tokens = Array.from(tokenOwners.keys());
     if (tokens.length === 0) {
+      await db.collection("adminLogs").add({
+        actorUid: admin.uid,
+        action: "notification.system_test",
+        targetType: "notification_category",
+        targetId: category,
+        details: { inboxId: inboxRef.id, eligibleTokens: 0, sentCount: 0, failedCount: 0 },
+        createdAt: new Date().toISOString(),
+      });
       return Response.json({
         ok: true,
         category,
+        inboxCreated: true,
+        inboxId: inboxRef.id,
         eligibleTokens: 0,
         sentCount: 0,
         failedCount: 0,
         cleanedTokens: 0,
-        message: "Tidak ada token FCM aktif dari user yang mengaktifkan push.",
+        failureReasons: [],
+        message: "Test tersimpan di inbox, tetapi tidak ada token FCM aktif dari user yang mengaktifkan push.",
       });
     }
 
     let sentCount = 0;
     let failedCount = 0;
+    const failureCounts = new Map<string, number>();
     const staleByUid = new Map<string, Set<string>>();
     const messaging = getMessaging();
     const tag = `system-test-${category}-${Date.now()}`;
@@ -98,7 +124,10 @@ export async function POST(req: Request) {
       failedCount += result.failureCount;
       result.responses.forEach((response, index) => {
         const code = response.error?.code ?? "";
-        if (response.success || ![
+        if (response.success) return;
+        const reason = code || response.error?.message || "unknown";
+        failureCounts.set(reason, (failureCounts.get(reason) ?? 0) + 1);
+        if (![
           "messaging/registration-token-not-registered",
           "messaging/invalid-registration-token",
         ].includes(code)) return;
@@ -125,18 +154,21 @@ export async function POST(req: Request) {
       action: "notification.system_test",
       targetType: "notification_category",
       targetId: category,
-      details: { eligibleTokens: tokens.length, sentCount, failedCount },
+      details: { inboxId: inboxRef.id, eligibleTokens: tokens.length, sentCount, failedCount },
       createdAt: new Date().toISOString(),
     });
 
     return Response.json({
       ok: true,
       category,
+      inboxCreated: true,
+      inboxId: inboxRef.id,
       eligibleTokens: tokens.length,
       sentCount,
       failedCount,
       cleanedTokens: Array.from(staleByUid.values()).reduce((sum, set) => sum + set.size, 0),
-      note: "Test push only. No inbox notification was created.",
+      failureReasons: Array.from(failureCounts.entries()).map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count).slice(0, 5),
+      message: "Test push diproses dan notifikasi [SYSTEM TEST] disimpan ke inbox semua pengguna.",
     });
   } catch (e) {
     return handleError(e);
