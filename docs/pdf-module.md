@@ -31,11 +31,11 @@ Do not set `R2_PUBLIC_BASE_URL`. Keep the R2 bucket private. Scope the Cloudflar
 ## Admin setup
 Open Dashboard Admin → PDF Module:
 1. Set the Advance price (default Rp100,000).
-2. Enter QRIS MID, merchant name, city, and postal code. These values are stored in Firestore server-side and are only returned by the admin settings endpoint to an authenticated admin.
+2. Paste the complete static QRIS EMV payload into the QRIS Statis field. It is stored in Firestore server-side and returned only by the admin settings endpoint to an authenticated admin.
 3. Upload Starter or Advance PDFs (PDF only, max 20 MB).
 4. Review documents in the same admin page.
 
-The Advance QRIS payload uses the same fixed EMV field structure and CRC16 algorithm as `buildQRIS()` in `farid-store/premium-app/index.html`. The amount is read from Firestore configuration on the server; the browser cannot set the payable amount.
+The Advance QRIS is generated from the merchant-provided static EMV payload. The server validates its CRC, changes the point-of-initiation method from static (`11`) to dynamic (`12`), inserts the server-snapshotted amount in tag `54`, and recalculates CRC16. Merchant and routing fields are preserved; the browser cannot set the payable amount.
 
 ## Member flow
 - Open `/pdf-module`.

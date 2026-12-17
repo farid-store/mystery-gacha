@@ -5,7 +5,6 @@ import { putPrivateObject, deletePrivatePdf } from "@/lib/server/pdf-storage";
 import { effectiveLevel } from "@/lib/server/members";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-function pad2(n: number) { return String(n).padStart(2, "0"); }
 function crc16(value: string) {
   let c = 0xffff;
   for (let i = 0; i < value.length; i++) {
@@ -17,9 +16,41 @@ function crc16(value: string) {
   }
   return c.toString(16).toUpperCase().padStart(4, "0");
 }
-function buildQRIS(amount: number, cfg: { qrisMid: string; qrisMerchant: string; city: string; postal: string }) {
-  const a = String(amount);
-  const raw = "00020101021226570011ID.DANA.WWW0118" + cfg.qrisMid.substring(0, 18) + "02090000282790303UMI51440014ID.CO.QRIS.WWW0215ID10265066640140303UMI52044814530336054" + pad2(a.length) + a + "5802ID59" + pad2(cfg.qrisMerchant.length) + cfg.qrisMerchant + "60" + pad2(cfg.city.length) + cfg.city + "61" + pad2(cfg.postal.length) + cfg.postal + "6304";
+function parseEmv(payload: string) {
+  const fields: { tag: string; value: string }[] = [];
+  let offset = 0;
+  while (offset < payload.length) {
+    if (offset + 4 > payload.length) throw new Error("Format QRIS tidak valid.");
+    const tag = payload.slice(offset, offset + 2);
+    const lengthText = payload.slice(offset + 2, offset + 4);
+    if (!/^\d{2}$/.test(lengthText)) throw new Error("Panjang data QRIS tidak valid.");
+    const length = Number(lengthText);
+    const value = payload.slice(offset + 4, offset + 4 + length);
+    if (value.length !== length) throw new Error("Data QRIS terpotong.");
+    fields.push({ tag, value });
+    offset += 4 + length;
+  }
+  return fields;
+}
+function encodeEmv(fields: { tag: string; value: string }[]) {
+  return fields.map(({ tag, value }) => tag + String(value.length).padStart(2, "0") + value).join("");
+}
+function buildQRIS(amount: number, template: string) {
+  const clean = template.replace(/\s+/g, "");
+  if (!/^\d+$/.test(clean) || clean.length < 50) throw new Error("QRIS template tidak valid.");
+  const source = parseEmv(clean);
+  if (source[source.length - 1]?.tag !== "63" || source[source.length - 1]?.value.length !== 4) throw new Error("QRIS template harus memiliki CRC di bagian akhir.");
+  const sourceWithoutCrc = clean.slice(0, -8);
+  if (crc16(sourceWithoutCrc) !== clean.slice(-4).toUpperCase()) throw new Error("CRC QRIS template tidak cocok. Salin ulang payload QRIS statis.");
+  if (source.find((f) => f.tag === "01")?.value !== "11" || source.some((f) => f.tag === "54")) throw new Error("Gunakan QRIS statis tanpa nominal.");
+  const fields = source.slice(0, -1).map((f) => ({ ...f }));
+  const poi = fields.find((f) => f.tag === "01");
+  if (!poi) throw new Error("Tag metode QRIS tidak ditemukan.");
+  poi.value = "12";
+  const countryIndex = fields.findIndex((f) => f.tag === "58");
+  if (countryIndex < 0) throw new Error("Tag negara QRIS tidak ditemukan.");
+  fields.splice(countryIndex, 0, { tag: "54", value: String(amount) });
+  const raw = encodeEmv(fields) + "6304";
   return raw + crc16(raw);
 }
 export async function GET(req: Request) {
@@ -38,7 +69,7 @@ export async function GET(req: Request) {
     if (pendingDoc) return Response.json({ configured: true, eligible: true, alreadyOwned: false, pending: { id: pendingDoc.id, amount: pendingDoc.data().amount, createdAt: pendingDoc.data().createdAt } });
     const cfg = cfgSnap.data() ?? {};
     const amount = Number(cfg.advancePrice ?? 100000);
-    if (!cfg.qrisMid || !cfg.qrisMerchant || !cfg.city || !cfg.postal || !Number.isSafeInteger(amount)) return Response.json({ configured: false, eligible: true, error: "QRIS PDF belum dikonfigurasi admin." }, { status: 503 });
+    if (!cfg.qrisTemplate || !Number.isSafeInteger(amount)) return Response.json({ configured: false, eligible: true, error: "QRIS PDF belum dikonfigurasi admin." }, { status: 503 });
     const checkoutRef = db.collection("pdfAdvanceCheckouts").doc(user.uid);
     const existingCheckout = await checkoutRef.get();
     const now = Date.now();
@@ -48,7 +79,7 @@ export async function GET(req: Request) {
       await checkoutRef.set(checkout);
     }
     const payable = Number(checkout.amount);
-    return Response.json({ configured: true, eligible: true, alreadyOwned: false, amount: payable, checkoutId: user.uid, expiresAtMs: checkout.expiresAtMs, qris: buildQRIS(payable, cfg as { qrisMid: string; qrisMerchant: string; city: string; postal: string }), pending: null });
+    return Response.json({ configured: true, eligible: true, alreadyOwned: false, amount: payable, checkoutId: user.uid, expiresAtMs: checkout.expiresAtMs, qris: buildQRIS(payable, String(cfg.qrisTemplate)), pending: null });
   } catch (e) { return handleError(e); }
 }
 export async function POST(req: Request) {

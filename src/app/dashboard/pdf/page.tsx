@@ -6,7 +6,7 @@ import { useAdmin } from "@/lib/auth/useAdmin";
 import { apiFetch, formatDate } from "@/lib/api";
 
 type Doc = { id: string; title: string; description?: string; tier: "starter" | "advance"; pageCount: number; size: number; active: boolean; createdAt: string };
-type Settings = { advancePrice: number; qrisMid: string; qrisMerchant: string; city: string; postal: string; qrisConfigured: boolean };
+type Settings = { advancePrice: number; qrisTemplate: string; qrisConfigured: boolean };
 
 export default function AdminPdfPage() {
   const a = useAdmin();
@@ -16,7 +16,7 @@ export default function AdminPdfPage() {
   const [description, setDescription] = useState("");
   const [tier, setTier] = useState<"starter" | "advance">("starter");
   const [file, setFile] = useState<File | null>(null);
-  const [settings, setSettings] = useState<Settings>({ advancePrice: 100000, qrisMid: "", qrisMerchant: "", city: "Pekanbaru", postal: "28294", qrisConfigured: false });
+  const [settings, setSettings] = useState<Settings>({ advancePrice: 100000, qrisTemplate: "", qrisConfigured: false });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -71,13 +71,8 @@ export default function AdminPdfPage() {
     <div className="card stack">
       <h3>Pengaturan PDF Advance</h3>
       <label className="field">Harga (Rupiah)<input type="number" min="1000" step="1000" value={settings.advancePrice} onChange={e => setSettings({ ...settings, advancePrice: Number(e.target.value) })} /></label>
-      <label className="field">QRIS MID<input value={settings.qrisMid} onChange={e => setSettings({ ...settings, qrisMid: e.target.value })} maxLength={32} /></label>
-      <label className="field">Nama merchant<input value={settings.qrisMerchant} onChange={e => setSettings({ ...settings, qrisMerchant: e.target.value })} maxLength={25} /></label>
-      <div className="grid">
-        <label className="field">Kota<input value={settings.city} onChange={e => setSettings({ ...settings, city: e.target.value })} maxLength={15} /></label>
-        <label className="field">Kode pos<input value={settings.postal} onChange={e => setSettings({ ...settings, postal: e.target.value })} maxLength={10} /></label>
-      </div>
-      <p className="small">Data MID dan merchant hanya disimpan di server. QRIS Advance menggunakan rumus buildQRIS dari premium-app.</p>
+      <label className="field">Payload QRIS Statis<textarea rows={5} value={settings.qrisTemplate} onChange={e => setSettings({ ...settings, qrisTemplate: e.target.value })} placeholder="Tempel seluruh payload QRIS statis di sini" /></label>
+      <p className="small">Tempel payload QRIS statis lengkap dari merchant. Server mengubahnya menjadi QRIS dinamis sesuai nominal checkout dan menghitung ulang CRC. Gunakan QRIS statis tanpa nominal.</p>
       <button className="btn btn-primary" disabled={busy} onClick={saveSettings}>Simpan pengaturan</button>
     </div>
     <div className="card stack">
