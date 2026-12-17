@@ -110,6 +110,13 @@ export async function POST(req: Request) {
         },
         webpush: {
           headers: { Urgency: "high" },
+          notification: {
+            title,
+            body: messageBody,
+            icon: "/icons/icon-192.png",
+            badge: "/icons/icon-192.png",
+            tag,
+          },
           fcmOptions: { link: "/notifications" },
         },
         apns: {
