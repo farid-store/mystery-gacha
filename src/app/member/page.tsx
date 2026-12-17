@@ -20,6 +20,7 @@ type PdfItem = { id: string; title: string; tier: string; pageCount: number; acc
 type Notice = { id: string; title: string; body: string; createdAt: string; read: boolean };
 type RewardActivity = { id: string; packageName: string; reward: { title: string; rarity: string }; createdAt: string };
 type SupportTicket = { id: string; subject: string; status: string; updatedAt: string; userUnread?: boolean };
+type Redemption = { id: string; title: string; claimed: { claimedAt: string; rewardType: string | null; instructions: string } | null };
 type PdfAccess = { starter: boolean; advance: boolean };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -41,6 +42,7 @@ export default function MemberPage() {
   const [recentNotifications, setRecentNotifications] = useState<Notice[]>([]);
   const [rewardActivity, setRewardActivity] = useState<RewardActivity[]>([]);
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [redemptions, setRedemptions] = useState<Redemption[]>([]);
   const [busy, setBusy] = useState(false);
   const [need, setNeed] = useState<LevelKey | null>(null);
 
@@ -63,13 +65,14 @@ export default function MemberPage() {
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const [m, s, pdf, notifications, support, activity] = await Promise.all([
+      const [m, s, pdf, notifications, support, activity, redemptionsData] = await Promise.all([
         apiFetch<Me>(user, "/api/member/me"),
         apiFetch<{ items: Sub[] }>(user, "/api/member/ib"),
         apiFetch<{ access: PdfAccess; items: PdfItem[] }>(user, "/api/member/pdf"),
         apiFetch<{ unread: number; items: Notice[] }>(user, "/api/notifications"),
         apiFetch<{ items: SupportTicket[] }>(user, "/api/member/support"),
         apiFetch<{ items: RewardActivity[] }>(user, "/api/gacha/history"),
+        apiFetch<{ items: Redemption[] }>(user, "/api/redemptions"),
       ]);
       setMe(m);
       setSubs(s.items);
@@ -79,6 +82,7 @@ export default function MemberPage() {
       setRecentNotifications(notifications.items.slice(0, 3));
       setSupportTickets(support.items);
       setRewardActivity(activity.items.slice(0, 3));
+      setRedemptions(redemptionsData.items.filter((r) => r.claimed).sort((a, b) => String(b.claimed?.claimedAt).localeCompare(String(a.claimed?.claimedAt))).slice(0, 3));
     } catch (e) {
       toast((e as Error).message, "err");
     }
@@ -301,7 +305,7 @@ export default function MemberPage() {
         </section>
       </div>
       <section className="gb-panel">
-        <div className="gb-panel-head"><div><b>Ticket Support</b><p className="gb-muted">Pusat bantuan untuk semua kendala akun dan penggunaan website.</p></div><span className="badge">{supportTickets.filter((t) => t.status !== "resolved").length} aktif</span></div>
+        <div className="gb-panel-head"><div><b>Ticket Support</b><p className="gb-muted">Pusat bantuan untuk semua kendala akun dan penggunaan website.</p></div><span className="badge">{supportTickets.filter((t) => t.status !== "resolved").length} aktif · {supportTickets.filter((t) => t.userUnread).length} balasan baru</span></div>
         {supportTickets.length > 0 && <div className="gb-list">{supportTickets.slice(0, 3).map((t) => <div className="gb-list-row" key={t.id}><div><b>{t.subject}</b><span className="gb-muted">Diperbarui {formatDate(t.updatedAt)}</span></div><span className="badge">{t.status === "resolved" ? "Selesai" : t.status === "waiting_user" ? "Menunggu Anda" : "Diproses"}</span></div>)}</div>}
         <Link href="/support" className="btn btn-primary"><Icon name="info" size={16} /> Buka Ticket Support</Link>
       </section>
