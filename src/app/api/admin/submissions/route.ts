@@ -10,7 +10,7 @@ export async function GET(req: Request) {
     await requireAdmin(req);
     const db = adminDb();
 
-    const [chSnap, vipSnap] = await Promise.all([
+    const [chSnap, vipSnap, pdfSnap] = await Promise.all([
       db
         .collection("challengeSubmissions")
         .where("status", "==", "pending")
@@ -21,6 +21,7 @@ export async function GET(req: Request) {
         .where("status", "==", "pending")
         .limit(50)
         .get(),
+      db.collection("pdfAdvancePayments").where("status", "==", "pending").limit(50).get(),
     ]);
 
     const challengeItems = chSnap.docs.map((d) => ({
@@ -50,7 +51,14 @@ export async function GET(req: Request) {
       };
     });
 
-    const items = [...challengeItems, ...vipItems].sort((a, b) =>
+    const pdfItems = pdfSnap.docs.map((d) => {
+      const p = d.data();
+      return { id: d.id, source: "pdf_advance" as const, userId: p.userId ?? "",
+        userEmail: p.userEmail ?? null, amount: p.amount ?? 0, challengeTitle: "PDF Module · Advance",
+        taskTitle: "Pembelian akses PDF Advance", answer: p.proofKey ?? "", createdAt: p.createdAt ?? "" };
+    });
+
+    const items = [...challengeItems, ...vipItems, ...pdfItems].sort((a, b) =>
       String((a as { createdAt?: string }).createdAt ?? "").localeCompare(
         String((b as { createdAt?: string }).createdAt ?? "")
       )
@@ -62,7 +70,7 @@ export async function GET(req: Request) {
   }
 }
 
-// { id, source?: "challenge" | "vip_indicator", decision: "approve" | "reject", reason? }
+// { id, source?: "challenge" | "vip_indicator" | "pdf_advance", decision: "approve" | "reject", reason? }
 export async function POST(req: Request) {
   try {
     const admin = await requireAdmin(req);
@@ -72,12 +80,32 @@ export async function POST(req: Request) {
     if (id.includes("/")) bad("id tidak valid.");
     const source = oneOf(
       b.source ?? "challenge",
-      ["challenge", "vip_indicator"] as const,
+      ["challenge", "vip_indicator", "pdf_advance"] as const,
       "Sumber"
     );
     const decision = oneOf(b.decision, ["approve", "reject"] as const, "Keputusan");
     const reason = str(b.reason, 300, "Alasan", false);
 
+    if (source === "pdf_advance") {
+      const res = await db.runTransaction(async (tx): Promise<TxResult> => {
+        const paymentRef = db.collection("pdfAdvancePayments").doc(id);
+        const paymentSnap = await tx.get(paymentRef);
+        if (!paymentSnap.exists) return { error: "Pengajuan PDF Advance tidak ditemukan.", code: 404 };
+        const payment = paymentSnap.data()!;
+        if (payment.status !== "pending") return { error: "Bukti PDF Advance sudah direview.", code: 409 };
+        const lockRef = db.collection("pdfPaymentLocks").doc(String(payment.userId));
+        const lockSnap = await tx.get(lockRef);
+        const now = new Date().toISOString();
+        tx.update(paymentRef, { status: decision === "approve" ? "approved" : "rejected", reviewedBy: admin.uid, reviewedAt: now, reviewReason: reason });
+        if (lockSnap.exists && lockSnap.data()?.paymentId === id) tx.update(lockRef, { status: decision === "approve" ? "approved" : "rejected", updatedAt: now });
+        if (decision === "approve") tx.set(db.collection("pdfEntitlements").doc(String(payment.userId)), { userId: payment.userId, status: "approved", source: "advance_payment", paymentId: id, approvedAt: now, updatedAt: now }, { merge: true });
+        tx.set(db.collection("notifications").doc(), { audience: "user", userId: payment.userId, category: "reward_updates", title: decision === "approve" ? "Akses PDF Advance aktif" : "Bukti pembayaran PDF Advance ditolak", body: decision === "approve" ? "Pembayaran Anda disetujui. Dokumen PDF Advance sekarang dapat diakses." : "Bukti pembayaran PDF Advance ditolak." + (reason ? " Alasan: " + reason : ""), deepLink: "/pdf-module", createdAt: now });
+        return { ok: true };
+      });
+      failIf(res);
+      await db.collection("adminLogs").add({ actorUid: admin.uid, action: "pdf_advance." + decision, targetType: "pdfAdvancePayment", targetId: id, createdAt: new Date().toISOString() });
+      return Response.json({ ok: true });
+    }
     if (source === "vip_indicator") {
       const res = await db.runTransaction(async (tx): Promise<TxResult> => {
         const vipRef = db.collection("vipIndicatorRequests").doc(id);

@@ -1,0 +1,118 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import QRCode from "qrcode";
+import { useAuth } from "@/lib/auth/AuthProvider";
+import { apiFetch } from "@/lib/api";
+
+type PdfItem = { id: string; title: string; description?: string; tier: "starter" | "advance"; pageCount: number; size: number; createdAt: string };
+type Checkout = { configured: boolean; checkoutId?: string; expiresAtMs?: number; amount?: number; qris?: string; pending?: { id: string; amount: number; createdAt: string } | null; error?: string };
+
+export default function PdfModulePage() {
+  const { user, loading, login } = useAuth();
+  const [items, setItems] = useState<PdfItem[]>([]);
+  const [access, setAccess] = useState({ starter: false, advance: false });
+  const [checkout, setCheckout] = useState<Checkout | null>(null);
+  const [qrImage, setQrImage] = useState("");
+  const [proof, setProof] = useState<File | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [readerUrl, setReaderUrl] = useState<string | null>(null);
+  const [readerTitle, setReaderTitle] = useState("");
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    try {
+      const data = await apiFetch<{ items: PdfItem[]; access: { starter: boolean; advance: boolean } }>(user, "/api/member/pdf");
+      setItems(data.items); setAccess(data.access);
+      if (!data.access.advance) {
+        const c = await apiFetch<Checkout>(user, "/api/member/pdf/advance");
+        setCheckout(c);
+        if (c.qris) setQrImage(await QRCode.toDataURL(c.qris, { width: 260, margin: 2, errorCorrectionLevel: "M" }));
+      }
+    } catch (e) { setMessage((e as Error).message); }
+  }, [user]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => () => { if (readerUrl) URL.revokeObjectURL(readerUrl); }, [readerUrl]);
+
+  async function openPdf(item: PdfItem) {
+    if (!user) return;
+    setBusy(item.id); setMessage("");
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/member/pdf/" + encodeURIComponent(item.id), { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+      if (!res.ok) throw new Error(await res.text());
+      const blob = await res.blob();
+      if (readerUrl) URL.revokeObjectURL(readerUrl);
+      setReaderUrl(URL.createObjectURL(blob)); setReaderTitle(item.title);
+    } catch (e) { setMessage((e as Error).message); }
+    finally { setBusy(null); }
+  }
+
+  async function downloadPdf(item: PdfItem) {
+    if (!user || item.tier !== "advance") return;
+    setBusy(item.id); setMessage("");
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/member/pdf/" + encodeURIComponent(item.id) + "?download=1", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+      if (!res.ok) throw new Error(await res.text());
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a"); a.href = url; a.download = "golden-break-" + item.id + ".pdf"; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { setMessage((e as Error).message); }
+    finally { setBusy(null); }
+  }
+  async function submitProof() {
+    if (!user || !proof) return setMessage("Pilih bukti pembayaran terlebih dahulu.");
+    setBusy("proof"); setMessage("");
+    try {
+      const token = await user.getIdToken();
+      const body = new FormData(); body.set("proof", proof); body.set("checkoutId", checkout?.checkoutId ?? "");
+      const res = await fetch("/api/member/pdf/advance", { method: "POST", headers: { Authorization: "Bearer " + token }, body });
+      if (!res.ok) throw new Error(await res.text());
+      setProof(null); setMessage("Bukti berhasil dikirim. Admin akan memeriksanya melalui menu Review Bukti.");
+      const picker = document.getElementById("pdf-payment-proof") as HTMLInputElement | null;
+      if (picker) picker.value = "";
+      await load();
+    } catch (e) { setMessage((e as Error).message); }
+    finally { setBusy(null); }
+  }
+
+  if (loading) return <div className="skeleton" style={{ height: 260 }} />;
+  return <main className="gb-page">
+    <div className="gb-pagehead"><span className="gb-eyebrow">Golden Break Capital</span><h1>PDF Learning Module</h1><p>Materi eksklusif trading dengan akses berdasarkan status keanggotaan.</p></div>
+    {!user ? <div className="gb-empty gb-empty-lg"><h2>Masuk untuk membuka PDF</h2><p>Silakan masuk menggunakan akun Golden Break Capital.</p><button className="btn btn-primary" onClick={login}>Masuk dengan Google</button></div> : <>
+      <div className="grid">
+        <section className="gb-panel"><b>Starter</b><p>{access.starter ? "Akses aktif" : "Khusus VIP aktif dengan verifikasi partner yang disetujui."}</p></section>
+        <section className="gb-panel"><b>Advance</b><p>{access.advance ? "Akses aktif" : "Pembelian satu kali, akses aktif setelah bukti disetujui admin."}</p></section>
+      </div>
+      {!access.advance && checkout?.configured && !checkout.pending && <section className="gb-panel stack">
+        <h2>Aktifkan PDF Advance</h2>
+        <p>Harga saat ini: <b>Rp {Number(checkout.amount ?? 100000).toLocaleString("id-ID")}</b></p>
+        {qrImage && <img src={qrImage} alt="QRIS pembayaran PDF Advance" width={260} height={260} style={{ background: "#fff", padding: 8, borderRadius: 12, alignSelf: "center" }} />}
+        <p className="small">Scan QRIS menggunakan aplikasi pembayaran Anda. Setelah membayar, unggah bukti transaksi di bawah.</p>
+        <label className="field">Bukti pembayaran (JPG, PNG, WEBP, PDF; maksimal 5 MB)
+          <input id="pdf-payment-proof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setProof(e.target.files?.[0] ?? null)} />
+        </label>
+        <button className="btn btn-primary" disabled={!proof || busy === "proof"} onClick={submitProof}>{busy === "proof" ? "Mengirim..." : "Kirim bukti pembayaran"}</button>
+      </section>}
+      {!access.advance && checkout?.pending && <section className="gb-panel"><b>Bukti pembayaran sedang diperiksa</b><p className="small">Pengajuan: {checkout.pending.id}</p><p>Mohon tunggu keputusan admin. Anda tidak perlu mengirim bukti ulang.</p></section>}
+      {checkout && !checkout.configured && !access.advance && <p className="gb-alert">{checkout.error ?? "Pembayaran belum tersedia. Silakan hubungi admin."}</p>}
+      {message && <p className="gb-alert">{message}</p>}
+      {items.length === 0 ? <div className="gb-empty"><h2>Belum ada dokumen yang dapat diakses</h2><p>Dokumen akan muncul setelah admin menerbitkan materi dan akses akun memenuhi syarat.</p></div> :
+        <div className="stack">{items.map(item => <section className="gb-panel" key={item.id}>
+          <div className="row space"><span className="gb-eyebrow">{item.tier.toUpperCase()}</span><span className="small">{item.pageCount} halaman</span></div>
+          <h2>{item.title}</h2><p>{item.description}</p>
+          <div className="row"><button className="btn btn-primary" disabled={busy === item.id} onClick={() => openPdf(item)}>{busy === item.id ? "Memproses..." : "Baca materi"}</button>{item.tier === "advance" && <button className="btn btn-outline" disabled={busy === item.id} onClick={() => downloadPdf(item)}>Unduh PDF ber-watermark</button>}</div>
+        </section>)}</div>}
+      {readerUrl && <section className="gb-panel stack">
+        <div className="row space"><h2>{readerTitle}</h2><button className="btn btn-outline" onClick={() => { URL.revokeObjectURL(readerUrl); setReaderUrl(null); }}>Tutup</button></div>
+        <iframe title={readerTitle} src={readerUrl} style={{ width: "100%", height: "75vh", border: "1px solid var(--line)", borderRadius: 12, background: "#fff" }} />
+        <p className="small">Dokumen diberi watermark identitas akun. Screenshot dan pemotretan layar tetap mungkin dilakukan.</p>
+      </section>}
+    </>}
+    <div className="gb-cta-row"><Link href="/member" className="btn btn-outline">Akun Member</Link></div>
+  </main>;
+}

@@ -23,7 +23,8 @@ const TILES = [
   { href: "/dashboard/rewards", icon: "🔐", title: "Hadiah Rahasia", text: "Kode, link, gambar/barcode, kredit" },
   { href: "/dashboard/promos", icon: "🎟️", title: "Kode Promo", text: "Kode kredit gratis" },
   { href: "/dashboard/challenges", icon: "🎯", title: "Misi", text: "Buat misi dan tugas" },
-  { href: "/dashboard/submissions", icon: "✅", title: "Review Bukti", text: "Setujui atau tolak bukti misi" },
+  { href: "/dashboard/submissions", icon: "✅", title: "Review Bukti", text: "Setujui atau tolak bukti misi dan PDF Advance" },
+  { href: "/dashboard/pdf", icon: "📚", title: "PDF Module", text: "Unggah dan kelola materi Starter & Advance" },
   { href: "/dashboard/events", icon: "🎉", title: "Event", text: "Event dan giveaway" },
   { href: "/dashboard/notifications", icon: "📣", title: "Pengumuman", text: "Kirim ke inbox pengguna" },
 ];

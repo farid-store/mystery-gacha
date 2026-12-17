@@ -8,7 +8,7 @@ import { apiFetch, formatDate } from "@/lib/api";
 const TV_SCRIPT_URL =
   "https://www.tradingview.com/script/wBNwPPdk-Golden-Zone-Confluence-SMC-OTE-FVG/";
 
-type SubmissionSource = "challenge" | "vip_indicator";
+type SubmissionSource = "challenge" | "vip_indicator" | "pdf_advance";
 
 type S = {
   id: string;
@@ -18,6 +18,7 @@ type S = {
   taskTitle: string;
   answer: string;
   tvUsername?: string;
+  amount?: number;
   createdAt: string;
 };
 
@@ -27,6 +28,7 @@ export default function AdminSubmissionsPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [proofUrl, setProofUrl] = useState<string | null>(null);
 
   const user = a.status === "admin" ? a.user : null;
 
@@ -44,6 +46,17 @@ export default function AdminSubmissionsPage() {
     load();
   }, [load]);
 
+  async function openProof(item: S) {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/admin/pdf/payments/" + encodeURIComponent(item.id) + "/proof", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+      if (!res.ok) throw new Error(await res.text());
+      const blob = await res.blob();
+      if (proofUrl) URL.revokeObjectURL(proofUrl);
+      setProofUrl(URL.createObjectURL(blob));
+    } catch (e) { setMsg((e as Error).message); }
+  }
   async function decide(item: S, decision: "approve" | "reject") {
     if (!user) return;
     setBusy(item.id);
@@ -83,11 +96,12 @@ export default function AdminSubmissionsPage() {
       <div className="stack">
         {items.map((s) => {
           const isVip = s.source === "vip_indicator";
+          const isPdf = s.source === "pdf_advance";
           const tvName = s.tvUsername || s.answer;
           return (
             <div className="card stack" key={`${s.source ?? "challenge"}-${s.id}`}>
               <div className="row space">
-                <h3>{isVip ? "VIP Indicator · TradingView" : s.challengeTitle}</h3>
+                <h3>{isPdf ? "PDF Module · Advance" : isVip ? "VIP Indicator · TradingView" : s.challengeTitle}</h3>
                 <span className="small">{formatDate(s.createdAt)}</span>
               </div>
               <p>
@@ -95,10 +109,10 @@ export default function AdminSubmissionsPage() {
                   ? `Skrip: ${s.taskTitle || "Golden Zone Confluence [SMC · OTE · FVG]"}`
                   : `Tugas: ${s.taskTitle}`}
               </p>
-              <p className="small">Pengguna: {s.userEmail ?? "-"}</p>
+              <p className="small">Pengguna: {s.userEmail ?? "-"}{isPdf ? " · Nominal: Rp " + Number(s.amount ?? 0).toLocaleString("id-ID") : ""}</p>
               <div className="card" style={{ background: "var(--panel-2)", wordBreak: "break-word" }}>
                 <p style={{ color: "var(--text)" }}>
-                  {isVip ? `Username TradingView: ${tvName}` : s.answer}
+                  {isPdf ? <button className="btn btn-outline btn-sm" onClick={() => openProof(s)}>Lihat bukti pembayaran</button> : isVip ? `Username TradingView: ${tvName}` : s.answer}
                 </p>
                 {isVip && (
                   <p className="small" style={{ marginTop: 6 }}>
@@ -127,6 +141,10 @@ export default function AdminSubmissionsPage() {
           );
         })}
       </div>
+      {proofUrl && <div className="card stack">
+        <div className="row space"><b>Bukti pembayaran PDF Advance</b><button className="btn btn-sm" onClick={() => { URL.revokeObjectURL(proofUrl); setProofUrl(null); }}>Tutup</button></div>
+        <iframe title="Bukti pembayaran" src={proofUrl} style={{ width: "100%", height: "70vh", background: "#fff", border: 0 }} />
+      </div>}
     </div>
   );
 }
