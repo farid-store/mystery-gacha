@@ -6,7 +6,7 @@ export type IconName =
   | "users" | "user" | "gift" | "target" | "shield" | "shield-check" | "lock" | "key" | "bell" | "sliders"
   | "arrow-right" | "external" | "check" | "x" | "menu" | "star" | "crown" | "award" | "link" | "copy"
   | "share" | "search" | "clock" | "calendar" | "plus" | "chevron-down" | "info" | "wallet" | "percent"
-  | "megaphone" | "sparkles" | "logout" | "book" | "zap" | "layout" | "message-circle";
+  | "megaphone" | "sparkles" | "logout" | "book" | "zap" | "layout" | "message-circle" | "image";
 
 const P: Record<IconName, ReactNode> = {
   home: (<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v12h14V9" /><path d="M9.5 21v-6h5v6" /></>),
@@ -54,6 +54,7 @@ const P: Record<IconName, ReactNode> = {
   zap: (<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />),
   layout: (<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" /><path d="M9 9v11" /></>),
   "message-circle": (<><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" /></>),
+  image: (<><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" /></>),
 };
 
 type IconProps = { name: IconName; size?: number; strokeWidth?: number; className?: string; title?: string };
