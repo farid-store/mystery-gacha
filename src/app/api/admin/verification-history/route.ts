@@ -53,7 +53,7 @@ export async function GET(req: Request) {
     ]);
 
     const levelLogs = logs.docs
-      .map((doc) => ({ id: doc.id, ...doc.data() }))
+      .map((doc): { id: string; [key: string]: unknown } => ({ id: doc.id, ...doc.data() }))
       .filter((x) => String(x.action ?? "").startsWith("member.level:"));
 
     const memberChanges = await Promise.all(levelLogs.map(async (log) => {
