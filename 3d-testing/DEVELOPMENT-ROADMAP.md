@@ -19,7 +19,7 @@
 
 ## Phase 3 — 3D world
 - [x] Build the first central command-room environment prototype.
-- [x] Add six workstation zones with differentiated base materials and accent strips; separate architectural rooms remain future work.
+- [x] Add six workstation zones with differentiated base materials, accent strips, and individual backboard display identities; separate architectural rooms remain future work.
 - [x] Add initial lighting, materials, room structure, and orbital camera controls.
 - [ ] Add responsive and low-performance fallbacks.
 
