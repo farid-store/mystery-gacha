@@ -12,7 +12,8 @@ export default function CommunityNavigation({active="feed"}:{active?:string}) {
   {href:"/community",label:"Feed",icon:"home" as const,key:"feed"},
   {href:"/community/discover",label:"Temukan trader",icon:"search" as const,key:"discover"},
   {href:"/community/requests",label:"Koneksi",icon:"users" as const,key:"requests"},
-  {href:"/community/settings",label:"Profil",icon:"user" as const,key:"settings"}
+  {href:"/community/profile",label:"Profil saya",icon:"user" as const,key:"profile"},
+  {href:"/community/settings",label:"Pengaturan",icon:"sliders" as const,key:"settings"}
  ];
  return <nav className="community-subnav" aria-label="Navigasi Community">
   <div className="community-subnav-inner">
