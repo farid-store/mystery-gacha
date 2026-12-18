@@ -202,6 +202,7 @@ export default function HomePage() {
   const [level, setLevel] = useState<LevelKey>("member");
   const [isAdmin, setIsAdmin] = useState(false);
   const [viewAs, setViewAs] = useState<ViewAs>("");
+  const [mobileLevel, setMobileLevel] = useState<LevelKey>("member");
 
   useEffect(() => {
     setViewAs(getViewAs());
@@ -551,6 +552,15 @@ export default function HomePage() {
           </table>
         </div>
 
+        <div className="gb-level-mobile-switch" role="tablist" aria-label="Pilih level akun">
+          {LEVELS.map((l) => (
+            <button key={l.key} type="button" role="tab" aria-selected={mobileLevel === l.key}
+              className={mobileLevel === l.key ? "is-active" : ""}
+              onClick={() => setMobileLevel(l.key)}>
+              <LevelBadge level={l.key} size={14} />
+            </button>
+          ))}
+        </div>
         <div className="gb-grid-3 gb-levelcards">
           {LEVELS.map((l, idx) => {
             const unlocked = tools.filter(
@@ -558,7 +568,7 @@ export default function HomePage() {
             );
             return (
               <div
-                className="gb-levelcard"
+                className={`gb-levelcard${mobileLevel === l.key ? " is-mobile-active" : ""}`}
                 key={l.key}
                 style={{
                   backgroundColor: "#1C2024",
@@ -604,7 +614,7 @@ export default function HomePage() {
                       </span>
                     </li>
                   </ul>
-                </details>           </ul>
+                </details>
               </div>
             );
           })}
