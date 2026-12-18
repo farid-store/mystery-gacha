@@ -410,6 +410,25 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     .app[data-gb-tool] .note{color:#8fa0b6;font-size:10px;line-height:1.55}
     .app[data-gb-tool] .nav{scrollbar-width:thin;scrollbar-color:#39485d transparent}
     .app[data-gb-tool] .nav .tab{min-height:34px}
+    .app[data-gb-tool] .stat-grid,.app[data-gb-tool] .pgrid,.app[data-gb-tool] .intel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;min-width:0}
+    .app[data-gb-tool] .table-card{overflow:hidden}
+    .app[data-gb-tool] .table-card .table-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+    .app[data-gb-tool] table th,.app[data-gb-tool] table td{padding:9px 11px;border-bottom:1px solid rgba(148,163,184,.09);white-space:nowrap}
+    .app[data-gb-tool] table tbody tr:hover{background:rgba(148,163,184,.045)}
+    .app[data-gb-tool="trade-management"] #positionsTable,
+    .app[data-gb-tool="trade-management"] #ordersTable,
+    .app[data-gb-tool="trade-management"] #historyTable{min-width:760px}
+    .app[data-gb-tool="account-manager"] #accountsTable{min-width:680px}
+    .app[data-gb-tool="trade-management"] .toolbar input.search,
+    .app[data-gb-tool="trade-management"] .toolbar select{min-height:34px}
+    .app[data-gb-tool="trade-management"] #view-control .toolbar{gap:8px}
+    .app[data-gb-tool="risk-compliance"] .limit-box{padding:14px}
+    .app[data-gb-tool="risk-compliance"] .riskbar{height:7px;border-radius:99px;overflow:hidden}
+    .app[data-gb-tool="performance"] .chart{min-width:0;max-width:100%;overflow:hidden}
+    .app[data-gb-tool="command-intel"] .section-head{scroll-margin-top:70px}
+    .app[data-gb-tool="share-center"] .trp-grid{min-width:0;gap:12px}
+    .app[data-gb-tool="economic-news"] .cal-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .app[data-gb-tool="market-analysis"] .mtf-cards{min-width:0}
     .app[data-gb-tool="trade-management"] #view-control .grid2,.app[data-gb-tool="trade-management"] #view-control .grid3{align-items:stretch}
     .app[data-gb-tool="trade-management"] #view-positions,.app[data-gb-tool="trade-management"] #view-orders,.app[data-gb-tool="trade-management"] #view-history{overflow:hidden}
     .app[data-gb-tool="performance"] #view-calendar .cal-grid{min-width:0}
