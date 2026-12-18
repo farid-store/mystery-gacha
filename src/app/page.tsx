@@ -354,6 +354,8 @@ export default function HomePage() {
           }}>
           <div className="gb-home-tool-window">
             {tools.map((m, index) => {
+              const rawOffset = index - toolSlide;
+              const offset = rawOffset > tools.length / 2 ? rawOffset - tools.length : rawOffset < -tools.length / 2 ? rawOffset + tools.length : rawOffset;
               const need = levelInfo(m.minLevel);
               const locked = LEVEL_RANK[m.minLevel] > effectiveRank;
               const targetHref = !locked
@@ -361,9 +363,10 @@ export default function HomePage() {
                 : !user ? "/terminal" : need.key === "verified" ? "/partner" : "/member";
               return (
                 <Link key={m.key} href={targetHref}
-                  className={`gb-feature gb-home-tool-slide${index === toolSlide ? " is-active" : ""}`}
-                  aria-hidden={index !== toolSlide}
+                  className={`gb-feature gb-home-tool-slide gb-home-tool-pos-${Math.max(-2, Math.min(2, offset))}${index === toolSlide ? " is-active" : ""}`}
+                  aria-hidden={Math.abs(offset) > 2}
                   tabIndex={index === toolSlide ? 0 : -1}
+                  onClick={(event) => { if (index !== toolSlide) { event.preventDefault(); setToolSlide(index); } }}
                   style={{ backgroundColor: "#1C2024", borderColor: "rgba(197, 164, 109, 0.16)", ...(locked ? { opacity: 0.78 } : {}) }}>
                   <span className="gb-feature-icon" style={{ color: "#C5A46D" }}>
                     <Icon name={locked ? "lock" : m.iconName} size={24} />
