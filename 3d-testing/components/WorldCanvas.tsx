@@ -120,7 +120,6 @@ function Workstation({ position, rotation = 0, agentId, onSelect }: {
         <mesh position={[0, 0.86, 0]}><sphereGeometry args={[0.17, 16, 12]} /><meshStandardMaterial color="#b6a58d" roughness={0.7} /></mesh>
         <mesh position={[0, 0.08, 0]}><torusGeometry args={[0.31, 0.018, 6, 28]} /><meshBasicMaterial color="#b99a68" /></mesh>
       </group>
-      <mesh position={[0, 1.95, 0.1]}><sphereGeometry args={[0.07, 12, 8]} /><meshBasicMaterial color="#c6a875" /></mesh>
     </group>
   );
 }
