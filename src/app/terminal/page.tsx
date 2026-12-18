@@ -20,6 +20,7 @@ export default function TerminalHubPage() {
   const [minLevels, setMinLevels] = useState<Record<string, LevelKey>>({});
   const [activeSlide, setActiveSlide] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
 
   useEffect(() => {
     setViewAs(getViewAs());
@@ -110,7 +111,15 @@ export default function TerminalHubPage() {
         onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
         onFocusCapture={() => setPaused(true)}
         onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false); }}
-        onTouchStart={() => setPaused(true)} onTouchEnd={() => setPaused(false)}>
+        onTouchStart={(event) => { setPaused(true); setTouchStart(event.changedTouches[0]?.clientX ?? null); }}
+        onTouchEnd={(event) => {
+          const end = event.changedTouches[0]?.clientX;
+          if (touchStart !== null && typeof end === "number" && Math.abs(end - touchStart) > 36) {
+            setActiveSlide((current) => (current + (end < touchStart ? 1 : -1) + modules.length) % modules.length);
+          }
+          setTouchStart(null);
+          setPaused(false);
+        }}>
         <div className="gb-tool-carousel-top">
           <div><span className="gb-eyebrow">15 ruang kerja</span><p>Geser untuk menjelajahi semua alat trading.</p></div>
           <span className="gb-tool-counter">{activeSlide + 1} / {modules.length}</span>
