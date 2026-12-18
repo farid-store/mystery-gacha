@@ -208,9 +208,9 @@ Fokus: order flow dua pasar, Supply/Demand, sinyal, dan Monte Carlo.
 ### 15. Golden Zone Confluence VIP — `golden-zone-vip`
 Fokus: indikator eksklusif TradingView dan panduan akses.
 - [ ] Belum masuk ke shell redesign route terminal; halaman VIP React perlu styling khusus terpisah.
-- [ ] Halaman VIP hanya memuat indikator, penjelasan, instruksi aktivasi, dan status akses yang relevan.
+- [~] Halaman VIP hanya memuat indikator, penjelasan, instruksi aktivasi, dan status akses yang relevan; shell dan palet warna sudah disejajarkan ke navy/graphite.
 - [ ] Tidak membawa komponen Account Dashboard.
-- [ ] Instruksi penggunaan jelas pada desktop/mobile.
+- [~] Instruksi penggunaan dan form aktivasi tetap memakai komponen asli; spacing dan tombol halaman disesuaikan, perlu QA desktop/mobile.
 - [ ] Hak akses VIP dan mode admin/view-as tetap sesuai konfigurasi.
 - [ ] QA akses dan tautan eksternal.
 
