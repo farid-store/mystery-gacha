@@ -3,9 +3,8 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 
 /**
- * Community keeps the site's global header and mobile tab bar.
- * This contextual navigation is desktop-only; the mobile navigation is
- * intentionally shared with the homepage through Nav.tsx.
+ * Community navigation: vertical workspace rail on desktop and a compact
+ * horizontal section switcher on mobile. The global bottom tab bar stays intact.
  */
 export default function CommunityNavigation({active="feed"}:{active?:string}) {
  const links=[
