@@ -18,9 +18,6 @@ export default function TerminalHubPage() {
   const [viewAs, setViewAs] = useState<ViewAs>("");
   const [busy, setBusy] = useState<string | null>(null);
   const [minLevels, setMinLevels] = useState<Record<string, LevelKey>>({});
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [touchStart, setTouchStart] = useState<number | null>(null);
 
   useEffect(() => {
     setViewAs(getViewAs());
@@ -53,13 +50,6 @@ export default function TerminalHubPage() {
       });
     return () => { active = false; };
   }, [user, toast]);
-
-  const modules = MODULES.filter((m) => m.ready);
-  useEffect(() => {
-    if (paused || modules.length < 2) return;
-    const timer = window.setInterval(() => setActiveSlide((current) => (current + 1) % modules.length), 4500);
-    return () => window.clearInterval(timer);
-  }, [paused, modules.length]);
 
   // Pangkat efektif: admin membuka semua, kecuali sedang memakai mode "Lihat sebagai".
   const rank = isAdmin ? (viewAs ? LEVEL_RANK[viewAs] : 99) : LEVEL_RANK[level];
@@ -107,58 +97,42 @@ export default function TerminalHubPage() {
         </div>
       )}
 
-      <section className="gb-tool-carousel" aria-label="Daftar seluruh alat trading"
-        onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
-        onFocusCapture={() => setPaused(true)}
-        onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false); }}
-        onTouchStart={(event) => { setPaused(true); setTouchStart(event.changedTouches[0]?.clientX ?? null); }}
-        onTouchEnd={(event) => {
-          const end = event.changedTouches[0]?.clientX;
-          if (touchStart !== null && typeof end === "number" && Math.abs(end - touchStart) > 36) {
-            setActiveSlide((current) => (current + (end < touchStart ? 1 : -1) + modules.length) % modules.length);
-          }
-          setTouchStart(null);
-          setPaused(false);
-        }}>
-        <div className="gb-tool-carousel-top">
-          <div><span className="gb-eyebrow">15 ruang kerja</span><p>Geser untuk menjelajahi semua alat trading.</p></div>
-          <span className="gb-tool-counter">{activeSlide + 1} / {modules.length}</span>
-        </div>
-        <div className="gb-tool-slide-window">
-          {modules.map((m, index) => {
-            const minLevel = minLevels[m.key] ?? m.minLevel;
-            const locked = LEVEL_RANK[minLevel] > rank;
-            const need = levelInfo(minLevel);
-            return (
-              <article className={`gb-tool gb-tool-slide${index === activeSlide ? " is-active" : ""}`} key={m.key} aria-hidden={index !== activeSlide}>
-                <div className="gb-tool-head">
-                  <span className="gb-feature-icon"><Icon name={locked ? "lock" : m.iconName} size={26} /></span>
-                  <LevelBadge level={need.key} size={15} />
-                </div>
-                <h3>{m.title}</h3><p>{m.desc}</p>
-                {!user ? (
-                  <button className="btn btn-outline" onClick={login}>Masuk untuk membuka</button>
-                ) : locked ? (
-                  <Link href={need.key === "verified" ? "/partner" : "/member"} className="btn btn-outline"><Icon name="lock" size={16} /> Butuh level {need.name}</Link>
-                ) : (
-                  <button className="btn btn-primary" disabled={busy === m.key} onClick={() => open(m)}>
-                    {busy === m.key ? "Membuka..." : "Buka alat"} <Icon name="arrow-right" size={16} />
-                  </button>
-                )}
-              </article>
-            );
-          })}
-        </div>
-        <div className="gb-tool-carousel-controls">
-          <button type="button" aria-label="Alat sebelumnya" onClick={() => setActiveSlide((activeSlide - 1 + modules.length) % modules.length)}><Icon name="chevron-left" size={18} /></button>
-          <div className="gb-tool-dots" aria-label="Pilih slide alat">
-            {modules.map((m, index) => <button key={m.key} type="button" aria-label={`Slide ${index + 1}: ${m.title}`} aria-current={activeSlide === index ? "true" : undefined} className={activeSlide === index ? "is-active" : ""} onClick={() => setActiveSlide(index)} />)}
+      <div className="gb-grid-2">
+        {MODULES.filter((m) => m.ready).map((m) => {
+          const minLevel = minLevels[m.key] ?? m.minLevel;
+          const locked = LEVEL_RANK[minLevel] > rank;
+          const need = levelInfo(minLevel);
+          return (
+            <article className={`gb-tool ${locked ? "locked" : ""}`} key={m.key}>
+              <div className="gb-tool-head">
+                <span className="gb-feature-icon"><Icon name={m.iconName} size={26} /></span>
+                <LevelBadge level={need.key} size={15} />
+              </div>
+              <h3>{m.title}</h3>
+              <p>{m.desc}</p>
+              {!user ? (
+                <button className="btn btn-outline" onClick={login}>Masuk untuk membuka</button>
+              ) : locked ? (
+                <Link href={need.key === "verified" ? "/partner" : "/member"} className="btn btn-outline">
+                  <Icon name="lock" size={16} /> Butuh level {need.name}
+                </Link>
+              ) : (
+                <button className="btn btn-primary" disabled={busy === m.key} onClick={() => open(m)}>
+                  {busy === m.key ? "Membuka..." : "Buka alat"} <Icon name="arrow-right" size={16} />
+                </button>
+              )}
+            </article>
+          );
+        })}
+        <Link href="/pdf-module" className="gb-tool gb-learning-tool">
+          <div className="gb-tool-head">
+            <span className="gb-feature-icon"><Icon name="book" size={26} /></span>
+            <span className="badge">E-LEARNING</span>
           </div>
-          <button type="button" aria-label="Alat berikutnya" onClick={() => setActiveSlide((activeSlide + 1) % modules.length)}><Icon name="chevron-right" size={18} /></button>
-        </div>
-      </section>
-      <div className="gb-tool-learning-link">
-        <Link href="/pdf-module" className="btn btn-outline"><Icon name="book" size={16} /> PDF Learning Module <Icon name="arrow-right" size={16} /></Link>
+          <h3>PDF Learning Module</h3>
+          <p>Akses materi Starter dan Advance, pelajari modul trading, serta lanjutkan pembelajaran Anda.</p>
+          <span className="btn btn-outline">Buka materi <Icon name="arrow-right" size={16} /></span>
+        </Link>
       </div>
       <style jsx global>{`
         .gb-terminal-page .gb-grid-2 {
