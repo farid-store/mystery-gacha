@@ -28,7 +28,7 @@
 - [x] Add click interactions for 3D workstations and destination cards.
 - [x] Add contextual agent profile panels.
 - [x] Add local canned-response conversation previews (AI is not connected).
-- [ ] Add navigation, transitions, and help cues.
+- [x] Add zone navigation from specialist cards with smooth camera focus and return-to-overview behavior.\n- [x] Add subtle animated activity beacons and on-screen interaction guidance.\n- [ ] Add keyboard navigation and richer transition/accessibility cues.
 
 ## Phase 5 — Quality and performance
 - [ ] Test desktop, tablet, and mobile.
