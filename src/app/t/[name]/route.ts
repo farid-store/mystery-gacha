@@ -374,7 +374,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   }
   // Redesign visual lintas alat: hanya CSS dan scope, tanpa mengubah runtime/data.
   output = output.replace('<div class="app">', '<div class="app" data-gb-tool="' + mod.key + '">');
-  const toolRedesign = \`<style id="gb-tool-redesign">
+  const toolRedesign = `<style id="gb-tool-redesign">
     .app[data-gb-tool]{--gb-line:rgba(148,163,184,.15);--gb-muted:#91a0b4;color:#e7edf6;background:#0b1220;font-family:"DM Sans",Inter,system-ui,sans-serif}
     .app[data-gb-tool] .layout{width:min(calc(100% - 36px),1480px);margin:16px auto 34px;min-width:0}
     .app[data-gb-tool] .stage,.app[data-gb-tool] #content,.app[data-gb-tool] .view{min-width:0;max-width:100%}
@@ -446,7 +446,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       .app[data-gb-tool="qdom"] .qs-grid{grid-template-columns:minmax(0,1fr)!important}
     }
     @media(max-width:420px){.app[data-gb-tool] .layout{width:calc(100% - 12px)}.app[data-gb-tool] .gbx-bar{padding-inline:7px;gap:5px}.app[data-gb-tool] .gbx-bar b{font-size:10px;max-width:44vw;overflow:hidden;text-overflow:ellipsis}.app[data-gb-tool] .gbx-bar a{padding:5px 7px;font-size:9px}.app[data-gb-tool] .section-head{gap:6px}.app[data-gb-tool] button.btn{min-height:30px;padding:6px 8px;font-size:9px}.app[data-gb-tool="terminal"] #terminalFrame{min-height:480px}}
-  </style>\`;
+  </style>`;
   output = output.replace("</head>", toolRedesign + "</head>");
 
   return new Response(output, {
