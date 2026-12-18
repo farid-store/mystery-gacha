@@ -750,7 +750,7 @@ body:has(.community-subpage) .gb-tabbar {
   body:has(.community-shell) { overflow: hidden; }
   .community-shell { height: 100dvh; min-height: 0; overflow: hidden; padding-bottom: 0 !important; }
   .community-topline { position: relative; top: auto; z-index: 2; }
-  .community-subnav { display: none !important; }
+  body:has(.community-shell) .community-subnav { display: none !important; }
   .community-layout { height: calc(100dvh - 58px); min-height: 0; overflow: hidden; grid-template-columns: 210px minmax(0, 680px) 250px; justify-content: center; align-items: stretch; padding-top: 18px; padding-bottom: 18px; }
   .community-left, .community-right { position: relative; top: auto; align-self: start; max-height: calc(100% - 4px); overflow: auto; scrollbar-width: none; }
   .community-left::-webkit-scrollbar, .community-right::-webkit-scrollbar { display: none; }
