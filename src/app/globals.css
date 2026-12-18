@@ -769,3 +769,67 @@ body:has(.community-subpage) .gb-tabbar {
   .community-subnav-links a { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 6px; padding: 7px 9px; border: 1px solid transparent; border-radius: 8px; color: #93a1b4; font-size: 10px; white-space: nowrap; }
   .community-subnav-links a.active { color: #e8d09a; background: #1a2635; border-color: #34445a; }
 }
+
+
+/* Community navigation layout — desktop rail, mobile top switcher. */
+@media (min-width: 901px) {
+  body:has(.community-shell) .community-subnav { display: none !important; }
+  .community-subpage {
+    display: grid !important;
+    grid-template-columns: 214px minmax(0, 900px);
+    align-items: start;
+    justify-content: center;
+    gap: 26px;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px 22px 48px;
+  }
+  .community-subpage > .community-subnav {
+    display: flex !important;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    width: 214px;
+    min-height: 0;
+    padding: 17px 12px;
+    border: 1px solid #263345;
+    border-radius: 14px;
+    background: #101823;
+  }
+  .community-subnav-inner { display: flex; flex-direction: column; width: 100%; gap: 13px; }
+  .community-subnav-label { display: block; padding: 0 10px 10px; color: #c8aa6b; font-size: 10px; font-weight: 850; letter-spacing: .16em; border-bottom: 1px solid #263345; }
+  .community-subnav-links { display: grid; gap: 5px; width: 100%; }
+  .community-subnav-links a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 9px 10px; border: 1px solid transparent; border-radius: 9px; color: #a4b0c0; font-size: 12px; text-decoration: none; }
+  .community-subnav-links a:hover { color: #f0dfb6; background: #172333; }
+  .community-subnav-links a.active { color: #ead29c; background: #1b2a3b; border-color: #34465d; }
+  .community-subpage > .community-subpage-content { width: 100%; max-width: 900px; min-width: 0; margin: 0; padding: 0; }
+  .community-left, .community-right { overflow: visible !important; max-height: none !important; }
+}
+@media (max-width: 900px) {
+  .community-subpage { display: flex !important; flex-direction: column; gap: 0; width: 100%; padding: 0 0 24px; }
+  .community-subpage > .community-subnav {
+    display: flex !important;
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    width: 100%;
+    min-height: 58px;
+    padding: 7px 12px;
+    border: 0;
+    border-bottom: 1px solid #263345;
+    border-radius: 0;
+    background: rgba(12,16,23,.97);
+    backdrop-filter: blur(14px);
+  }
+  .community-subnav-inner { display: grid; gap: 5px; width: 100%; min-width: 0; }
+  .community-subnav-label { display: block; color: #c8aa6b; font-size: 9px; font-weight: 850; letter-spacing: .16em; }
+  .community-subnav-links { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .community-subnav-links::-webkit-scrollbar { display: none; }
+  .community-subnav-links a { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; min-height: 34px; padding: 7px 9px; border: 1px solid transparent; border-radius: 8px; color: #93a1b4; font-size: 10px; white-space: nowrap; text-decoration: none; }
+  .community-subnav-links a.active { color: #e8d09a; background: #1a2635; border-color: #34445a; }
+  .community-subpage > .community-subpage-content { width: 100%; min-width: 0; padding: 18px 12px 28px; }
+  .community-shell .community-left, .community-shell .community-right { display: none; }
+  .community-shell .community-layout { display: block; height: auto; overflow: visible; padding: 12px; }
+  .community-shell .community-main { height: auto; overflow: visible; padding: 0; }
+}
