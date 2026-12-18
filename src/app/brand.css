@@ -3147,3 +3147,26 @@ body:has(.community-subpage) .gb-tabbar { display:grid !important; }
   .gb-tool-learning-link .btn { width: 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .gb-tool-carousel .gb-tool-slide.is-active { animation: none; } }
+
+
+/* Homepage trading tools carousel */
+.gb-home-tool-carousel { display: grid; gap: 12px; min-width: 0; }
+.gb-home-tool-window { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; }
+.gb-home-tool-slide { display: none; width: 100%; min-width: 0; min-height: 218px; }
+.gb-home-tool-slide.is-active { display: flex; animation: gb-home-tool-enter .24s ease both; }
+.gb-home-tool-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gb-home-tool-title h3 { margin: 0; }
+.gb-home-tool-title > span { color: #C5A46D; font: 600 11px var(--font-mono, monospace); white-space: nowrap; }
+.gb-home-tool-controls { display: flex; justify-content: center; align-items: center; gap: 14px; }
+.gb-home-tool-controls > button { width: 36px; height: 36px; border: 1px solid #334155; border-radius: 50%; background: #111b2a; color: #d6b15f; font-size: 24px; line-height: 1; }
+.gb-home-tool-dots { display: flex; align-items: center; gap: 5px; max-width: min(68vw,520px); overflow-x: auto; padding: 7px 2px; scrollbar-width: none; }
+.gb-home-tool-dots::-webkit-scrollbar { display: none; }
+.gb-home-tool-dots button { flex: 0 0 7px; width: 7px; height: 7px; padding: 0; border: 0; border-radius: 10px; background: #526176; }
+.gb-home-tool-dots button.is-active { flex-basis: 20px; width: 20px; background: #C5A46D; }
+@keyframes gb-home-tool-enter { from { opacity: .45; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 680px) {
+  .gb-home-tool-slide { min-height: 205px; padding: 16px; gap: 10px; }
+  .gb-home-tool-slide h3 { font-size: 16px; }
+  .gb-home-tool-slide p { font-size: 12px; line-height: 1.5; }
+}
+@media (prefers-reduced-motion: reduce) { .gb-home-tool-slide.is-active { animation: none; } }
