@@ -15,10 +15,10 @@
 ## Experience
 - [x] Initial responsive page shell is implemented.
 - [x] Initial Three.js scene renders through React Three Fiber.
-- [ ] Scene has a robust loading and WebGL fallback state.
+- [ ] Scene has a robust loading state; WebGL fallback is present but browser verification is pending.
 - [x] Basic orbit camera controls are implemented (browser verification pending).
-- [ ] Interactive objects expose clear feedback.
-- [ ] Agent panels open and close correctly.
+- [x] Six workstation objects are clickable and expose agent profile feedback.
+- [x] Agent panels open from 3D workstations and destination cards, and close correctly.
 
 ## Compatibility and performance
 - [ ] Chrome desktop.
