@@ -322,6 +322,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       .app>.layout .view input,.app>.layout .view select,.app>.layout .view textarea{min-width:0;max-width:100%;font-family:"DM Sans",system-ui,sans-serif}
       .app>.layout .view button{font-family:"DM Sans",system-ui,sans-serif}
       .app>.layout .view .note{line-height:1.6}
+      /* Desktop menengah: pertahankan dua kolom yang seimbang, bukan runtuh
+         menjadi satu kolom panjang; grid tiga kartu turun menjadi dua. */
+      @media(min-width:1001px) and (max-width:1280px){
+        .app>.layout .view .grid2{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+        .app>.layout .view .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
+      }
+      @media(min-width:1281px){
+        .app>.layout .view .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+      }
       @media(min-width:1100px){
         .app>.layout .view .section-head h2{font-size:16px}
         .app>.layout .view .card,.app>.layout .view .table-card{border-radius:13px}
