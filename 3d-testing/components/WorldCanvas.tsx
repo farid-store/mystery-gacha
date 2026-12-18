@@ -19,6 +19,7 @@ function NavigationControls({ focusAgent }: { focusAgent: AgentId | null }) {
   const controls = useRef<OrbitControls | null>(null);
   const desiredTarget = useRef(new Vector3(0, 1.05, 0));
   const cameraOffset = useRef(new Vector3(10, 6.15, 12));
+  const desiredCamera = useRef(new Vector3(10, 7.2, 12));
   useEffect(() => {
     const instance = new OrbitControls(camera, gl.domElement);
     instance.target.set(0, 1.05, 0);
@@ -32,15 +33,16 @@ function NavigationControls({ focusAgent }: { focusAgent: AgentId | null }) {
     return () => { instance.dispose(); controls.current = null; };
   }, [camera, gl]);
   useEffect(() => {
+    if (controls.current) cameraOffset.current.copy(camera.position).sub(controls.current.target);
     const next = focusAgent ? zoneTargets[focusAgent] : [0, 1.05, 0];
     desiredTarget.current.set(next[0], next[1], next[2]);
-  }, [focusAgent]);
+  }, [camera, focusAgent]);
   useFrame(() => {
     const instance = controls.current;
     if (!instance) return;
     instance.target.lerp(desiredTarget.current, 0.045);
-    const desiredCamera = desiredTarget.current.clone().add(cameraOffset.current);
-    camera.position.lerp(desiredCamera, 0.045);
+    desiredCamera.current.copy(desiredTarget.current).add(cameraOffset.current);
+    camera.position.lerp(desiredCamera.current, 0.045);
     instance.update();
   });
   return null;
