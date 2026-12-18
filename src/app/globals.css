@@ -833,3 +833,75 @@ body:has(.community-subpage) .gb-tabbar {
   .community-shell .community-layout { display: block; height: auto; overflow: visible; padding: 12px; }
   .community-shell .community-main { height: auto; overflow: visible; padding: 0; }
 }
+
+
+/* Community primary navigation visibility fix */
+@media (min-width: 901px) {
+  body:has(.community-shell) .community-shell > .community-subnav {
+    display: flex !important;
+    position: fixed;
+    z-index: 32;
+    top: 92px;
+    left: max(22px, calc((100vw - 1320px) / 2 + 22px));
+    width: 190px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  body:has(.community-shell) .community-shell > .community-subnav .community-subnav-inner {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 12px;
+    padding: 15px;
+    border: 1px solid #263345;
+    border-radius: 14px;
+    background: #101823;
+  }
+  body:has(.community-shell) .community-shell > .community-subnav .community-subnav-label {
+    display: block;
+    padding: 0 8px 11px;
+    color: #c8aa6b;
+    font-size: 10px;
+    font-weight: 850;
+    letter-spacing: .16em;
+    border-bottom: 1px solid #263345;
+  }
+  body:has(.community-shell) .community-shell > .community-subnav .community-subnav-links {
+    display: grid;
+    gap: 5px;
+    width: 100%;
+  }
+  body:has(.community-shell) .community-shell > .community-subnav .community-subnav-links a {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    padding: 8px 9px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    color: #a4b0c0;
+    font-size: 12px;
+  }
+  body:has(.community-shell) .community-shell > .community-subnav .community-subnav-links a.active {
+    color: #ead29c;
+    background: #1b2a3b;
+    border-color: #34465d;
+  }
+  body:has(.community-shell) .community-left { visibility: hidden; }
+}
+@media (max-width: 900px) {
+  body:has(.community-shell) .community-shell > .community-subnav {
+    display: flex !important;
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid #263345;
+    background: rgba(12,16,23,.98);
+  }
+}
