@@ -71,8 +71,8 @@ const PRICE_TICKS = [
 
 const CHECKLIST_ROWS = [
   { name: "1. Trend H1", status: "BULLISH", color: "#34D399" },
-  { name: "2. Liq Sweep", status: "PENDING", color: "#C5A46D" },
-  { name: "3. CISD Struct", status: "BEARISH", color: "#F2EFE8" },
+  { name: "2. Liq Sweep", status: "PENDING", color: "#d6b15f" },
+  { name: "3. CISD Struct", status: "BEARISH", color: "#e7edf6" },
   { name: "4. FVG Mitig", status: "UNMITIGATED", color: "#34D399" },
   { name: "5. Price in OTE", status: "WAITING", color: "#60A5FA" },
 ];
@@ -84,15 +84,15 @@ function IndicatorSvgPreview() {
         marginTop: 16,
         borderRadius: 14,
         overflow: "hidden",
-        border: "1px solid rgba(197, 164, 109, 0.28)",
-        background: "#101214",
+        border: "1px solid rgba(214, 177, 95, 0.28)",
+        background: "#0b1220",
       }}
     >
       <div
         style={{
           padding: "10px 14px",
-          borderBottom: "1px solid rgba(242, 239, 232, 0.08)",
-          background: "#1C2024",
+          borderBottom: "1px solid rgba(231, 237, 246, 0.08)",
+          background: "#142033",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -100,10 +100,10 @@ function IndicatorSvgPreview() {
           flexWrap: "wrap",
         }}
       >
-        <span style={{ fontSize: 12, fontWeight: 600, color: "#F2EFE8" }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: "#e7edf6" }}>
           Preview Tampilan Chart & Confluence Checklist
         </span>
-        <span style={{ fontSize: 11.5, color: "#C5A46D" }}>
+        <span style={{ fontSize: 11.5, color: "#d6b15f" }}>
           OTE 0.618–0.705 · Golden Box · Action Label
         </span>
       </div>
@@ -113,7 +113,7 @@ function IndicatorSvgPreview() {
         width="100%"
         role="img"
         aria-label="Preview indikator Golden Zone Confluence [SMC · OTE · FVG]"
-        style={{ display: "block", width: "100%", height: "auto", background: "#101214" }}
+        style={{ display: "block", width: "100%", height: "auto", background: "#0b1220" }}
       >
         {/* Chart Plot Frame */}
         <rect
@@ -122,8 +122,8 @@ function IndicatorSvgPreview() {
           width="1128"
           height="604"
           rx="10"
-          fill="#16191D"
-          stroke="#2E343B"
+          fill="#111b2a"
+          stroke="#29384b"
         />
 
         {/* Grid Lines */}
@@ -134,7 +134,7 @@ function IndicatorSvgPreview() {
             y1="25"
             x2={gx}
             y2="627"
-            stroke="#22272C"
+            stroke="#1c2a3d"
             strokeWidth="1"
           />
         ))}
@@ -145,7 +145,7 @@ function IndicatorSvgPreview() {
             y1={gy}
             x2="1159"
             y2={gy}
-            stroke="#22272C"
+            stroke="#1c2a3d"
             strokeWidth="1"
           />
         ))}
@@ -157,11 +157,11 @@ function IndicatorSvgPreview() {
           width="390"
           height="26"
           rx="6"
-          fill="#1C2024"
-          stroke="#C5A46D"
+          fill="#142033"
+          stroke="#d6b15f"
           strokeWidth="1"
         />
-        <text x="60" y="55" fill="#F2EFE8" fontSize="12" fontFamily="sans-serif">
+        <text x="60" y="55" fill="#e7edf6" fontSize="12" fontFamily="sans-serif">
           CISD + OTE Confluence [v3.2] · XAUUSD · 15m
         </text>
 
@@ -171,7 +171,7 @@ function IndicatorSvgPreview() {
           y1="122"
           x2="710"
           y2="122"
-          stroke="#A5A7A8"
+          stroke="#91a0b4"
           strokeWidth="1"
           strokeDasharray="4 4"
         />
@@ -199,7 +199,7 @@ function IndicatorSvgPreview() {
           width="370"
           height="56"
           fill="rgba(234, 179, 8, 0.14)"
-          stroke="#C5A46D"
+          stroke="#d6b15f"
           strokeWidth="1"
         />
         <text x="550" y="294" fill="#FFD700" fontSize="12" fontFamily="sans-serif">
@@ -229,10 +229,10 @@ function IndicatorSvgPreview() {
           strokeWidth="3"
         />
         <rect x="376" y="236" width="88" height="38" rx="5" fill="#9333EA" />
-        <text x="384" y="252" fill="#F2EFE8" fontSize="11" fontWeight="700" fontFamily="sans-serif">
+        <text x="384" y="252" fill="#e7edf6" fontSize="11" fontWeight="700" fontFamily="sans-serif">
           SELL NOW
         </text>
-        <text x="384" y="267" fill="#F2EFE8" fontSize="10" fontFamily="sans-serif">
+        <text x="384" y="267" fill="#e7edf6" fontSize="10" fontFamily="sans-serif">
           (FVG Retest)
         </text>
 
@@ -260,7 +260,7 @@ function IndicatorSvgPreview() {
           stroke="#22D3EE"
           strokeWidth="1"
         />
-        <text x="646" y="404" fill="#F2EFE8" fontSize="11" fontWeight="600" fontFamily="sans-serif">
+        <text x="646" y="404" fill="#e7edf6" fontSize="11" fontWeight="600" fontFamily="sans-serif">
           Structure Bearish · Menunggu Retest
         </text>
 
@@ -274,7 +274,7 @@ function IndicatorSvgPreview() {
           stroke="#60A5FA"
           strokeWidth="1"
         />
-        <text x="796" y="492" fill="#F2EFE8" fontSize="11" fontWeight="600" fontFamily="sans-serif">
+        <text x="796" y="492" fill="#e7edf6" fontSize="11" fontWeight="600" fontFamily="sans-serif">
           COUNTER BUY : NOW
         </text>
 
@@ -285,23 +285,23 @@ function IndicatorSvgPreview() {
           width="222"
           height="214"
           rx="8"
-          fill="#1C2024"
-          stroke="#C5A46D"
+          fill="#142033"
+          stroke="#d6b15f"
           strokeWidth="1"
         />
-        <text x="936" y="58" fill="#C5A46D" fontSize="11.5" fontWeight="700" fontFamily="sans-serif">
+        <text x="936" y="58" fill="#d6b15f" fontSize="11.5" fontWeight="700" fontFamily="sans-serif">
           CHECKLIST
         </text>
-        <text x="1088" y="58" fill="#C5A46D" fontSize="11.5" fontWeight="700" fontFamily="sans-serif">
+        <text x="1088" y="58" fill="#d6b15f" fontSize="11.5" fontWeight="700" fontFamily="sans-serif">
           STATUS
         </text>
-        <line x1="934" y1="67" x2="1136" y2="67" stroke="#2D3238" strokeWidth="1" />
+        <line x1="934" y1="67" x2="1136" y2="67" stroke="#334155" strokeWidth="1" />
 
         {CHECKLIST_ROWS.map((row, i) => {
           const ry = 88 + i * 26;
           return (
             <g key={`r-${row.name}`}>
-              <text x="936" y={ry} fill="#F2EFE8" fontSize="11" fontFamily="sans-serif">
+              <text x="936" y={ry} fill="#e7edf6" fontSize="11" fontFamily="sans-serif">
                 {row.name}
               </text>
               <text
@@ -325,18 +325,18 @@ function IndicatorSvgPreview() {
           width="202"
           height="30"
           rx="6"
-          fill="#2C2516"
-          stroke="#C5A46D"
+          fill="#2b2416"
+          stroke="#d6b15f"
           strokeWidth="1"
         />
-        <text x="942" y="229" fill="#C5A46D" fontSize="10.5" fontWeight="700" fontFamily="sans-serif">
+        <text x="942" y="229" fill="#d6b15f" fontSize="10.5" fontWeight="700" fontFamily="sans-serif">
           ACTION
         </text>
         <text
           x="1128"
           y="229"
           textAnchor="end"
-          fill="#F2EFE8"
+          fill="#e7edf6"
           fontSize="10.5"
           fontWeight="600"
           fontFamily="sans-serif"
@@ -350,7 +350,7 @@ function IndicatorSvgPreview() {
             key={`pt-${pt.label}`}
             x="1174"
             y={pt.y}
-            fill="#A5A7A8"
+            fill="#91a0b4"
             fontSize="12"
             fontFamily="monospace"
           >
@@ -364,7 +364,7 @@ function IndicatorSvgPreview() {
             key={`tm-${tm}`}
             x={104 + idx * 145}
             y="650"
-            fill="#A5A7A8"
+            fill="#91a0b4"
             fontSize="11.5"
             fontFamily="sans-serif"
           >
@@ -454,14 +454,14 @@ export function VipIndicatorPanel({
           width: "100%",
           padding: 20,
           borderRadius: 16,
-          background: "#1C2024",
-          border: "1px solid rgba(197, 164, 109, 0.28)",
+          background: "#142033",
+          border: "1px solid rgba(214, 177, 95, 0.28)",
         }}
       >
-        <b style={{ color: "#F2EFE8", display: "block", marginBottom: 4 }}>
+        <b style={{ color: "#e7edf6", display: "block", marginBottom: 4 }}>
           Khusus Member Level VIP
         </b>
-        <p style={{ margin: "0 0 12px", fontSize: 13, color: "#A5A7A8" }}>
+        <p style={{ margin: "0 0 12px", fontSize: 13, color: "#91a0b4" }}>
           Upgrade akun Anda ke level VIP untuk membuka izin akses script invite-only ini
           di akun TradingView pribadi Anda.
         </p>
@@ -479,8 +479,8 @@ export function VipIndicatorPanel({
         width: "100%",
         maxWidth: "100%",
         minWidth: 0,
-        background: "linear-gradient(180deg, #1C2024 0%, #101214 100%)",
-        border: "1px solid rgba(197, 164, 109, 0.32)",
+        background: "linear-gradient(180deg, #142033 0%, #0b1220 100%)",
+        border: "1px solid rgba(214, 177, 95, 0.32)",
         borderRadius: 18,
         padding: 20,
       }}
@@ -493,20 +493,20 @@ export function VipIndicatorPanel({
           justifyContent: "space-between",
           gap: 12,
           paddingBottom: 14,
-          borderBottom: "1px solid rgba(242, 239, 232, 0.08)",
+          borderBottom: "1px solid rgba(231, 237, 246, 0.08)",
         }}
       >
         <div style={{ minWidth: 0, flex: "1 1 240px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <LevelBadge level="vip" size={16} />
-            <span style={{ fontSize: 12, color: "#C5A46D", fontWeight: 600 }}>
+            <span style={{ fontSize: 12, color: "#d6b15f", fontWeight: 600 }}>
               TradingView Exclusive Script · v3.2
             </span>
           </div>
-          <h2 style={{ margin: "6px 0 4px", fontSize: 20, color: "#F2EFE8" }}>
+          <h2 style={{ margin: "6px 0 4px", fontSize: 20, color: "#e7edf6" }}>
             Golden Zone Confluence [SMC · OTE · FVG]
           </h2>
-          <p style={{ margin: 0, fontSize: 13, color: "#A5A7A8", lineHeight: 1.55 }}>
+          <p style={{ margin: 0, fontSize: 13, color: "#91a0b4", lineHeight: 1.55 }}>
             Kombinasi struktur CISD, sweep likuiditas, zona OTE (0.618–0.705), FVG,
             Golden Box overlap, dan checklist konfluensi langsung di chart TradingView.
           </p>
@@ -533,9 +533,9 @@ export function VipIndicatorPanel({
               borderRadius: 10,
               fontSize: 12,
               fontWeight: 600,
-              background: "#1C2024",
-              border: "1px solid rgba(197, 164, 109, 0.35)",
-              color: "#C5A46D",
+              background: "#142033",
+              border: "1px solid rgba(214, 177, 95, 0.35)",
+              color: "#d6b15f",
             }}
           >
             <Icon name="lock" size={14} />
@@ -560,16 +560,16 @@ export function VipIndicatorPanel({
             style={{
               boxSizing: "border-box",
               minWidth: 0,
-              background: "#1C2024",
-              border: "1px solid rgba(197, 164, 109, 0.16)",
+              background: "#142033",
+              border: "1px solid rgba(214, 177, 95, 0.16)",
               borderRadius: 12,
               padding: "12px 14px",
             }}
           >
-            <b style={{ fontSize: 13, color: "#C5A46D", display: "block", marginBottom: 4 }}>
+            <b style={{ fontSize: 13, color: "#d6b15f", display: "block", marginBottom: 4 }}>
               {item.title}
             </b>
-            <p style={{ margin: 0, fontSize: 12, color: "#A5A7A8", lineHeight: 1.5 }}>
+            <p style={{ margin: 0, fontSize: 12, color: "#91a0b4", lineHeight: 1.5 }}>
               {item.desc}
             </p>
           </div>
@@ -579,16 +579,16 @@ export function VipIndicatorPanel({
       <div
         style={{
           marginTop: 14,
-          background: "#1C2024",
-          border: "1px solid rgba(197, 164, 109, 0.16)",
+          background: "#142033",
+          border: "1px solid rgba(214, 177, 95, 0.16)",
           borderRadius: 12,
           padding: "12px 14px",
         }}
       >
-        <b style={{ fontSize: 13, color: "#F2EFE8", display: "block", marginBottom: 6 }}>
+        <b style={{ fontSize: 13, color: "#e7edf6", display: "block", marginBottom: 6 }}>
           Kelebihan Utama
         </b>
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: "#A5A7A8", lineHeight: 1.6 }}>
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: "#91a0b4", lineHeight: 1.6 }}>
           {ADVANTAGES.map((adv) => (
             <li key={adv}>{adv}</li>
           ))}
@@ -622,10 +622,10 @@ export function VipIndicatorPanel({
                 marginBottom: 14,
                 padding: "12px 14px",
                 borderRadius: 10,
-                background: "#1C2024",
-                border: "1px solid rgba(197, 164, 109, 0.32)",
+                background: "#142033",
+                border: "1px solid rgba(214, 177, 95, 0.32)",
                 fontSize: 12.5,
-                color: "#F2EFE8",
+                color: "#e7edf6",
               }}
             >
               Permintaan aktivasi untuk username <b>{tvUsername}</b>{" "}
@@ -676,9 +676,9 @@ export function VipIndicatorPanel({
                 minWidth: 0,
                 padding: "10px 14px",
                 borderRadius: 10,
-                border: "1px solid rgba(242, 239, 232, 0.14)",
-                background: "#101214",
-                color: "#F2EFE8",
+                border: "1px solid rgba(231, 237, 246, 0.14)",
+                background: "#0b1220",
+                color: "#e7edf6",
                 fontSize: 13,
               }}
             />
