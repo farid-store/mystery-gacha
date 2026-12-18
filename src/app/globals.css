@@ -1124,3 +1124,9 @@ body:has(.community-subpage) .gb-tabbar {
  .community-profile-post-actions { gap:2px; }
  .community-profile-post-actions button { padding:8px 7px; font-size:10px; }
 }
+
+/* Community page background: inherit the shared homepage canvas. */
+.community-shell,
+.community-subpage {
+  background: transparent;
+}
