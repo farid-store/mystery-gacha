@@ -31,7 +31,12 @@ export async function GET(req: Request) {
         if (sourceSnap.exists && sourceSnap.data()?.status === "active") {
           const source = sourceSnap.data()!;
           const sourceProfile = (await db.collection("communityProfiles").doc(String(source.authorUid)).get()).data() ?? {};
-          sharedPost = { id: sourceSnap.id, body: source.body ?? "", type: source.type ?? "post", imageKeys: Array.isArray(source.imageKeys) ? source.imageKeys.slice(0,3) : [], author: { nickname: sourceProfile.nickname ?? source.authorNickname ?? "Member", username: sourceProfile.username ?? "" } };
+          let sourceAllowed = sourceProfile.visibility !== "private" || source.authorUid === user.uid;
+          if (!sourceAllowed) {
+            const sourceFollow = await db.collection("communityFollows").doc(user.uid + "_" + String(source.authorUid)).get();
+            sourceAllowed = sourceFollow.data()?.status === "active";
+          }
+          if (sourceAllowed) sharedPost = { id: sourceSnap.id, body: source.body ?? "", type: source.type ?? "post", imageKeys: Array.isArray(source.imageKeys) ? source.imageKeys.slice(0,3) : [], author: { nickname: sourceProfile.nickname ?? source.authorNickname ?? "Member", username: sourceProfile.username ?? "" } };
         }
       }
       items.push({
@@ -49,7 +54,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const user = await requireUser(req), body = await readJson(req);
+    const user = await requireUser(req), body = await readJson(req), db = adminDb();
     if (typeof body.sharePostId === "string" && body.sharePostId) {
       const sourceRef = db.collection("communityPosts").doc(body.sharePostId), sourceSnap = await sourceRef.get();
       if (!sourceSnap.exists || sourceSnap.data()?.status !== "active") return new Response("Postingan asli tidak tersedia.", { status: 404 });
@@ -68,7 +73,7 @@ export async function POST(req: Request) {
     const type = oneOf(body.type ?? "post", ["post", "setup", "article", "discussion"] as const, "Jenis postingan");
     const imageKeys = Array.isArray(body.imageKeys) ? body.imageKeys : [];
     if (imageKeys.length > 3 || imageKeys.some((key: unknown) => typeof key !== "string" || !key.startsWith(`community/${user.uid}/`) || !/^community\/[A-Za-z0-9_-]+\/[A-Za-z0-9-]+\.(jpg|png|webp)$/.test(key))) return new Response("Lampiran gambar tidak valid.", { status: 400 });
-    const db = adminDb(), profile = (await db.collection("communityProfiles").doc(user.uid).get()).data() ?? {};
+    const profile = (await db.collection("communityProfiles").doc(user.uid).get()).data() ?? {};
     const ref = db.collection("communityPosts").doc(), now = new Date().toISOString();
     await ref.set({
       authorUid: user.uid, authorNickname: profile.nickname ?? user.name ?? "Member",
