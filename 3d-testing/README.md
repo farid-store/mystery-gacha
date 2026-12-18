@@ -3,9 +3,11 @@
 An isolated 3D experience prototype for Golden Break Capital, inspired by immersive agent/workspace experiences such as hannn.my.id/agents.
 
 ## Project status
-- Current phase: Phase 2 — standalone application foundation.
-- Current implementation: responsive landing shell and initial Three.js scene preview.
-- Deployment: not configured yet.
+- Current phase: interactive 3D world prototype; local verification and deployment remain.
+- Current implementation: six specialist workstations, distinct zone displays, selectable agent profiles, local-only conversation previews, animated activity beacons, and smooth camera focus navigation.
+- AI services, authentication, member data, and live market feeds are not connected.
+- Build/browser verification: pending; do not treat the prototype as production-ready yet.
+- Deployment: not configured yet; no preview URL exists.
 - This project is intentionally independent from the Mystery Gacha application.
 
 ## Safety boundary
