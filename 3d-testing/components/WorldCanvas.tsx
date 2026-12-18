@@ -1,78 +1,141 @@
 "use client";
 
-import { Canvas, useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useRef } from "react";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Group } from "three";
 
-function FloatingStructure() {
-  const group = useRef<Group>(null);
+function NavigationControls() {
+  const { camera, gl } = useThree();
+  const controls = useRef<OrbitControls | null>(null);
 
-  useFrame((state, delta) => {
-    if (!group.current) return;
-    group.current.rotation.y += delta * 0.075;
-    group.current.position.y = Math.sin(state.clock.elapsedTime * 0.55) * 0.08;
-  });
+  useEffect(() => {
+    const instance = new OrbitControls(camera, gl.domElement);
+    instance.target.set(0, 1.1, 0);
+    instance.enableDamping = true;
+    instance.dampingFactor = 0.06;
+    instance.minDistance = 6;
+    instance.maxDistance = 17;
+    instance.maxPolarAngle = Math.PI * 0.48;
+    controls.current = instance;
+    return () => {
+      instance.dispose();
+      controls.current = null;
+    };
+  }, [camera, gl]);
 
+  useFrame(() => controls.current?.update());
+  return null;
+}
+
+function Workstation({ position, rotation = 0 }: { position: [number, number, number]; rotation?: number }) {
   return (
-    <group ref={group}>
-      <mesh position={[0, -0.9, 0]} receiveShadow>
-        <cylinderGeometry args={[2.45, 2.7, 0.16, 8]} />
-        <meshStandardMaterial color="#172536" metalness={0.72} roughness={0.36} />
+    <group position={position} rotation={[0, rotation, 0]}>
+      <mesh position={[0, 0.78, 0]} castShadow>
+        <boxGeometry args={[2.1, 0.12, 0.92]} />
+        <meshStandardMaterial color="#253547" metalness={0.68} roughness={0.34} />
       </mesh>
-      <mesh position={[0, -0.77, 0]}>
-        <cylinderGeometry args={[1.9, 2.1, 0.08, 8]} />
-        <meshStandardMaterial color="#b28b4e" metalness={0.8} roughness={0.28} />
+      {[-0.88, 0.88].map((x) => (
+        <mesh key={x} position={[x, 0.37, 0]}>
+          <boxGeometry args={[0.09, 0.72, 0.78]} />
+          <meshStandardMaterial color="#697687" metalness={0.72} roughness={0.3} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.35, -0.22]} rotation={[-0.12, 0, 0]}>
+        <boxGeometry args={[1.12, 0.66, 0.08]} />
+        <meshStandardMaterial color="#101c2a" metalness={0.45} roughness={0.22} emissive="#142a3b" emissiveIntensity={0.55} />
       </mesh>
-      <mesh position={[0, 0.02, 0]} castShadow>
-        <boxGeometry args={[1.15, 1.55, 1.15]} />
-        <meshStandardMaterial color="#26394b" metalness={0.68} roughness={0.24} />
+      <mesh position={[0, 1.35, -0.17]}>
+        <boxGeometry args={[0.94, 0.48, 0.012]} />
+        <meshBasicMaterial color="#426078" />
       </mesh>
-      <mesh position={[0, 0.86, 0]} castShadow>
-        <boxGeometry args={[0.84, 0.12, 0.84]} />
-        <meshStandardMaterial color="#c5a16a" metalness={0.85} roughness={0.2} />
-      </mesh>
-      {Array.from({ length: 4 }).map((_, index) => {
-        const angle = (index / 4) * Math.PI * 2;
-        return (
-          <group key={index} position={[Math.cos(angle) * 2.05, -0.05, Math.sin(angle) * 2.05]}>
-            <mesh castShadow>
-              <boxGeometry args={[0.48, 0.9, 0.48]} />
-              <meshStandardMaterial color="#30465b" metalness={0.55} roughness={0.32} />
-            </mesh>
-            <mesh position={[0, 0.48, 0]}>
-              <boxGeometry args={[0.34, 0.035, 0.34]} />
-              <meshStandardMaterial color="#bd985c" emissive="#5b4525" emissiveIntensity={0.4} />
-            </mesh>
-          </group>
-        );
-      })}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.02, 0]}>
-        <ringGeometry args={[2.9, 3.02, 64]} />
-        <meshBasicMaterial color="#8c7047" transparent opacity={0.7} />
+      <mesh position={[0, 0.88, 0.18]}>
+        <boxGeometry args={[0.58, 0.025, 0.28]} />
+        <meshStandardMaterial color="#b99a68" metalness={0.8} roughness={0.25} />
       </mesh>
     </group>
   );
 }
 
-function StarField() {
-  const points = useRef<Group>(null);
-  useFrame((_, delta) => {
-    if (points.current) points.current.rotation.y += delta * 0.008;
+function CentralCore() {
+  const core = useRef<Group>(null);
+  useFrame((state, delta) => {
+    if (!core.current) return;
+    core.current.rotation.y += delta * 0.12;
+    core.current.position.y = 1.2 + Math.sin(state.clock.elapsedTime * 0.7) * 0.06;
   });
 
   return (
-    <group ref={points}>
-      {Array.from({ length: 70 }).map((_, index) => {
-        const x = ((index * 37) % 100) / 18 - 2.75;
-        const y = ((index * 19) % 70) / 18 - 1.8;
-        const z = -1.8 - ((index * 13) % 35) / 10;
-        return (
-          <mesh key={index} position={[x, y, z]}>
-            <sphereGeometry args={[0.012 + (index % 3) * 0.004, 6, 6]} />
-            <meshBasicMaterial color={index % 7 === 0 ? "#c5a16a" : "#8091a5"} />
+    <group ref={core} position={[0, 1.2, 0]}>
+      <mesh>
+        <cylinderGeometry args={[0.72, 0.9, 1.8, 8]} />
+        <meshStandardMaterial color="#20364a" metalness={0.82} roughness={0.22} />
+      </mesh>
+      <mesh position={[0, 0.95, 0]}>
+        <cylinderGeometry args={[0.54, 0.54, 0.08, 8]} />
+        <meshStandardMaterial color="#c3a16e" metalness={0.86} roughness={0.2} emissive="#6a4c24" emissiveIntensity={0.28} />
+      </mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[1.18, 0.018, 8, 64]} />
+        <meshBasicMaterial color="#b99a68" transparent opacity={0.8} />
+      </mesh>
+      <mesh rotation={[0.4, 0.2, 0.7]}>
+        <torusGeometry args={[1.38, 0.012, 8, 64]} />
+        <meshBasicMaterial color="#7190aa" transparent opacity={0.55} />
+      </mesh>
+    </group>
+  );
+}
+
+function Room() {
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]} receiveShadow>
+        <planeGeometry args={[22, 18]} />
+        <meshStandardMaterial color="#111d2b" metalness={0.42} roughness={0.62} />
+      </mesh>
+      <gridHelper args={[22, 22, "#35485b", "#1c2b3b"]} position={[0, -0.055, 0]} />
+      <mesh position={[0, 3.5, -8.7]}>
+        <boxGeometry args={[22, 7, 0.22]} />
+        <meshStandardMaterial color="#101a27" metalness={0.48} roughness={0.42} />
+      </mesh>
+      <mesh position={[-10.8, 3.5, 0]}>
+        <boxGeometry args={[0.22, 7, 17.5]} />
+        <meshStandardMaterial color="#101a27" metalness={0.48} roughness={0.42} />
+      </mesh>
+      <mesh position={[10.8, 3.5, 0]}>
+        <boxGeometry args={[0.22, 7, 17.5]} />
+        <meshStandardMaterial color="#101a27" metalness={0.48} roughness={0.42} />
+      </mesh>
+      <mesh position={[0, 6.9, -1]}>
+        <boxGeometry args={[21.5, 0.12, 15.5]} />
+        <meshStandardMaterial color="#26394b" metalness={0.65} roughness={0.32} />
+      </mesh>
+      {[-8.5, 8.5].map((x) => (
+        <group key={x} position={[x, 2.9, -6.5]}>
+          <mesh>
+            <boxGeometry args={[0.22, 5.8, 0.22]} />
+            <meshStandardMaterial color="#b99a68" metalness={0.82} roughness={0.25} />
           </mesh>
-        );
-      })}
+          <mesh position={[0, 2.95, 0]}>
+            <boxGeometry args={[0.5, 0.08, 0.5]} />
+            <meshStandardMaterial color="#b99a68" metalness={0.82} roughness={0.25} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 2.8, -8.55]}>
+        <boxGeometry args={[5.8, 2.1, 0.06]} />
+        <meshStandardMaterial color="#1a2a3b" metalness={0.58} roughness={0.28} emissive="#152c40" emissiveIntensity={0.4} />
+      </mesh>
+      <mesh position={[0, 2.8, -8.49]}>
+        <boxGeometry args={[5.2, 1.55, 0.02]} />
+        <meshBasicMaterial color="#29445c" />
+      </mesh>
+      <Workstation position={[-5.8, 0, -4.1]} rotation={0.35} />
+      <Workstation position={[5.8, 0, -4.1]} rotation={-0.35} />
+      <Workstation position={[-5.8, 0, 3.6]} rotation={-0.35} />
+      <Workstation position={[5.8, 0, 3.6]} rotation={0.35} />
+      <CentralCore />
     </group>
   );
 }
@@ -80,18 +143,19 @@ function StarField() {
 export default function WorldCanvas() {
   return (
     <Canvas
-      dpr={[1, 1.5]}
-      camera={{ position: [5.2, 3.2, 7.5], fov: 38 }}
+      dpr={[1, 1.35]}
+      camera={{ position: [10, 7.2, 12], fov: 39 }}
       gl={{ antialias: true, alpha: false }}
-      onCreated={({ gl }) => {
-        gl.setClearColor("#080e18", 1);
-      }}
+      fallback={<div className="scene-fallback">3D VIEW IS NOT AVAILABLE ON THIS DEVICE</div>}
+      onCreated={({ gl }) => gl.setClearColor("#080e18", 1)}
     >
-      <ambientLight intensity={0.8} />
-      <directionalLight position={[4, 7, 5]} intensity={2.1} color="#e6d5b7" />
-      <pointLight position={[-4, 2, -3]} intensity={15} color="#476b91" distance={12} />
-      <FloatingStructure />
-      <StarField />
+      <ambientLight intensity={0.72} />
+      <hemisphereLight args={["#9fb5c9", "#111925", 0.8]} />
+      <directionalLight position={[4, 9, 5]} intensity={2.2} color="#e6d5b7" />
+      <pointLight position={[-5, 3, -4]} intensity={18} color="#426b91" distance={18} />
+      <pointLight position={[5, 3, 4]} intensity={12} color="#a17c49" distance={14} />
+      <Room />
+      <NavigationControls />
     </Canvas>
   );
 }
