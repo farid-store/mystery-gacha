@@ -3175,8 +3175,8 @@ body:has(.community-subpage) .gb-tabbar { display:grid !important; }
  .gb-home-tool-slide.gb-home-tool-pos-1,.gb-home-tool-slide.gb-home-tool-pos--1,.gb-home-tool-slide.gb-home-tool-pos-2,.gb-home-tool-slide.gb-home-tool-pos--2 { display:none; }
 }
 @media (max-width:680px) {
- .gb-home-tool-window { height:205px; }
- .gb-home-tool-slide.gb-home-tool-pos-0 { min-height:205px; padding:16px; gap:10px; }
+ .gb-home-tool-window { height:244px; }
+ .gb-home-tool-slide.gb-home-tool-pos-0 { min-height:244px; padding:16px; gap:10px; }
  .gb-home-tool-slide h3 { font-size:16px; }
  .gb-home-tool-slide p { font-size:12px; line-height:1.5; }
 }
