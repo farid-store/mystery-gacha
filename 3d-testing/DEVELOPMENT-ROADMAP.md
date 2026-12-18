@@ -26,7 +26,8 @@
 ## Phase 4 — Agents and interactions
 - [x] Add six agent identities and workstation placements.
 - [x] Add click interactions for 3D workstations and destination cards.
-- [x] Add contextual agent profile panels.\n- [ ] Add local demo conversations (AI is not connected).
+- [x] Add contextual agent profile panels.
+- [x] Add local canned-response conversation previews (AI is not connected).
 - [ ] Add navigation, transitions, and help cues.
 
 ## Phase 5 — Quality and performance
