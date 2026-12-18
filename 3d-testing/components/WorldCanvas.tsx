@@ -59,8 +59,8 @@ function Workstation({ position, rotation = 0, agentId, onSelect }: {
   position: [number, number, number]; rotation?: number; agentId: AgentId; onSelect: (id: AgentId) => void;
 }) {
   return (
-    <group position={position} rotation={[0, rotation, 0]} onClick={(event) =>
-      <ZoneBackdrop agentId={agentId} /> { event.stopPropagation(); onSelect(agentId); }}>
+    <group position={position} rotation={[0, rotation, 0]} onClick={(event) => { event.stopPropagation(); onSelect(agentId); }}>
+      <ZoneBackdrop agentId={agentId} />
       <mesh position={[0, 0.08, 0]} receiveShadow>
         <boxGeometry args={[2.55, 0.12, 1.65]} />
         <meshStandardMaterial color={agentId === "market" || agentId === "research" ? "#1d3448" : agentId === "risk" ? "#3b3027" : "#26313d"} metalness={0.58} roughness={0.42} />
