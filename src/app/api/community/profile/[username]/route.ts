@@ -16,9 +16,15 @@ export async function GET(req: Request, context: { params: Promise<{ username: s
     let uid = String(usernameSnap.data()?.uid ?? "");
     if (!usernameSnap.exists || !uid) {
       const legacy = await db.collection("communityProfiles").where("username", "==", username).limit(1).get();
-      if (legacy.empty) return new Response("Profil tidak ditemukan.", { status: 404 });
-      uid = String(legacy.docs[0].id);
-      await db.collection("communityUsernames").doc(username).set({ uid, updatedAt: new Date().toISOString() }, { merge: true });
+      if (!legacy.empty) {
+        uid = String(legacy.docs[0].id);
+        await db.collection("communityUsernames").doc(username).set({ uid, updatedAt: new Date().toISOString() }, { merge: true });
+      } else {
+        // Search results can link by UID for older accounts with no username.
+        const byUid = await db.collection("communityProfiles").doc(rawUsername).get();
+        if (!byUid.exists) return new Response("Profil tidak ditemukan.", { status: 404 });
+        uid = byUid.id;
+      }
     }
 
     const profileSnap = await db.collection("communityProfiles").doc(uid).get();
