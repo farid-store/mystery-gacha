@@ -1522,6 +1522,40 @@ a.gb-feature:hover .gb-feature-arrow {
   gap: 9px;
 }
 
+.gb-levelcard-details { display: none; }
+
+.gb-levelcard-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.gb-levelcard-details summary::-webkit-details-marker { display: none; }
+.gb-levelcard-details summary::marker { content: ""; }
+
+.gb-levelcard-details-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.gb-levelcard-details[open] summary svg { transform: rotate(180deg); }
+.gb-levelcard-details summary svg { transition: transform .18s ease; }
+
+
+
 .gb-levelcard-features li {
   display: flex;
   align-items: center;
@@ -1532,6 +1566,8 @@ a.gb-feature:hover .gb-feature-arrow {
 
 @media (max-width: 768px) {
   .gb-matrix-desktop { display: none; }
+  .gb-levelcard { gap: 9px; padding: 16px; }
+  .gb-levelcard-details { display: block; }
   .gb-levelcard-features { display: flex; }
 }
 
