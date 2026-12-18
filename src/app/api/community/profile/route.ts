@@ -13,16 +13,21 @@ export async function GET(req: Request) {
       db.collection("communityPosts").where("authorUid", "==", user.uid).get(),
     ]);
     const data = snap.data() ?? {};
-    const posts = postsSnap.docs
-      .filter(d => d.data().status === "active")
+    const posts = postsSnap.docs.filter(d => d.data().status === "active")
       .sort((a, b) => String(b.data().createdAt ?? "").localeCompare(String(a.data().createdAt ?? "")));
+    const profilePosts = await Promise.all(posts.slice(0, 50).map(async d => {
+      const p = d.data();
+      const [like, comments] = await Promise.all([
+        d.ref.collection("likes").doc(user.uid).get(),
+        d.ref.collection("comments").orderBy("createdAt", "desc").limit(3).get(),
+      ]);
+      return { id:d.id, body:p.body??"", type:p.type??"post", createdAt:p.createdAt, likeCount:p.likeCount??0, commentCount:p.commentCount??0, liked:like.exists,
+        imageKeys:Array.isArray(p.imageKeys)?p.imageKeys.slice(0,3):[],
+        comments:comments.docs.filter(c=>c.data().moderationStatus!=="hidden").reverse().map(c=>({id:c.id,body:c.data().body??"",nickname:c.data().nickname??"Member"})) };
+    }));
     return Response.json({
       profile: { ...defaults, ...data, uid: user.uid, nickname: data.nickname || user.name || user.email?.split("@")[0] || "Member" },
-      postsCount: posts.length,
-      posts: posts.slice(0, 50).map(d => {
-        const p = d.data();
-        return { id: d.id, body: p.body ?? "", type: p.type ?? "post", createdAt: p.createdAt, likeCount: p.likeCount ?? 0, commentCount: p.commentCount ?? 0, imageKeys: Array.isArray(p.imageKeys) ? p.imageKeys.slice(0, 3) : [] };
-      }),
+      postsCount: posts.length, posts: profilePosts,
     });
   } catch (e) { return handleError(e); }
 }
