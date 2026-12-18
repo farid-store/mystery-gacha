@@ -3,25 +3,33 @@
 An isolated 3D experience prototype for Golden Break Capital, inspired by immersive agent/workspace experiences such as hannn.my.id/agents.
 
 ## Project status
-- Current phase: Phase 0 — repository isolation and project documentation.
+- Current phase: Phase 2 — standalone application foundation.
+- Current implementation: responsive landing shell and initial Three.js scene preview.
 - Deployment: not configured yet.
 - This project is intentionally independent from the Mystery Gacha application.
 
 ## Safety boundary
 All project source code, assets, configuration, documentation, and skills must live inside `3d-testing/`. Do not modify, move, rename, or delete files outside this directory for this project.
 
-The existing root Next.js application remains the production website. This folder will become a standalone application with its own package manifest and configuration before a separate Vercel project is connected.
+The existing root Next.js application remains the production website. This folder is a standalone application with its own package manifest and configuration.
 
-## Planned local development
-After the standalone app foundation is implemented:
+## Local development
+Run these commands from this directory:
 
 ```bash
-cd 3d-testing
 npm install
 npm run dev
 ```
 
 Then open http://localhost:3000.
+
+Production verification:
+
+```bash
+npm run typecheck
+npm run build
+npm start
+```
 
 ## Documentation
 - [Project scope](./PROJECT-SCOPE.md)
