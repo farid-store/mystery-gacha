@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   try {
     const user = await requireUser(req), db = adminDb();
     const snap = await db.collection("communityPosts").orderBy("createdAt", "desc").limit(40).get();
-    const items = [];
+    const items: any[] = [];
     for (const doc of snap.docs) {
       const post = doc.data();
       if (post.status !== "active") continue;
@@ -25,8 +25,17 @@ export async function GET(req: Request) {
         return { id: c.id, body: c.data().body, authorUid: c.data().authorUid, nickname: c.data().nickname ?? "Member", createdAt: c.data().createdAt,
           replies: replies.docs.filter(r => r.data().moderationStatus !== "hidden").map(r => ({ id: r.id, body: r.data().body, authorUid: r.data().authorUid, nickname: r.data().nickname ?? "Member", createdAt: r.data().createdAt })) };
       }));
+      let sharedPost;
+      if (post.sharedPostId) {
+        const sourceSnap = await db.collection("communityPosts").doc(String(post.sharedPostId)).get();
+        if (sourceSnap.exists && sourceSnap.data()?.status === "active") {
+          const source = sourceSnap.data()!;
+          const sourceProfile = (await db.collection("communityProfiles").doc(String(source.authorUid)).get()).data() ?? {};
+          sharedPost = { id: sourceSnap.id, body: source.body ?? "", type: source.type ?? "post", imageKeys: Array.isArray(source.imageKeys) ? source.imageKeys.slice(0,3) : [], author: { nickname: sourceProfile.nickname ?? source.authorNickname ?? "Member", username: sourceProfile.username ?? "" } };
+        }
+      }
       items.push({
-        id: doc.id, body: post.body, type: post.type, createdAt: post.createdAt,
+        id: doc.id, body: post.body, type: post.type, createdAt: post.createdAt, sharedPost,
         likeCount: Number(post.likeCount ?? 0), commentCount: Number(post.commentCount ?? 0),
         liked: like.exists, authorUid: post.authorUid, imageKeys: Array.isArray(post.imageKeys) ? post.imageKeys.slice(0, 3) : [],
         author: { nickname: profile.nickname ?? post.authorNickname ?? "Member", username: profile.username ?? "" },
@@ -41,6 +50,20 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const user = await requireUser(req), body = await readJson(req);
+    if (typeof body.sharePostId === "string" && body.sharePostId) {
+      const sourceRef = db.collection("communityPosts").doc(body.sharePostId), sourceSnap = await sourceRef.get();
+      if (!sourceSnap.exists || sourceSnap.data()?.status !== "active") return new Response("Postingan asli tidak tersedia.", { status: 404 });
+      const source = sourceSnap.data()!;
+      const sourceProfile = (await db.collection("communityProfiles").doc(String(source.authorUid)).get()).data() ?? {};
+      if (source.authorUid !== user.uid && sourceProfile.visibility === "private") {
+        const follow = await db.collection("communityFollows").doc(user.uid + "_" + String(source.authorUid)).get();
+        if (follow.data()?.status !== "active") return new Response("Anda tidak dapat membagikan postingan dari profil private.", { status: 403 });
+      }
+      const profile = (await db.collection("communityProfiles").doc(user.uid).get()).data() ?? {};
+      const ref = db.collection("communityPosts").doc(), now = new Date().toISOString();
+      await ref.set({ authorUid:user.uid, authorNickname:profile.nickname??user.name??"Member", body:"", type:"repost", imageKeys:[], sharedPostId:sourceRef.id, status:"active", visibility:profile.visibility??"public", likeCount:0, commentCount:0, createdAt:now, updatedAt:now, archiveAt:new Date(Date.now()+90*86400000).toISOString() });
+      return Response.json({ok:true,id:ref.id,shared:true});
+    }
     const text = str(body.body, 3000, "Isi postingan");
     const type = oneOf(body.type ?? "post", ["post", "setup", "article", "discussion"] as const, "Jenis postingan");
     const imageKeys = Array.isArray(body.imageKeys) ? body.imageKeys : [];
