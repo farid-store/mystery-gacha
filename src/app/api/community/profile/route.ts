@@ -7,10 +7,23 @@ const defaults = { nickname: "", username: "", bio: "", visibility: "public", dm
 
 export async function GET(req: Request) {
   try {
-    const user = await requireUser(req);
-    const snap = await adminDb().collection("communityProfiles").doc(user.uid).get();
+    const user = await requireUser(req), db = adminDb();
+    const [snap, postsSnap] = await Promise.all([
+      db.collection("communityProfiles").doc(user.uid).get(),
+      db.collection("communityPosts").where("authorUid", "==", user.uid).get(),
+    ]);
     const data = snap.data() ?? {};
-    return Response.json({ profile: { ...defaults, ...data, uid: user.uid, nickname: data.nickname || user.name || user.email?.split("@")[0] || "Member" } });
+    const posts = postsSnap.docs
+      .filter(d => d.data().status === "active")
+      .sort((a, b) => String(b.data().createdAt ?? "").localeCompare(String(a.data().createdAt ?? "")));
+    return Response.json({
+      profile: { ...defaults, ...data, uid: user.uid, nickname: data.nickname || user.name || user.email?.split("@")[0] || "Member" },
+      postsCount: posts.length,
+      posts: posts.slice(0, 50).map(d => {
+        const p = d.data();
+        return { id: d.id, body: p.body ?? "", type: p.type ?? "post", createdAt: p.createdAt, likeCount: p.likeCount ?? 0, commentCount: p.commentCount ?? 0, imageKeys: Array.isArray(p.imageKeys) ? p.imageKeys.slice(0, 3) : [] };
+      }),
+    });
   } catch (e) { return handleError(e); }
 }
 
