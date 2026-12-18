@@ -17,6 +17,12 @@ All notable changes to the isolated Golden Break 3D Zone prototype are recorded 
 - Made destination cards selectable and added active-state styling.
 - AI services, chat, live market data, and member authentication remain intentionally disconnected.
 
+## 0.4.0 — Local agent conversation preview
+- Added a local conversation panel to each agent profile.
+- Added role-specific fixed sample responses and message history for interaction testing.
+- Clearly labelled the experience as a demo; no AI service, user account, or live market data is connected.
+- Kept all changes inside `3d-testing/`.
+
 ## 0.3.0 — Workstation zone identity
 - Added distinct workstation base platforms and restrained accent strips to help visually distinguish specialist stations.
 - Kept all changes inside the standalone 3D project folder.
