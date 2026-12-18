@@ -47,8 +47,8 @@ export default function HomePage() {
 
         <div className="scene-frame" id="world">
           <div className="scene-topline"><span>WORLD OVERVIEW · SELECT A WORKSTATION</span><span>GB / 3D-002</span></div>
-          <WorldCanvas onSelect={(id) => setActiveAgent(agents.find((agent) => agent.id === id) ?? null)} />
-          <div className="scene-caption"><span>01 — CENTRAL COMMAND</span><span>DRAG TO ROTATE · SCROLL TO ZOOM</span></div>
+          <WorldCanvas focusAgent={activeAgent?.id ?? null} onSelect={(id) => setActiveAgent(agents.find((agent) => agent.id === id) ?? null)} />
+          <div className="scene-caption"><span>01 — CENTRAL COMMAND</span><span>DRAG TO ROTATE · SCROLL TO ZOOM · SELECT A ZONE TO FOCUS</span></div>
           <div className="scene-crosshair">+</div>
           {activeAgent && (
             <aside className="agent-panel" aria-live="polite">
