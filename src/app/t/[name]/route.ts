@@ -99,8 +99,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
         .app>.gbx-bar a{border:0;border-radius:7px;background:rgba(148,163,184,.055);padding:7px 11px;color:#aebbd0;font-size:11px}
         .app>.gbx-bar a:hover{background:rgba(214,177,95,.09);color:#e8d19b}
         .app>.gbx-bar b{font-size:12px;letter-spacing:.07em}
-        .layout>.nav{width:100%;min-height:42px;display:flex;align-items:center;justify-content:flex-start;gap:5px;flex-wrap:wrap;overflow:visible;padding:5px 0;margin:0 0 18px;border:0;border-bottom:1px solid rgba(148,163,184,.13);border-radius:0;background:transparent;box-shadow:none}
-        .layout>.nav .tab{min-height:32px;padding:7px 12px;border:0;border-radius:7px;background:transparent;color:#8796aa;font-size:11px;box-shadow:none}
+        .layout>.nav{width:100%;min-height:42px;display:flex;align-items:center;justify-content:flex-start;gap:5px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.28) transparent;padding:5px 0 7px;margin:0 0 18px;border:0;border-bottom:1px solid rgba(148,163,184,.13);border-radius:0;background:transparent;box-shadow:none}
+        .layout>.nav::-webkit-scrollbar{height:3px}
+        .layout>.nav::-webkit-scrollbar-thumb{background:rgba(148,163,184,.28);border-radius:8px}
+        .layout>.nav .tab{flex:0 0 auto;min-height:32px;padding:7px 12px;border:0;border-radius:7px;background:transparent;color:#8796aa;font-size:11px;box-shadow:none}
         .layout>.nav .tab:hover{background:rgba(148,163,184,.075);color:#e2e8f0}
         .layout>.nav .tab.active{position:relative;border:0;background:rgba(214,177,95,.10);color:#e8d19b;box-shadow:inset 0 0 0 1px rgba(214,177,95,.12)}
         .layout>.nav .tab.active:after{content:"";position:absolute;left:12px;right:12px;bottom:-6px;height:2px;border-radius:2px;background:#c8a45d}
