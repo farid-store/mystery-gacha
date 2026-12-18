@@ -8,3 +8,11 @@ All notable changes to the isolated Golden Break 3D Zone prototype are recorded 
 - Added isolated package, Next.js, and TypeScript configuration.
 - Updated project documentation and phase checklists.
 - No existing Mystery Gacha application files have been modified.
+
+
+## 0.2.0 — Interactive agent prototype
+- Added six named agent profiles for Market Intelligence, Research, Strategy, Risk Management, Education, and Trading Lounge.
+- Added clickable workstation interaction in the 3D scene.
+- Added responsive agent detail panel with explicit prototype / not-connected status.
+- Made destination cards selectable and added active-state styling.
+- AI services, chat, live market data, and member authentication remain intentionally disconnected.
