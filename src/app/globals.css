@@ -1040,3 +1040,87 @@ body:has(.community-subpage) .gb-tabbar {
   .community-subpage { display: flex !important; flex-direction: column !important; gap: 0 !important; width: 100% !important; padding: 0 0 24px !important; }
   .community-subpage > .community-subpage-content { width: 100% !important; min-width: 0 !important; padding: 18px 12px 28px !important; }
 }
+
+
+/* Unified desktop Community rail and page alignment */
+@media (min-width: 901px) {
+  body:has(.community-shell), body:has(.community-subpage) { overflow-x: hidden; }
+  body:has(.community-shell) .community-shell > .community-subnav,
+  body:has(.community-subpage) .community-subpage > .community-subnav {
+    position: fixed !important;
+    top: 104px !important;
+    left: max(22px, calc((100vw - 1320px) / 2 + 22px)) !important;
+    width: 190px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 124px) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: 40 !important;
+    align-self: start !important;
+    overflow: visible !important;
+    display: flex !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  body:has(.community-shell) .community-subnav-inner,
+  body:has(.community-subpage) .community-subnav-inner {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+    padding: 14px !important;
+    border: 1px solid #263345 !important;
+    border-radius: 14px !important;
+    background: #101823 !important;
+  }
+  body:has(.community-shell) .community-subnav-links,
+  body:has(.community-subpage) .community-subnav-links { display:grid !important; gap:5px !important; width:100% !important; }
+  body:has(.community-shell) .community-subnav-links a,
+  body:has(.community-subpage) .community-subnav-links a { display:flex !important; align-items:center !important; width:100% !important; min-height:42px !important; padding:9px 10px !important; white-space:nowrap !important; }
+  body:has(.community-subpage) .community-subpage {
+    display: grid !important;
+    grid-template-columns: 210px minmax(0, 680px) 250px !important;
+    column-gap: 26px !important;
+    justify-content: center !important;
+    align-items: start !important;
+    width: 100% !important;
+    max-width: 1166px !important;
+    margin: 0 auto !important;
+    padding: 28px 0 48px !important;
+  }
+  body:has(.community-subpage) .community-subpage > .community-subpage-content {
+    grid-column: 2 !important;
+    width: 100% !important;
+    max-width: 680px !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body:has(.community-subpage) .community-subpage > .community-subnav { left: max(22px, calc((100vw - 1320px) / 2 + 22px)) !important; }
+}
+.community-profile-feed { display:grid; gap:16px; margin-top:18px; }
+.community-profile-post { min-width:0; overflow:hidden; padding:18px; border:1px solid #26364a; border-radius:16px; background:linear-gradient(145deg,#111c2a,#0d1520); }
+.community-profile-post-head { display:flex; align-items:center; gap:11px; margin-bottom:14px; }
+.community-profile-post-mark { display:grid; place-items:center; width:36px; height:36px; flex:0 0 auto; border-radius:11px; color:#e4c783; background:#263143; font-weight:800; }
+.community-profile-post-head div { display:grid; gap:3px; min-width:0; }
+.community-profile-post-head b { font-size:13px; color:#e8edf5; }
+.community-profile-post-head small { font-size:10px; color:#8291a5; }
+.community-profile-post-body { margin:0 0 14px; color:#dce3ed; font-size:14px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; }
+.community-profile-post-stats { display:flex; gap:16px; padding:12px 0 9px; color:#8291a5; font-size:11px; }
+.community-profile-post-actions { display:flex; flex-wrap:wrap; gap:6px; padding:8px 0; border-top:1px solid #253246; border-bottom:1px solid #253246; }
+.community-profile-post-actions button,.community-profile-comment-box button { border:1px solid transparent; border-radius:8px; padding:8px 10px; background:transparent; color:#aebbd0; font-size:11px; font-weight:650; cursor:pointer; }
+.community-profile-post-actions button:hover,.community-profile-post-actions button.is-liked { color:#e5c47d; background:#1c2a3b; }
+.community-profile-comments { display:grid; gap:10px; padding:12px 0; }
+.community-profile-comments>div { padding:9px 11px; border-radius:9px; background:#0b1420; }
+.community-profile-comments b { font-size:11px; color:#d9e1ec; }
+.community-profile-comments p { margin-top:3px; color:#aab7c9; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.community-profile-comment-box { display:flex; gap:8px; min-width:0; }
+.community-profile-comment-box input { flex:1; min-width:0; border:1px solid #2c3b50; border-radius:9px; padding:10px 12px; background:#0b1420; color:#eef3f9; font-size:12px; }
+.community-profile-comment-box button { flex:0 0 auto; background:#26374d; color:#e8d09a; }
+.community-profile-comment-box button:disabled { opacity:.45; cursor:not-allowed; }
+@media(max-width:900px) {
+ .community-profile-post { padding:14px; border-radius:13px; }
+ .community-profile-post-actions { gap:2px; }
+ .community-profile-post-actions button { padding:8px 7px; font-size:10px; }
+}
