@@ -72,7 +72,7 @@ export default function HomePage() {
         </div>
         <div className="area-grid">
           {agents.map((agent) => (
-            <button className={`area-card ${activeAgent?.id === agent.id ? "is-active" : ""}`} key={agent.id} onClick={() => setActiveAgent(agent)}>
+            <button className={`area-card ${activeAgent?.id === agent.id ? "is-active" : ""}`} key={agent.id} onClick={() => setActiveAgent(agent)} aria-pressed={activeAgent?.id === agent.id}>
               <span className="area-number">{agent.number} <small> / {agent.status}</small></span>
               <div><h3>{agent.name}</h3><p>{agent.detail}</p></div>
               <span className="area-arrow">↗</span>
