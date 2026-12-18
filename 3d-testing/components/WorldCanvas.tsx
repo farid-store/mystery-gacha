@@ -76,12 +76,28 @@ function ZoneBackdrop({ agentId }: { agentId: AgentId }) {
   );
 }
 
-function ActivityBeacon() {\n  const beacon = useRef<Mesh>(null);\n  useFrame((state) => {\n    if (!beacon.current) return;\n    const pulse = 1 + Math.sin(state.clock.elapsedTime * 2.1) * 0.13;\n    beacon.current.scale.setScalar(pulse);\n  });\n  return (\n    <mesh ref={beacon} position={[0, 2.05, 0.1]}>\n      <sphereGeometry args={[0.065, 12, 10]} />\n      <meshBasicMaterial color="#b99a68" />\n    </mesh>\n  );\n}\n\nfunction Workstation({ position, rotation = 0, agentId, onSelect }: {
+function ActivityBeacon() {
+  const beacon = useRef<Mesh>(null);
+  useFrame((state) => {
+    if (!beacon.current) return;
+    const pulse = 1 + Math.sin(state.clock.elapsedTime * 2.1) * 0.13;
+    beacon.current.scale.setScalar(pulse);
+  });
+  return (
+    <mesh ref={beacon} position={[0, 2.05, 0.1]}>
+      <sphereGeometry args={[0.065, 12, 10]} />
+      <meshBasicMaterial color="#b99a68" />
+    </mesh>
+  );
+}
+
+function Workstation({ position, rotation = 0, agentId, onSelect }: {
   position: [number, number, number]; rotation?: number; agentId: AgentId; onSelect: (id: AgentId) => void;
 }) {
   return (
     <group position={position} rotation={[0, rotation, 0]} onClick={(event) => { event.stopPropagation(); onSelect(agentId); }}>
-      <ZoneBackdrop agentId={agentId} />\n      <ActivityBeacon />
+      <ZoneBackdrop agentId={agentId} />
+      <ActivityBeacon />
       <mesh position={[0, 0.08, 0]} receiveShadow>
         <boxGeometry args={[2.55, 0.12, 1.65]} />
         <meshStandardMaterial color={agentId === "market" || agentId === "research" ? "#1d3448" : agentId === "risk" ? "#3b3027" : "#26313d"} metalness={0.58} roughness={0.42} />
