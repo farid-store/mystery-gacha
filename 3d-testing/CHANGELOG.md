@@ -17,6 +17,11 @@ All notable changes to the isolated Golden Break 3D Zone prototype are recorded 
 - Made destination cards selectable and added active-state styling.
 - AI services, chat, live market data, and member authentication remain intentionally disconnected.
 
+## 0.5.0 — Specialist zone visual identities
+- Added distinct backboard panels, accent lighting, and display motifs for all six specialist workstations.
+- Kept the shared command-room architecture consistent while giving each station its own visual signature.
+- Added no external assets or services.
+
 ## 0.4.0 — Local agent conversation preview
 - Added a local conversation panel to each agent profile.
 - Added role-specific fixed sample responses and message history for interaction testing.
