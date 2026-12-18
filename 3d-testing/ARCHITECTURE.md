@@ -1,15 +1,19 @@
 # Architecture
 
 ## Isolation model
-This directory is planned as a standalone Next.js application. Its package manifest, Next.js configuration, TypeScript configuration, app source, assets, and styles must remain inside `3d-testing/`.
+This directory is a standalone Next.js application. Its package manifest, Next.js configuration, TypeScript configuration, app source, assets, and styles live inside `3d-testing/`.
 
 The root Mystery Gacha application is not a dependency of this prototype and must not be edited to make the prototype run.
 
-## Planned structure
+## Structure
 ```text
 3d-testing/
   app/
+    globals.css
+    layout.tsx
+    page.tsx
   components/
+    WorldCanvas.tsx
   scenes/
   agents/
   assets/
@@ -18,13 +22,6 @@ The root Mystery Gacha application is not a dependency of this prototype and mus
   package.json
   next.config.mjs
   tsconfig.json
-  README.md
-  PROJECT-SCOPE.md
-  DESIGN-SYSTEM.md
-  ARCHITECTURE.md
-  DEVELOPMENT-ROADMAP.md
-  TESTING-CHECKLIST.md
-  CHANGELOG.md
 ```
 
 ## Rendering strategy
