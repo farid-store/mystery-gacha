@@ -93,6 +93,19 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       .layout>.nav .tab.active{color:#e8d19b;border-color:rgba(214,177,95,.24);background:rgba(214,177,95,.09);box-shadow:none}
       .layout>.nav .tab .tico{width:20px;height:20px;flex:0 0 20px}
       .layout>.nav .tab .tico span{font-size:12px}
+      /* Desktop: compact workspace navigation, not a row of boxed columns */
+      @media(min-width:761px){
+        .app>.gbx-bar{min-height:48px;padding:7px clamp(18px,3vw,40px);background:rgba(10,17,27,.94);border-bottom:1px solid rgba(148,163,184,.10);box-shadow:none}
+        .app>.gbx-bar a{border:0;border-radius:7px;background:rgba(148,163,184,.055);padding:7px 11px;color:#aebbd0;font-size:11px}
+        .app>.gbx-bar a:hover{background:rgba(214,177,95,.09);color:#e8d19b}
+        .app>.gbx-bar b{font-size:12px;letter-spacing:.07em}
+        .layout>.nav{width:100%;min-height:42px;display:flex;align-items:center;justify-content:flex-start;gap:5px;flex-wrap:wrap;overflow:visible;padding:5px 0;margin:0 0 18px;border:0;border-bottom:1px solid rgba(148,163,184,.13);border-radius:0;background:transparent;box-shadow:none}
+        .layout>.nav .tab{min-height:32px;padding:7px 12px;border:0;border-radius:7px;background:transparent;color:#8796aa;font-size:11px;box-shadow:none}
+        .layout>.nav .tab:hover{background:rgba(148,163,184,.075);color:#e2e8f0}
+        .layout>.nav .tab.active{position:relative;border:0;background:rgba(214,177,95,.10);color:#e8d19b;box-shadow:inset 0 0 0 1px rgba(214,177,95,.12)}
+        .layout>.nav .tab.active:after{content:"";position:absolute;left:12px;right:12px;bottom:-6px;height:2px;border-radius:2px;background:#c8a45d}
+        .layout>.nav .tab .tico{width:17px;height:17px;flex-basis:17px;opacity:.82}
+      }
       @media(max-width:760px){.app>.gbx-bar{min-height:42px;padding:5px 9px;gap:6px}.app>.gbx-bar b{font-size:10px;max-width:42vw;overflow:hidden;text-overflow:ellipsis}.app>.gbx-bar a{min-height:29px;padding:5px 7px;font-size:10px}.layout>.nav{gap:3px;padding:5px;margin:7px 0 10px;border-radius:9px}.layout>.nav .tab{min-height:32px;padding:6px 8px;font-size:10px}.layout>.nav .tab .tico{width:18px;height:18px;flex-basis:18px}}
     </style>`;
     output = output.replace("</head>", workspaceNav + "</head>");
