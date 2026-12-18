@@ -2,7 +2,7 @@
 
 All notable changes to the isolated Golden Break 3D Zone prototype are recorded here.
 
-## Unreleased
+## 0.6.0 — Zone navigation and ambient activity\n- Added smooth camera focus when a specialist zone is selected from the scene or destination cards.\n- Closing the profile returns the camera focus to the central overview while preserving the viewing angle.\n- Added subtle animated workstation activity beacons and clearer navigation guidance.\n- Kept all implementation changes within `3d-testing/`.\n\n## Unreleased
 - Added a standalone Next.js 15 / React 19 application foundation under `3d-testing/`.
 - Added a responsive Golden Break landing shell and an initial 3D command-room scene with orbit camera controls.
 - Added isolated package, Next.js, and TypeScript configuration.
