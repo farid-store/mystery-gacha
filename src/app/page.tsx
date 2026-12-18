@@ -572,33 +572,39 @@ export default function HomePage() {
                   </span>
                 </div>
                 <p style={{ color: "#A5A7A8" }}>{l.how}</p>
-                <ul className="gb-levelcard-features">
-                  {unlocked.map((m) => (
-                    <li key={m.key}>
-                      <span className="gb-yes">
-                        <Icon name="check" size={15} strokeWidth={2.4} />
+                <details className="gb-levelcard-details">
+                  <summary>
+                    <span>Lihat semua alat</span>
+                    <span className="gb-levelcard-details-count">{unlocked.length} alat <Icon name="chevron-down" size={15} /></span>
+                  </summary>
+                  <ul className="gb-levelcard-features">
+                    {unlocked.map((m) => (
+                      <li key={m.key}>
+                        <span className="gb-yes">
+                          <Icon name="check" size={15} strokeWidth={2.4} />
+                        </span>
+                        <span>{m.title}</span>
+                      </li>
+                    ))}
+                    <li className="gb-levelcard-separate">
+                      <span className="gb-separate-icon">
+                        <Icon name="book" size={15} />
                       </span>
-                      <span>{m.title}</span>
+                      <span>
+                        <b>PDF Learning Module</b>
+                        <small>Aktivasi terpisah</small>
+                      </span>
                     </li>
-                  ))}
-                  <li className="gb-levelcard-separate">
-                    <span className="gb-separate-icon">
-                      <Icon name="book" size={15} />
-                    </span>
-                    <span>
-                      <b>PDF Learning Module</b>
-                      <small>Aktivasi terpisah</small>
-                    </span>
-                  </li>
-                  <li>
-                    <span className="gb-yes">
-                      <Icon name="gift" size={15} />
-                    </span>
-                    <span>
-                      Bonus check-in harian {CHECKIN_BONUS[idx] ?? "1x"}
-                    </span>
-                  </li>
-                </ul>
+                    <li>
+                      <span className="gb-yes">
+                        <Icon name="gift" size={15} />
+                      </span>
+                      <span>
+                        Bonus check-in harian {CHECKIN_BONUS[idx] ?? "1x"}
+                      </span>
+                    </li>
+                  </ul>
+                </details>           </ul>
               </div>
             );
           })}
