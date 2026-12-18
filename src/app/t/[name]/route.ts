@@ -429,6 +429,20 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     .app[data-gb-tool="share-center"] .trp-grid{min-width:0;gap:12px}
     .app[data-gb-tool="economic-news"] .cal-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
     .app[data-gb-tool="market-analysis"] .mtf-cards{min-width:0}
+    .app[data-gb-tool="market-analysis"] .mtf-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+    .app[data-gb-tool="signal-center"] .sig-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}
+    .app[data-gb-tool="signal-center"] .sig-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+    .app[data-gb-tool="risk-compliance"] #view-risk>.grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .app[data-gb-tool="risk-compliance"] #view-risk .grid2{align-items:stretch}
+    .app[data-gb-tool="performance"] .stat-grid{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+    .app[data-gb-tool="performance"] #view-calendar .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+    .app[data-gb-tool="account-manager"] #accountInfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+    .app[data-gb-tool="command-intel"] .intel-grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+    .app[data-gb-tool="share-center"] #view-share>.card .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+    .app[data-gb-tool="share-center"] #view-share .trp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .app[data-gb-tool="backtest"] .bt-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:end}
+    .app[data-gb-tool="qdom"] .qs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .app[data-gb-tool="qdom"] .qd-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
     .app[data-gb-tool="trade-management"] #view-control .grid2,.app[data-gb-tool="trade-management"] #view-control .grid3{align-items:stretch}
     .app[data-gb-tool="trade-management"] #view-positions,.app[data-gb-tool="trade-management"] #view-orders,.app[data-gb-tool="trade-management"] #view-history{overflow:hidden}
     .app[data-gb-tool="performance"] #view-calendar .cal-grid{min-width:0}
@@ -463,6 +477,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       .app[data-gb-tool="backtest"] .bt-main{display:flex;flex-direction:column}
       .app[data-gb-tool="backtest"] .btx-ctl{align-items:flex-start}
       .app[data-gb-tool="qdom"] .qs-grid{grid-template-columns:minmax(0,1fr)!important}
+      .app[data-gb-tool="risk-compliance"] #view-risk>.grid3{grid-template-columns:minmax(0,1fr)!important}
+      .app[data-gb-tool="share-center"] #view-share .trp-grid{grid-template-columns:minmax(0,1fr)}
+      .app[data-gb-tool="qdom"] .qd-duo{grid-template-columns:minmax(0,1fr)!important}
     }
     @media(max-width:420px){.app[data-gb-tool] .layout{width:calc(100% - 12px)}.app[data-gb-tool] .gbx-bar{padding-inline:7px;gap:5px}.app[data-gb-tool] .gbx-bar b{font-size:10px;max-width:44vw;overflow:hidden;text-overflow:ellipsis}.app[data-gb-tool] .gbx-bar a{padding:5px 7px;font-size:9px}.app[data-gb-tool] .section-head{gap:6px}.app[data-gb-tool] button.btn{min-height:30px;padding:6px 8px;font-size:9px}.app[data-gb-tool="terminal"] #terminalFrame{min-height:480px}}
   </style>`;
