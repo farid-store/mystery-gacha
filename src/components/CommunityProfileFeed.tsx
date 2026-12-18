@@ -18,7 +18,7 @@ export default function CommunityProfileFeed({initialPosts}:{initialPosts:Profil
  async function comment(p:ProfilePost){
   const body=(drafts[p.id]??"").trim(); if(!user||!body)return;
   const result=await apiFetch<{id:string}>(user,"/api/community/posts/"+p.id,{method:"POST",body:JSON.stringify({action:"comment",body})});
-  setPosts(old=>old.map(x=>x.id===p.id?{...x,commentCount:x.commentCount+1,comments:[...x.comments,{id:result.id,body,nickname:user.displayName||"Anda"}]}:x)));
+  setPosts(old=>old.map(x=>x.id===p.id?{...x,commentCount:x.commentCount+1,comments:[...x.comments,{id:result.id,body,nickname:user.displayName||"Anda"}]}:x));
   setDrafts(old=>({...old,[p.id]:""}));
  }
  async function share(p:ProfilePost){
