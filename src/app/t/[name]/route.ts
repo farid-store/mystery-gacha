@@ -115,7 +115,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       })();
     </script>`;
     const ownerControlStyle = canUseOwnerControls && mod.key === "trade-management"
-      ? `<style id="gb-owner-control-access">#view-control,.nav .tab[data-view="control"]{display:block!important}</style>`
+      ? `<style id="gb-owner-control-access">#view-control{display:block!important}.nav .tab[data-view="control"]{display:inline-flex!important}</style>`
       : "";
     output = output.replace("</head>", startup + ownerControlStyle + "</head>");
   }
