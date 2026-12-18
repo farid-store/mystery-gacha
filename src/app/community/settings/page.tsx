@@ -1,26 +1,24 @@
 "use client";
-import { useEffect, useState } from "react";
+import {useEffect,useState} from "react";
 import Link from "next/link";
 import CommunityNavigation from "@/components/CommunityNavigation";
-import { useAuth } from "@/lib/auth/AuthProvider";
-import { apiFetch } from "@/lib/api";
-import { useToast } from "@/components/Toast";
-
-type Profile = { nickname:string; username:string; bio:string; visibility:"public"|"private"; dmPolicy:"everyone"|"followers"|"following"|"none"; notifyLikes:boolean; notifyComments:boolean; notifyFollows:boolean; notifyMentions:boolean };
+import {useAuth} from "@/lib/auth/AuthProvider";
+import {apiFetch} from "@/lib/api";
+import {useToast} from "@/components/Toast";
+type Profile={nickname:string;username:string;bio:string;visibility:"public"|"private";dmPolicy:"everyone"|"followers"|"following"|"none";notifyLikes:boolean;notifyComments:boolean;notifyFollows:boolean;notifyMentions:boolean};
 const initial:Profile={nickname:"",username:"",bio:"",visibility:"public",dmPolicy:"followers",notifyLikes:true,notifyComments:true,notifyFollows:true,notifyMentions:true};
 export default function CommunitySettingsPage(){
- const {user,login}=useAuth(), toast=useToast(); const [p,setP]=useState<Profile>(initial),[busy,setBusy]=useState(false);
- useEffect(()=>{if(user)void apiFetch<{profile:Profile}>(user,"/api/community/profile").then(d=>setP(d.profile)).catch(e=>toast((e as Error).message,"err"));},[user,toast]);
- function patch(v:Partial<Profile>){setP(old=>({...old,...v}));}
+ const {user,login}=useAuth(),toast=useToast();const [p,setP]=useState<Profile>(initial),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
+ useEffect(()=>{if(user)void apiFetch<{profile:Profile}>(user,"/api/community/profile").then(d=>{setP(d.profile);setLoaded(true)}).catch(e=>toast((e as Error).message,"err"));},[user,toast]);
+ const patch=(v:Partial<Profile>)=>setP(old=>({...old,...v}));
  async function save(){if(!user)return;setBusy(true);try{await apiFetch(user,"/api/community/profile",{method:"PUT",body:JSON.stringify(p)});toast("Pengaturan komunitas tersimpan.","ok");}catch(e){toast((e as Error).message,"err");}finally{setBusy(false);}}
- if(!user)return <div className="gb-panel"><p>Masuk untuk mengatur profil komunitas.</p><button className="btn btn-primary" onClick={login}>Masuk</button></div>;
- return <div className="community-subpage"><CommunityNavigation active="settings"/><div className="gb-page community-subpage-content"><header className="gb-pagehead"><span className="gb-eyebrow">Community Hub</span><h1>Pengaturan Akun Sosial</h1><p>Atur identitas, privasi profil, izin pesan, dan notifikasi interaksi.</p><Link href="/community" className="gb-link">← Kembali ke Community Hub</Link></header>
- <section className="gb-panel gb-form"><label className="field">Nickname<input maxLength={32} value={p.nickname} onChange={e=>patch({nickname:e.target.value})}/></label><label className="field">Username<input maxLength={24} value={p.username} onChange={e=>patch({username:e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,"")})} placeholder="username_unik"/><small className="gb-muted">3–24 karakter, huruf kecil, angka, underscore.</small></label><label className="field">Bio<textarea maxLength={180} rows={3} value={p.bio} onChange={e=>patch({bio:e.target.value})}/></label>
- <label className="field">Privasi profil<select value={p.visibility} onChange={e=>patch({visibility:e.target.value as Profile["visibility"]})}><option value="public">Publik — semua member dapat melihat</option><option value="private">Private — hanya follower yang disetujui</option></select></label>
- <label className="field">Siapa yang boleh mengirim DM?<select value={p.dmPolicy} onChange={e=>patch({dmPolicy:e.target.value as Profile["dmPolicy"]})}><option value="everyone">Semua member</option><option value="followers">Hanya followers saya</option><option value="following">Hanya akun yang saya ikuti</option><option value="none">Tidak menerima DM</option></select></label>
- <div className="gb-panel-head"><b>Notifikasi aktivitas</b></div>
- {([["notifyLikes","Like pada postingan"],["notifyComments","Komentar dan balasan"],["notifyFollows","Follower baru"],["notifyMentions","Mention akun"]] as const).map(([key,label])=><label key={key} className="row space"><span>{label}</span><input type="checkbox" checked={p[key]} onChange={e=>patch({[key]:e.target.checked})}/></label>)}
- <button className="btn btn-primary" disabled={busy} onClick={()=>void save()}>{busy?"Menyimpan…":"Simpan Pengaturan"}</button>
- <p className="gb-note">Pengaturan DM disimpan sekarang sebagai preferensi akun. Pengiriman pesan pribadi belum dibuka sampai enkripsi end-to-end dan penghapusan otomatis selesai diuji.</p>
- </section></div></div>;
+ if(!user)return <div className="community-subpage"><CommunityNavigation active="settings"/><div className="gb-page community-subpage-content"><div className="gb-panel"><p>Masuk untuk mengatur profil sosial.</p><button className="btn btn-primary" onClick={login}>Masuk</button></div></div></div>;
+ return <div className="community-subpage"><CommunityNavigation active="settings"/><div className="gb-page community-subpage-content community-settings-page">
+ <header className="gb-pagehead"><span className="gb-eyebrow">COMMUNITY HUB / PREFERENCES</span><h1>Pengaturan sosial</h1><p>Kelola identitas, privasi, pesan, dan aktivitas akun dalam satu tempat.</p><Link href="/community" className="gb-link">← Kembali ke Community</Link></header>
+ {!loaded?<div className="gb-panel">Memuat pengaturan…</div>:<>
+ <section className="community-settings-card"><div className="community-settings-card-head"><span className="community-settings-icon">01</span><div><h2>Identitas profil</h2><p>Informasi yang dilihat member lain di Community Hub.</p></div></div><div className="community-settings-grid"><label className="field">Nama tampilan<input maxLength={32} value={p.nickname} onChange={e=>patch({nickname:e.target.value})}/></label><label className="field">Username<input maxLength={24} value={p.username} onChange={e=>patch({username:e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,"")})} placeholder="username_unik"/><small>3–24 karakter · huruf kecil, angka, underscore.</small></label><label className="field community-settings-wide">Bio<textarea maxLength={180} rows={3} value={p.bio} onChange={e=>patch({bio:e.target.value})} placeholder="Ceritakan sedikit tentang perjalanan trading Anda."/></label></div></section>
+ <section className="community-settings-card"><div className="community-settings-card-head"><span className="community-settings-icon">02</span><div><h2>Privasi & pesan</h2><p>Tentukan siapa yang dapat melihat profil dan menghubungi Anda.</p></div></div><label className="field">Visibilitas profil<select value={p.visibility} onChange={e=>patch({visibility:e.target.value as Profile["visibility"]})}><option value="public">Publik — semua member dapat melihat</option><option value="private">Private — hanya follower disetujui</option></select></label><label className="field">Siapa yang boleh mengirim DM?<select value={p.dmPolicy} onChange={e=>patch({dmPolicy:e.target.value as Profile["dmPolicy"]})}><option value="everyone">Semua member</option><option value="followers">Hanya followers saya</option><option value="following">Hanya akun yang saya ikuti</option><option value="none">Tidak menerima DM</option></select></label><p className="community-settings-note">Preferensi DM tersimpan, tetapi fitur pesan pribadi belum aktif.</p></section>
+ <section className="community-settings-card"><div className="community-settings-card-head"><span className="community-settings-icon">03</span><div><h2>Notifikasi aktivitas</h2><p>Pilih aktivitas komunitas yang ingin diberitahukan.</p></div></div>{([["notifyLikes","Like pada postingan","Saat member menyukai postingan Anda."],["notifyComments","Komentar & balasan","Saat seseorang berinteraksi di postingan Anda."],["notifyFollows","Follower baru","Saat ada member mulai mengikuti Anda."],["notifyMentions","Mention akun","Saat akun Anda disebut."]] as const).map(([key,label,desc])=><label className="community-settings-toggle" key={key}><span><b>{label}</b><small>{desc}</small></span><input type="checkbox" checked={p[key]} onChange={e=>patch({[key]:e.target.checked})}/></label>)}</section>
+ <div className="community-settings-save"><span>Perubahan belum tersimpan sampai Anda menekan tombol ini.</span><button className="btn btn-primary" disabled={busy} onClick={()=>void save()}>{busy?"Menyimpan…":"Simpan pengaturan"}</button></div>
+ </>}</div></div>;
 }
