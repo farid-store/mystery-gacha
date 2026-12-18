@@ -46,13 +46,13 @@ export default function VipIndicatorPage() {
 
   return (
     <main
-      className="gb-page"
+      className="gb-page gb-vip-tool"
       style={{
         boxSizing: "border-box",
         width: "100%",
-        maxWidth: 980,
+        maxWidth: 1180,
         margin: "0 auto",
-        padding: "24px 16px",
+        padding: "20px clamp(12px,2vw,24px)",
         minWidth: 0,
       }}
     >
@@ -121,6 +121,18 @@ export default function VipIndicatorPage() {
       ) : (
         <VipIndicatorPanel userLevel={effectiveLevel} userEmail={user.email} />
       )}
+      <style jsx global>{`
+        .gb-vip-tool{color:#e7edf6}
+        .gb-vip-tool>.gb-vip-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        .gb-vip-tool .btn{min-height:36px;border-radius:8px;font-size:11px;font-weight:650}
+        .gb-vip-tool .gb-empty-lg{border:1px solid rgba(148,163,184,.16);border-radius:14px;background:linear-gradient(145deg,#142033,#0d1725);padding:clamp(22px,4vw,42px)}
+        .gb-vip-tool h2{letter-spacing:-.02em}
+        @media(max-width:640px){
+          .gb-vip-tool{padding-top:14px!important}
+          .gb-vip-tool .gb-empty-lg{padding:22px 16px}
+          .gb-vip-tool .btn{width:100%;justify-content:center}
+        }
+      `}</style>
     </main>
   );
 }
