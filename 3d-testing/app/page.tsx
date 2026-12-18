@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import WorldCanvas from "@/components/WorldCanvas";
+import AgentChatDemo from "@/components/AgentChatDemo";
 
 const agents = [
   { id: "market", number: "01", name: "Market Intelligence", role: "Market Analyst", detail: "Market context, price action, and key levels.", brief: "Monitors market conditions and turns price behaviour into a clear daily briefing.", status: "READY" },
@@ -57,6 +58,7 @@ export default function HomePage() {
               <h3>{activeAgent.name}</h3>
               <p className="agent-role">{activeAgent.role}</p>
               <p className="agent-brief">{activeAgent.brief}</p>
+              <AgentChatDemo key={activeAgent.id} agentName={activeAgent.name} />
               <div className="agent-panel-foot"><span>INTERACTION PREVIEW</span><span>AI CONNECTION NOT ENABLED</span></div>
             </aside>
           )}
