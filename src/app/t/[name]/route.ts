@@ -76,7 +76,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   // ditampilkan/diaktifkan yang dibatasi; seluruh ID, event, data, dan kalkulasi tetap.
   // View control memuat aksi owner-only (Master Switch, close-all, dan order manual).
   // Jangan tampilkan kepada akun verified/member walaupun modul Trade Management dapat diakses.
-  const canUseOwnerControls = isSuperAdmin(decoded);
+  const viewAsLevel = cookieOf(req, "gb_viewas");
+  const canUseOwnerControls = isSuperAdmin(decoded) && !["member", "verified", "vip"].includes(viewAsLevel ?? "");
   const views = mod.views?.filter((view) => view !== "control" || canUseOwnerControls);
   let output = withApiBase(html);
   {
