@@ -25,14 +25,31 @@ export default function TerminalHubPage() {
 
   useEffect(() => {
     if (!user) return;
+    let active = true;
     apiFetch<{ level: LevelKey; isAdmin: boolean; minLevels: Record<string, LevelKey> }>(user, "/api/member/tool-access")
       .then((m) => {
+        if (!active) return;
         setLevel(m.level);
         setIsAdmin(m.isAdmin);
         setMinLevels(m.minLevels);
       })
-      .catch(() => {});
-  }, [user]);
+      .catch(async (accessError) => {
+        // Fallback: jika endpoint konfigurasi alat gagal, tetap baca level akun
+        // dari endpoint profil agar VIP tidak diam-diam dianggap Member.
+        try {
+          const profile = await apiFetch<{ level: LevelKey; isAdmin?: boolean }>(user, "/api/member/me");
+          if (!active) return;
+          setLevel(profile.level);
+          setIsAdmin(Boolean(profile.isAdmin));
+          setMinLevels(Object.fromEntries(MODULES.map((m) => [m.key, m.minLevel])));
+          toast("Konfigurasi akses alat gagal dimuat. Level akun berhasil dipulihkan; aturan akses tetap diverifikasi server.", "err");
+        } catch (profileError) {
+          if (!active) return;
+          toast("Gagal memuat status akses alat. Muat ulang halaman atau masuk kembali. " + (profileError instanceof Error ? profileError.message : String(accessError)), "err");
+        }
+      });
+    return () => { active = false; };
+  }, [user, toast]);
 
   // Pangkat efektif: admin membuka semua, kecuali sedang memakai mode "Lihat sebagai".
   const rank = isAdmin ? (viewAs ? LEVEL_RANK[viewAs] : 99) : LEVEL_RANK[level];
