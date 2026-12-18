@@ -15,7 +15,7 @@ Dokumen kerja induk untuk audit dan pembenahan seluruh halaman di menu **Alat Tr
 | Area | Status | Catatan |
 |---|---|---|
 | Inventaris 15 alat | [x] | Terdata dari `src/terminal/meta.ts`. |
-| Navigasi workspace bersama | [~] | Header workspace dan navigasi tab dirapikan; perlu QA visual dan interaksi pada seluruh alat. |
+| Navigasi workspace bersama | [~] | Header workspace dan navigasi tab dirapikan; fondasi visual responsif diterapkan pada shell alat; perlu QA visual dan interaksi pada seluruh alat. |
 | Pemisahan chrome dashboard dari alias alat | [~] | Shell umum sudah menyembunyikan sebagian HUD/strip untuk alat alias; belum membuktikan konten setiap view sudah spesifik. |
 | Isolasi News dari Account Dashboard | [x] | Kalender ekonomi, event tambahan, dan ringkasan Market Context dipusatkan di alat News; QA runtime tetap diperlukan. |
 | Audit konten per alat | [~] | Pemetaan awal 15 alat sudah dibakukan; perlu verifikasi seluruh komponen dan sumber data per view. |
@@ -363,5 +363,5 @@ Sumber utama: `src/terminal/pages/akun.ts` (HTML runtime bersama) dan konfiguras
 **Catatan keputusan:** `Capital Flow`, `Insight Otomatis`, `Alokasi Modal Trading`, `Efisiensi Biaya`, `Akumulasi Modal`, `Status Akun`, `Payback vs Break-even`, `Log Withdrawal`, `Performa per Prop Firm`, dan `Ledger Akun` merupakan panel dalam satu tracker privat, bukan fitur yang harus disebar ke banyak alat. Tombol tambah akun, withdrawal, sync, export, backup/import, reset, dan kurs USD/IDR adalah kontrol tracker yang harus tetap satu kelompok. Data tracker saat ini menyatakan tersimpan lokal di browser dengan opsi sync; jangan mengasumsikan data sudah cloud-only.
 
 ### Trade Management — tab kontrol
-- [x] View `control` tetap menjadi tab pertama khusus superadmin; tidak ditampilkan kepada member/verified.
+- [x] View `control` tetap menjadi tab pertama khusus superadmin; tidak ditampilkan kepada member/verified maupun saat superadmin memakai mode Lihat sebagai.
 - [~] Aksi berisiko tinggi tetap memakai runtime dan handler asli. QA konfirmasi, state disabled/loading, dan log hasil masih wajib sebelum dinyatakan selesai.
