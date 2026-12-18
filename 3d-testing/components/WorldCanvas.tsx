@@ -3,13 +3,22 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import type { Group } from "three";
+import { Vector3 } from "three";
+import type { Group, Mesh } from "three";
 
 type AgentId = "market" | "research" | "strategy" | "risk" | "education" | "lounge";
 
-function NavigationControls() {
+const zoneTargets: Record<AgentId, [number, number, number]> = {
+  market: [-5.8, 1.1, -4.1], research: [5.8, 1.1, -4.1],
+  strategy: [-5.8, 1.1, 3.6], risk: [5.8, 1.1, 3.6],
+  education: [-2.7, 1.1, 6.2], lounge: [2.7, 1.1, 6.2],
+};
+
+function NavigationControls({ focusAgent }: { focusAgent: AgentId | null }) {
   const { camera, gl } = useThree();
   const controls = useRef<OrbitControls | null>(null);
+  const desiredTarget = useRef(new Vector3(0, 1.05, 0));
+  const cameraOffset = useRef(new Vector3(10, 6.15, 12));
   useEffect(() => {
     const instance = new OrbitControls(camera, gl.domElement);
     instance.target.set(0, 1.05, 0);
@@ -19,9 +28,21 @@ function NavigationControls() {
     instance.maxDistance = 17;
     instance.maxPolarAngle = Math.PI * 0.48;
     controls.current = instance;
+    cameraOffset.current.copy(camera.position).sub(instance.target);
     return () => { instance.dispose(); controls.current = null; };
   }, [camera, gl]);
-  useFrame(() => controls.current?.update());
+  useEffect(() => {
+    const next = focusAgent ? zoneTargets[focusAgent] : [0, 1.05, 0];
+    desiredTarget.current.set(next[0], next[1], next[2]);
+  }, [focusAgent]);
+  useFrame(() => {
+    const instance = controls.current;
+    if (!instance) return;
+    instance.target.lerp(desiredTarget.current, 0.045);
+    const desiredCamera = desiredTarget.current.clone().add(cameraOffset.current);
+    camera.position.lerp(desiredCamera, 0.045);
+    instance.update();
+  });
   return null;
 }
 
@@ -55,12 +76,12 @@ function ZoneBackdrop({ agentId }: { agentId: AgentId }) {
   );
 }
 
-function Workstation({ position, rotation = 0, agentId, onSelect }: {
+function ActivityBeacon() {\n  const beacon = useRef<Mesh>(null);\n  useFrame((state) => {\n    if (!beacon.current) return;\n    const pulse = 1 + Math.sin(state.clock.elapsedTime * 2.1) * 0.13;\n    beacon.current.scale.setScalar(pulse);\n  });\n  return (\n    <mesh ref={beacon} position={[0, 2.05, 0.1]}>\n      <sphereGeometry args={[0.065, 12, 10]} />\n      <meshBasicMaterial color="#b99a68" />\n    </mesh>\n  );\n}\n\nfunction Workstation({ position, rotation = 0, agentId, onSelect }: {
   position: [number, number, number]; rotation?: number; agentId: AgentId; onSelect: (id: AgentId) => void;
 }) {
   return (
     <group position={position} rotation={[0, rotation, 0]} onClick={(event) => { event.stopPropagation(); onSelect(agentId); }}>
-      <ZoneBackdrop agentId={agentId} />
+      <ZoneBackdrop agentId={agentId} />\n      <ActivityBeacon />
       <mesh position={[0, 0.08, 0]} receiveShadow>
         <boxGeometry args={[2.55, 0.12, 1.65]} />
         <meshStandardMaterial color={agentId === "market" || agentId === "research" ? "#1d3448" : agentId === "risk" ? "#3b3027" : "#26313d"} metalness={0.58} roughness={0.42} />
@@ -127,7 +148,7 @@ function Room({ onSelect }: { onSelect: (id: AgentId) => void }) {
   );
 }
 
-export default function WorldCanvas({ onSelect }: { onSelect: (id: AgentId) => void }) {
+export default function WorldCanvas({ onSelect, focusAgent }: { onSelect: (id: AgentId) => void; focusAgent: AgentId | null }) {
   return (
     <Canvas dpr={[1, 1.35]} camera={{ position: [10, 7.2, 12], fov: 39 }} gl={{ antialias: true, alpha: false }} fallback={<div className="scene-fallback">3D VIEW IS NOT AVAILABLE ON THIS DEVICE</div>} onCreated={({ gl }) => gl.setClearColor("#080e18", 1)}>
       <ambientLight intensity={0.72} />
@@ -136,7 +157,7 @@ export default function WorldCanvas({ onSelect }: { onSelect: (id: AgentId) => v
       <pointLight position={[-5, 3, -4]} intensity={18} color="#426b91" distance={18} />
       <pointLight position={[5, 3, 4]} intensity={12} color="#a17c49" distance={14} />
       <Room onSelect={onSelect} />
-      <NavigationControls />
+      <NavigationControls focusAgent={focusAgent} />
     </Canvas>
   );
 }
