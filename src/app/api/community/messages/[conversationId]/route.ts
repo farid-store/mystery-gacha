@@ -42,7 +42,9 @@ export async function POST(req: Request, context: { params: Promise<{ conversati
         else tx.update(ref, { status: "rejected", rejectedAt: new Date().toISOString() });
         return { status: action === "accept" ? "accepted" : "rejected" };
       }
-      tx.update(ref, { unreadByUid: { ...(data.unreadByUid ?? {}), [user.uid]: 0 }, ["lastReadAt." + user.uid]: new Date().toISOString() });
+      if (Number(data.unreadByUid?.[user.uid] ?? 0) > 0) {
+        tx.update(ref, { unreadByUid: { ...(data.unreadByUid ?? {}), [user.uid]: 0 }, ["lastReadAt." + user.uid]: new Date().toISOString() });
+      }
       return { status: data.status ?? "pending" };
     });
     return Response.json({ ok: true, ...result });
