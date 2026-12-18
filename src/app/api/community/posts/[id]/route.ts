@@ -68,6 +68,21 @@ export async function POST(req: Request, ctx: Ctx) {
   } catch (e) { return handleError(e); }
 }
 
+
+export async function PUT(req: Request, ctx: Ctx) {
+  try {
+    const user = await requireUser(req), { id } = await ctx.params, body = await readJson(req);
+    const text = str(body.body, 3000, "Isi postingan");
+    const type = oneOf(body.type, ["post","setup","article","discussion"] as const, "Jenis postingan");
+    const db = adminDb(), ref = db.collection("communityPosts").doc(id), snap = await ref.get();
+    if (!snap.exists || snap.data()?.status !== "active") return new Response("Postingan tidak ditemukan.", {status:404});
+    if (snap.data()?.authorUid !== user.uid) return new Response("Anda hanya dapat mengedit postingan sendiri.", {status:403});
+    if (snap.data()?.sharedPostId) return new Response("Postingan bagikan tidak dapat diedit.", {status:400});
+    await ref.update({body:text,type,updatedAt:new Date().toISOString()});
+    return Response.json({ok:true});
+  } catch(e) { return handleError(e); }
+}
+
 export async function DELETE(req: Request, ctx: Ctx) {
   try {
     const user = await requireUser(req), { id } = await ctx.params, db = adminDb();
