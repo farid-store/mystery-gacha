@@ -414,7 +414,6 @@ export default function HomePage() {
               </span>
             </span>
           </Link>
-        </div>
       </section>
 
       <section className="gb-section">
