@@ -206,6 +206,8 @@ export default function HomePage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [viewAs, setViewAs] = useState<ViewAs>("");
   const [mobileLevel, setMobileLevel] = useState<LevelKey>("member");
+  const [toolSlide, setToolSlide] = useState(0);
+  const [toolPaused, setToolPaused] = useState(false);
 
   useEffect(() => {
     setViewAs(getViewAs());
@@ -242,6 +244,12 @@ export default function HomePage() {
       : LEVEL_RANK[level];
 
   const tools = MODULES.filter((m) => m.ready);
+
+  useEffect(() => {
+    if (toolPaused || tools.length < 2) return;
+    const timer = window.setInterval(() => setToolSlide((current) => (current + 1) % tools.length), 4500);
+    return () => window.clearInterval(timer);
+  }, [toolPaused, tools.length]);
 
   return (
     <div
@@ -331,54 +339,56 @@ export default function HomePage() {
             Alat trading mengikuti level akun. PDF Learning Module memiliki jalur akses tersendiri.
           </p>
         </div>
-        <div className="gb-grid-tools">
-          {tools.map((m) => {
-            const need = levelInfo(m.minLevel);
-            const locked = LEVEL_RANK[m.minLevel] > effectiveRank;
-            const targetHref = !locked
-              ? getUnlockedToolHref(m.key)
-              : !user
-                ? "/terminal"
-                : need.key === "verified"
-                  ? "/partner"
-                  : "/member";
-
-            return (
-              <Link
-                key={m.key}
-                href={targetHref}
-                className={`gb-feature${locked ? " is-locked" : ""}`}
-                style={{
-                  backgroundColor: "#1C2024",
-                  borderColor: "rgba(197, 164, 109, 0.16)",
-                  ...(locked ? { opacity: 0.78 } : {}),
-                }}
-              >
-                <span className="gb-feature-icon" style={{ color: "#C5A46D" }}>
-                  <Icon name={locked ? "lock" : m.iconName} size={24} />
-                </span>
-                <h3>{m.title}</h3>
-                <p style={{ color: "#A5A7A8" }}>{m.desc}</p>
-                <span className="gb-feature-foot">
-                  <span className="gb-feature-meta">
-                    <LevelBadge level={need.key} size={14} />
-                    <span className="gb-muted">
-                      {!locked
-                        ? need.key === "member"
-                          ? "Gratis"
-                          : "Terbuka"
-                        : !user
-                          ? "Masuk untuk akses"
-                          : `Butuh level ${need.name}`}
+        <div className="gb-home-tool-carousel"
+          onMouseEnter={() => setToolPaused(true)} onMouseLeave={() => setToolPaused(false)}
+          onFocusCapture={() => setToolPaused(true)}
+          onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setToolPaused(false); }}
+          onTouchStart={(event) => { setToolPaused(true); (event.currentTarget as HTMLDivElement).dataset.touchX = String(event.touches[0]?.clientX ?? ""); }}
+          onTouchEnd={(event) => {
+            const startX = Number((event.currentTarget as HTMLDivElement).dataset.touchX);
+            const endX = event.changedTouches[0]?.clientX;
+            if (Number.isFinite(startX) && typeof endX === "number" && Math.abs(endX - startX) > 36) {
+              setToolSlide((current) => (current + (endX < startX ? 1 : -1) + tools.length) % tools.length);
+            }
+            setToolPaused(false);
+          }}>
+          <div className="gb-home-tool-window">
+            {tools.map((m, index) => {
+              const need = levelInfo(m.minLevel);
+              const locked = LEVEL_RANK[m.minLevel] > effectiveRank;
+              const targetHref = !locked
+                ? getUnlockedToolHref(m.key)
+                : !user ? "/terminal" : need.key === "verified" ? "/partner" : "/member";
+              return (
+                <Link key={m.key} href={targetHref}
+                  className={`gb-feature gb-home-tool-slide${index === toolSlide ? " is-active" : ""}`}
+                  aria-hidden={index !== toolSlide}
+                  tabIndex={index === toolSlide ? 0 : -1}
+                  style={{ backgroundColor: "#1C2024", borderColor: "rgba(197, 164, 109, 0.16)", ...(locked ? { opacity: 0.78 } : {}) }}>
+                  <span className="gb-feature-icon" style={{ color: "#C5A46D" }}>
+                    <Icon name={locked ? "lock" : m.iconName} size={24} />
+                  </span>
+                  <div className="gb-home-tool-title"><h3>{m.title}</h3><span>{index + 1} / {tools.length}</span></div>
+                  <p style={{ color: "#A5A7A8" }}>{m.desc}</p>
+                  <span className="gb-feature-foot">
+                    <span className="gb-feature-meta">
+                      <LevelBadge level={need.key} size={14} />
+                      <span className="gb-muted">{!locked ? (need.key === "member" ? "Gratis" : "Terbuka") : !user ? "Masuk untuk akses" : `Butuh level ${need.name}`}</span>
                     </span>
+                    <span className="gb-feature-arrow" aria-hidden="true"><Icon name={locked ? "lock" : "arrow-right"} size={16} /></span>
                   </span>
-                  <span className="gb-feature-arrow" aria-hidden="true">
-                    <Icon name={locked ? "lock" : "arrow-right"} size={16} />
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
+                </Link>
+              );
+            })}
+          </div>
+          <div className="gb-home-tool-controls">
+            <button type="button" aria-label="Alat sebelumnya" onClick={() => setToolSlide((toolSlide - 1 + tools.length) % tools.length)}>‹</button>
+            <div className="gb-home-tool-dots">
+              {tools.map((m, index) => <button key={m.key} type="button" aria-label={`Alat ${index + 1}: ${m.title}`} aria-current={toolSlide === index ? "true" : undefined} className={toolSlide === index ? "is-active" : ""} onClick={() => setToolSlide(index)} />)}
+            </div>
+            <button type="button" aria-label="Alat berikutnya" onClick={() => setToolSlide((toolSlide + 1) % tools.length)}>›</button>
+          </div>
+        </div>
           <Link
             href="/pdf-module"
             className="gb-feature gb-learning-feature"
