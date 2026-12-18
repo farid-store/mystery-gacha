@@ -1185,3 +1185,5 @@ body:has(.community-subpage) .gb-tabbar {
  .community-chat-composer { align-items:stretch; flex-direction:column; }
  .community-chat-composer .btn { width:100%; }
 }
+
+.community-nav-unread { display:inline-grid; place-items:center; min-width:17px; height:17px; margin-left:auto; padding:0 4px; border-radius:99px; background:#b3121f; color:#fff; font-size:9px; font-weight:850; line-height:1; }
