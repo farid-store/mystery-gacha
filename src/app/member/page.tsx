@@ -64,28 +64,38 @@ export default function MemberPage() {
 
   const load = useCallback(async () => {
     if (!user) return;
-    try {
-      const [m, s, pdf, notifications, support, activity, redemptionsData] = await Promise.all([
-        apiFetch<Me>(user, "/api/member/me"),
-        apiFetch<{ items: Sub[] }>(user, "/api/member/ib"),
-        apiFetch<{ access: PdfAccess; items: PdfItem[] }>(user, "/api/member/pdf"),
-        apiFetch<{ unread: number; items: Notice[] }>(user, "/api/notifications"),
-        apiFetch<{ items: SupportTicket[] }>(user, "/api/member/support"),
-        apiFetch<{ items: RewardActivity[] }>(user, "/api/gacha/history"),
-        apiFetch<{ items: Redemption[] }>(user, "/api/redemptions"),
-      ]);
-      setMe(m);
-      setSubs(s.items);
-      setPdfAccess(pdf.access);
-      setPdfItems(pdf.items);
-      setUnread(notifications.unread);
-      setRecentNotifications(notifications.items.slice(0, 3));
-      setSupportTickets(support.items);
-      setRewardActivity(activity.items.slice(0, 3));
-      setRedemptions(redemptionsData.items.filter((r) => r.claimed).sort((a, b) => String(b.claimed?.claimedAt).localeCompare(String(a.claimed?.claimedAt))).slice(0, 3));
-    } catch (e) {
-      toast((e as Error).message, "err");
-    }
+    // Keep the membership/level request independent: an unrelated widget failure
+    // must never hide the user's actual VIP or Verified status.
+    const results = await Promise.allSettled([
+      apiFetch<Me>(user, "/api/member/me"),
+      apiFetch<{ items: Sub[] }>(user, "/api/member/ib"),
+      apiFetch<{ access: PdfAccess; items: PdfItem[] }>(user, "/api/member/pdf"),
+      apiFetch<{ unread: number; items: Notice[] }>(user, "/api/notifications"),
+      apiFetch<{ items: SupportTicket[] }>(user, "/api/member/support"),
+      apiFetch<{ items: RewardActivity[] }>(user, "/api/gacha/history"),
+      apiFetch<{ items: Redemption[] }>(user, "/api/redemptions"),
+    ]);
+
+    const failed: string[] = [];
+    const [m, s, pdf, notifications, support, activity, redemptionsData] = results;
+    if (m.status === "fulfilled") setMe(m.value);
+    else { failed.push("level akun"); console.error("[member] gagal memuat level akun", m.reason); }
+    if (s.status === "fulfilled") setSubs(s.value.items);
+    else { failed.push("riwayat verifikasi"); console.error("[member] gagal memuat verifikasi", s.reason); }
+    if (pdf.status === "fulfilled") { setPdfAccess(pdf.value.access); setPdfItems(pdf.value.items); }
+    else { failed.push("PDF Module"); console.error("[member] gagal memuat PDF", pdf.reason); }
+    if (notifications.status === "fulfilled") {
+      setUnread(notifications.value.unread);
+      setRecentNotifications(notifications.value.items.slice(0, 3));
+    } else { failed.push("notifikasi"); console.error("[member] gagal memuat notifikasi", notifications.reason); }
+    if (support.status === "fulfilled") setSupportTickets(support.value.items);
+    else { failed.push("support"); console.error("[member] gagal memuat support", support.reason); }
+    if (activity.status === "fulfilled") setRewardActivity(activity.value.items.slice(0, 3));
+    else { failed.push("aktivitas reward"); console.error("[member] gagal memuat reward", activity.reason); }
+    if (redemptionsData.status === "fulfilled") {
+      setRedemptions(redemptionsData.value.items.filter((r) => r.claimed).sort((a, b) => String(b.claimed?.claimedAt).localeCompare(String(a.claimed?.claimedAt))).slice(0, 3));
+    } else { failed.push("riwayat penukaran"); console.error("[member] gagal memuat penukaran", redemptionsData.reason); }
+    if (failed.length) toast(`Sebagian data akun gagal dimuat: ${failed.join(", ")}. Coba muat ulang.`, "err");
   }, [user, toast]);
 
   useEffect(() => {
