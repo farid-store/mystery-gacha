@@ -304,6 +304,37 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     </style>`;
     output = output.replace("</head>", focusedToolPolish + "</head>");
   }
+  // Konsistensi visual untuk seluruh alat yang memakai runtime akun bersama.
+  // CSS dibatasi ke view alat; struktur, ID, event, dan data runtime tetap utuh.
+  if (mod.pageKey === "akun" && mod.key !== "account-dashboard") {
+    const accountToolPolish = `<style id="gb-account-tool-polish">
+      .app>.layout .view .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 12px}
+      .app>.layout .view .section-head h2{font:650 15px/1.35 "DM Sans",system-ui,sans-serif;letter-spacing:-.015em;color:#e7edf6}
+      .app>.layout .view .section-head p{max-width:920px;font:400 11px/1.6 "DM Sans",system-ui,sans-serif;color:#91a0b4}
+      .app>.layout .view .card,.app>.layout .view .table-card{border:1px solid rgba(148,163,184,.13);border-radius:12px;box-shadow:0 7px 22px rgba(0,0,0,.12);min-width:0}
+      .app>.layout .view .panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+      .app>.layout .view .panel-title h3{font:650 12px/1.4 "DM Sans",system-ui,sans-serif;letter-spacing:.01em}
+      .app>.layout .view .grid2,.app>.layout .view .grid3{gap:12px;min-width:0}
+      .app>.layout .view .table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border-radius:9px}
+      .app>.layout .view table{border-collapse:separate;border-spacing:0;min-width:620px}
+      .app>.layout .view th{font:650 10px/1.4 "DM Sans",system-ui,sans-serif;letter-spacing:.035em;text-transform:uppercase;color:#91a0b4}
+      .app>.layout .view td{font:500 11px/1.5 "DM Sans",system-ui,sans-serif}
+      .app>.layout .view input,.app>.layout .view select,.app>.layout .view textarea{min-width:0;max-width:100%;font-family:"DM Sans",system-ui,sans-serif}
+      .app>.layout .view button{font-family:"DM Sans",system-ui,sans-serif}
+      .app>.layout .view .note{line-height:1.6}
+      @media(min-width:1100px){
+        .app>.layout .view .section-head h2{font-size:16px}
+        .app>.layout .view .card,.app>.layout .view .table-card{border-radius:13px}
+      }
+      @media(max-width:760px){
+        .app>.layout .view .section-head{margin:14px 0 9px;align-items:flex-start}
+        .app>.layout .view .card,.app>.layout .view .table-card{border-radius:10px}
+        .app>.layout .view .grid2,.app>.layout .view .grid3{gap:9px}
+        .app>.layout .view table{min-width:560px}
+      }
+    </style>`;
+    output = output.replace("</head>", accountToolPolish + "</head>");
+  }
   // Memindahkan komponen overview ke alat pemiliknya. Node DOM asli dipindahkan
   // (bukan diduplikasi) agar ID, listener, dan updater runtime tetap terhubung.
   const relocationScripts: Record<string, string> = {
