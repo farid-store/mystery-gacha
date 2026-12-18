@@ -11,6 +11,7 @@ export async function GET(req: Request) {
     const name = (user.name as string | undefined) ?? undefined;
     const d = await touchMember({ uid: user.uid, email: user.email, name });
 
+    const level = effectiveLevel(d);
     const expiry = typeof d.levelExpiresAt === "string" ? d.levelExpiresAt : null;
     if (d.level === "vip" && expiry) {
       const remaining = new Date(expiry).getTime() - Date.now();
@@ -19,27 +20,39 @@ export async function GET(req: Request) {
       else if (remaining <= 3 * 86400000) await notifyUser({ userId: user.uid, title: "VIP segera berakhir", body: "Masa berlaku VIP Anda akan berakhir dalam 3 hari atau kurang.", category: "membership_vip", deepLink: "/member", notificationId: `vip_expiry_${user.uid}_${expiryKey}` });
     }
 
-    const snap = await adminDb()
-      .collection("ibSubmissions")
-      .where("userId", "==", user.uid)
-      .limit(30)
-      .get();
+    // Ancillary widgets must not turn a valid membership profile into HTTP 500.
     let pending = 0;
     let approved = 0;
-    for (const s of snap.docs) {
-      const st = s.data().status;
-      if (st === "pending") pending++;
-      else if (st === "approved") approved++;
+    try {
+      const snap = await adminDb()
+        .collection("ibSubmissions")
+        .where("userId", "==", user.uid)
+        .limit(30)
+        .get();
+      for (const s of snap.docs) {
+        const st = s.data().status;
+        if (st === "pending") pending++;
+        else if (st === "approved") approved++;
+      }
+    } catch (error) {
+      console.error("[member/me] gagal memuat ringkasan IB", error);
+    }
+
+    let moderator = false;
+    try {
+      moderator = await isModerator(user);
+    } catch (error) {
+      console.error("[member/me] gagal memeriksa role moderator", error);
     }
 
     return Response.json({
       uid: user.uid,
       email: user.email ?? null,
       name: name ?? null,
-      level: effectiveLevel(d),
+      level,
       levelExpiresAt: (d.levelExpiresAt as string | null) ?? null,
       isAdmin: isSuperAdmin(user),
-      isModerator: await isModerator(user),
+      isModerator: moderator,
       credits: typeof d.credits === "number" ? d.credits : 0,
       ib: { pending, approved },
     });
