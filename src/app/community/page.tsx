@@ -29,6 +29,7 @@ export default function CommunityPage() {
           <Link className="community-nav-item active" href="/community"><Icon name="home" size={19}/> <span>Beranda</span></Link>
           <Link className="community-nav-item" href="/community/discover"><Icon name="search" size={19}/> <span>Temukan trader</span></Link>
           <Link className="community-nav-item" href="/community/requests"><Icon name="users" size={19}/> <span>Koneksi & permintaan</span></Link>
+          <Link className="community-nav-item" href="/community/profile"><Icon name="user" size={19}/> <span>Profil saya</span></Link>
           <Link className="community-nav-item" href="/community/settings"><Icon name="sliders" size={19}/> <span>Pengaturan sosial</span></Link>
           <div className="community-nav-divider"/>
           <Link className="community-nav-item" href="/"><Icon name="home" size={19}/> <span>Kembali ke website</span></Link>
