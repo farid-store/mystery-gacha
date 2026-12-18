@@ -91,8 +91,8 @@ export default function VipIndicatorPage() {
           style={{
             boxSizing: "border-box",
             width: "100%",
-            background: "linear-gradient(180deg, #16191D 0%, #101214 100%)",
-            border: "1px solid rgba(197, 164, 109, 0.28)",
+            background: "linear-gradient(180deg, #111b2a 0%, #0b1220 100%)",
+            border: "1px solid rgba(214, 177, 95, 0.28)",
             borderRadius: 18,
             padding: 24,
           }}
@@ -101,10 +101,10 @@ export default function VipIndicatorPage() {
             <Icon name="lock" size={20} />
             <LevelBadge level={minLevel} size={15} />
           </div>
-          <h2 style={{ margin: "0 0 8px", fontSize: 20, color: "#F2EFE8" }}>
+          <h2 style={{ margin: "0 0 8px", fontSize: 20, color: "#e7edf6" }}>
             Akses Terkunci — Level {levelInfo(minLevel).name}
           </h2>
-          <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "#A5A7A8", lineHeight: 1.6 }}>
+          <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "#91a0b4", lineHeight: 1.6 }}>
             Level akun Anda saat ini adalah <b>{levelInfo(effectiveLevel).name}</b>.
             Tautan dan aktivasi indikator <b>Golden Zone Confluence [SMC · OTE · FVG]</b>{" "}
             hanya terbuka mulai level {levelInfo(minLevel).name}.
