@@ -160,3 +160,5 @@ h1 em, h2 em { color: var(--gold); font-family: Georgia, serif; font-weight: 400
   .chat-messages { max-height: 115px; }
   .chat-message p { font-size: 9px; }
 }
+
+.area-card:focus-visible, .agent-close:focus-visible, .chat-form button:focus-visible, .chat-form input:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
