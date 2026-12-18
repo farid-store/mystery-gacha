@@ -1,7 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, handleError } from "@/lib/auth/server";
-import { readJson, str } from "@/lib/validate";
+import { readJson, str, oneOf } from "@/lib/validate";
 import { notifyUser } from "@/lib/server/notifications";
 
 export const dynamic = "force-dynamic";
