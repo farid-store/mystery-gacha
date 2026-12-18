@@ -227,6 +227,7 @@ export default function HomePage() {
     apiFetch<{ level: LevelKey; isAdmin: boolean }>(user, "/api/member/me")
       .then((m) => {
         setLevel(m.level);
+        setMobileLevel(m.level);
         setIsAdmin(m.isAdmin);
       })
       .catch(() => {});
