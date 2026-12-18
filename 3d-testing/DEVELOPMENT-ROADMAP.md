@@ -18,9 +18,9 @@
 - [ ] Verify local install, typecheck, dev server, and production build.
 
 ## Phase 3 — 3D world
-- [ ] Build the central lobby as a navigable environment.
+- [x] Build the first central command-room environment prototype.
 - [ ] Build the first set of work areas.
-- [ ] Add lighting, materials, camera, and environmental details.
+- [x] Add initial lighting, materials, room structure, and orbital camera controls.
 - [ ] Add responsive and low-performance fallbacks.
 
 ## Phase 4 — Agents and interactions
