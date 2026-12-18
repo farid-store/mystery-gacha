@@ -237,6 +237,73 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     </style>`;
     output = output.replace("</head>", standaloneToolView + "</head>");
   }
+  // Polesan komposisi khusus alat mandiri. Hanya CSS; tidak menyentuh DOM,
+  // handler, kalkulasi, sumber data, atau integrasi masing-masing modul.
+  if (mod.key === "backtest" || mod.key === "qdom" || mod.key === "terminal") {
+    const focusedToolPolish = `<style id="gb-focused-tool-polish">
+      .app>.layout{width:min(calc(100% - 40px),1600px);margin:18px auto 34px}
+      .app>.layout .card{border-color:rgba(148,163,184,.14);box-shadow:0 8px 26px rgba(0,0,0,.13)}
+      .app>.layout .section-head{margin:8px 0 14px}
+      .app>.layout .section-head h2{font-size:17px;letter-spacing:-.02em}
+      .app>.layout .section-head p{max-width:900px;font-size:12px;line-height:1.65}
+      /* Backtest: chart first, compact ticket beside it, grouped setup fields. */
+      #view-backtest .bt-data{margin-bottom:14px}
+      #view-backtest .bt-form-data{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+      #view-backtest .bt-form-data label{min-width:0}
+      #view-backtest .bt-form-data .bt-src-bin,
+      #view-backtest .bt-form-data .bt-src-csv{min-width:0}
+      #view-backtest .bt-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,340px);align-items:start;gap:14px}
+      #view-backtest #btCard{min-width:0}
+      #view-backtest .bt-side,#view-backtest .bt-ticket{min-width:0}
+      #view-backtest .table-card{overflow:hidden}
+      #view-backtest .table-scroll{border-radius:9px}
+      #view-backtest .panel-title{gap:10px;flex-wrap:wrap}
+      /* Quantum DOM: two market workspaces remain equal and never squeeze each other. */
+      #view-qdom .qd-dualwrap{display:flex;flex-direction:column;gap:14px;min-width:0}
+      #view-qdom #qmcBar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 16px}
+      #view-qdom .qmc-t small,#view-qdom .qs-t small{max-width:980px;line-height:1.55}
+      #view-qdom .qmc-row{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+      #view-qdom #qsPreset{padding:14px 16px}
+      #view-qdom .qs-ph{display:grid;grid-template-columns:minmax(200px,1fr) minmax(300px,1.2fr) auto;align-items:center;gap:14px}
+      #view-qdom .qs-pbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      #view-qdom #qsTop{padding:15px}
+      #view-qdom .qs-h{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+      #view-qdom .qs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      #view-qdom .qd-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
+      #view-qdom .qd-inst{min-width:0;max-width:100%;overflow:hidden}
+      #view-qdom .qd-head{padding:13px 14px}
+      #view-qdom .qd-ctrls{gap:9px}
+      #view-qdom .qd-cg{min-width:0}
+      #view-qdom .qd-below{margin-top:12px}
+      /* Terminal chart: prioritize usable viewport instead of oversized fixed height. */
+      #view-terminal iframe#terminalFrame{height:calc(100vh - 170px)!important;min-height:680px!important}
+      @media(max-width:1100px){
+        .app>.layout{width:calc(100% - 28px)}
+        #view-backtest .bt-main{grid-template-columns:minmax(0,1fr) 290px}
+        #view-qdom .qs-ph{grid-template-columns:minmax(0,1fr) minmax(280px,1.2fr)}
+        #view-qdom .qs-pmode{grid-column:1/-1;justify-self:end}
+      }
+      @media(max-width:760px){
+        .app>.layout{width:calc(100% - 16px);margin:8px auto 20px}
+        .app>.layout .section-head h2{font-size:15px}
+        #view-backtest .bt-form-data{grid-template-columns:repeat(2,minmax(0,1fr))}
+        #view-backtest .bt-main{grid-template-columns:minmax(0,1fr);gap:10px}
+        #view-qdom #qmcBar{grid-template-columns:minmax(0,1fr);gap:10px}
+        #view-qdom .qmc-row{justify-content:flex-start}
+        #view-qdom .qs-ph{grid-template-columns:minmax(0,1fr);gap:10px}
+        #view-qdom .qs-pmode{grid-column:auto;justify-self:start}
+        #view-qdom .qs-grid,#view-qdom .qd-duo{grid-template-columns:minmax(0,1fr)}
+        #view-qdom #qsTop{padding:11px}
+        #view-terminal iframe#terminalFrame{height:72vh!important;min-height:520px!important}
+      }
+      @media(max-width:440px){
+        #view-backtest .bt-form-data{grid-template-columns:minmax(0,1fr)}
+        #view-qdom .qs-pbtns{grid-template-columns:minmax(0,1fr)}
+        #view-qdom .qd-ctrls{gap:7px}
+      }
+    </style>`;
+    output = output.replace("</head>", focusedToolPolish + "</head>");
+  }
   // Memindahkan komponen overview ke alat pemiliknya. Node DOM asli dipindahkan
   // (bukan diduplikasi) agar ID, listener, dan updater runtime tetap terhubung.
   const relocationScripts: Record<string, string> = {
