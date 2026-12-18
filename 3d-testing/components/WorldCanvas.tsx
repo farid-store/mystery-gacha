@@ -30,6 +30,14 @@ function Workstation({ position, rotation = 0, agentId, onSelect }: {
 }) {
   return (
     <group position={position} rotation={[0, rotation, 0]} onClick={(event) => { event.stopPropagation(); onSelect(agentId); }}>
+      <mesh position={[0, 0.08, 0]} receiveShadow>
+        <boxGeometry args={[2.55, 0.12, 1.65]} />
+        <meshStandardMaterial color={agentId === "market" || agentId === "research" ? "#1d3448" : agentId === "risk" ? "#3b3027" : "#26313d"} metalness={0.58} roughness={0.42} />
+      </mesh>
+      <mesh position={[0, 0.15, 0.77]}>
+        <boxGeometry args={[1.9, 0.025, 0.035]} />
+        <meshBasicMaterial color={agentId === "market" || agentId === "research" ? "#6e9bb9" : agentId === "risk" ? "#c49a64" : "#8d9aab"} />
+      </mesh>
       <mesh position={[0, 0.78, 0]} castShadow>
         <boxGeometry args={[2.1, 0.12, 0.92]} />
         <meshStandardMaterial color="#253547" metalness={0.68} roughness={0.34} />
