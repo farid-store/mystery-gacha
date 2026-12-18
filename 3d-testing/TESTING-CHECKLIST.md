@@ -19,6 +19,8 @@
 - [x] Basic orbit camera controls are implemented (browser verification pending).
 - [x] Six workstation objects are clickable and expose agent profile feedback.
 - [x] Agent panels open from 3D workstations and destination cards, and close correctly.
+- [x] Local conversation preview accepts input and displays clearly labelled sample responses.
+- [ ] Verify conversation input, scrolling, and responsive layout in a browser.
 
 ## Compatibility and performance
 - [ ] Chrome desktop.
