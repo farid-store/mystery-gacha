@@ -19,14 +19,14 @@
 
 ## Phase 3 — 3D world
 - [x] Build the first central command-room environment prototype.
-- [ ] Build the first set of work areas.
+- [x] Add six workstation zones with differentiated base materials and accent strips; separate architectural rooms remain future work.
 - [x] Add initial lighting, materials, room structure, and orbital camera controls.
 - [ ] Add responsive and low-performance fallbacks.
 
 ## Phase 4 — Agents and interactions
 - [x] Add six agent identities and workstation placements.
 - [x] Add click interactions for 3D workstations and destination cards.
-- [x] Add contextual agent profile panels.\n- [ ] Add demo conversations (AI is not connected).
+- [x] Add contextual agent profile panels.\n- [ ] Add local demo conversations (AI is not connected).
 - [ ] Add navigation, transitions, and help cues.
 
 ## Phase 5 — Quality and performance
