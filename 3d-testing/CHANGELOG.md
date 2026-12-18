@@ -16,3 +16,8 @@ All notable changes to the isolated Golden Break 3D Zone prototype are recorded 
 - Added responsive agent detail panel with explicit prototype / not-connected status.
 - Made destination cards selectable and added active-state styling.
 - AI services, chat, live market data, and member authentication remain intentionally disconnected.
+
+## 0.3.0 — Workstation zone identity
+- Added distinct workstation base platforms and restrained accent strips to help visually distinguish specialist stations.
+- Kept all changes inside the standalone 3D project folder.
+- No live AI, account data, or market-data services were connected.
