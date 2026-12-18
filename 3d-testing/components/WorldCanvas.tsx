@@ -25,11 +25,42 @@ function NavigationControls() {
   return null;
 }
 
+function ZoneBackdrop({ agentId }: { agentId: AgentId }) {
+  const palette: Record<AgentId, { accent: string; panel: string; bars: number[] }> = {
+    market: { accent: "#6e9bb9", panel: "#172b3d", bars: [0.42, 0.78, 0.58, 1.02, 0.7] },
+    research: { accent: "#8c9eb2", panel: "#202c3a", bars: [0.34, 0.48, 0.88, 0.62, 0.96] },
+    strategy: { accent: "#b99a68", panel: "#292a2b", bars: [0.7, 0.7, 0.7, 0.7, 0.7] },
+    risk: { accent: "#c49a64", panel: "#30271f", bars: [0.9, 0.62, 0.44, 0.3, 0.22] },
+    education: { accent: "#9ba9b7", panel: "#202d38", bars: [0.28, 0.48, 0.68, 0.88, 1.08] },
+    lounge: { accent: "#a9a08e", panel: "#252b31", bars: [0.48, 0.82, 0.48, 0.82, 0.48] },
+  };
+  const style = palette[agentId];
+  return (
+    <group position={[0, 0, -1.02]}>
+      <mesh position={[0, 1.55, 0]}><boxGeometry args={[2.48, 2.55, 0.12]} /><meshStandardMaterial color={style.panel} metalness={0.58} roughness={0.38} /></mesh>
+      <mesh position={[0, 2.82, 0.07]}><boxGeometry args={[2.48, 0.045, 0.035]} /><meshBasicMaterial color={style.accent} /></mesh>
+      <mesh position={[-1.12, 1.55, 0.075]}><boxGeometry args={[0.025, 2.25, 0.025]} /><meshBasicMaterial color={style.accent} transparent opacity={0.72} /></mesh>
+      <mesh position={[0, 2.42, 0.085]}><boxGeometry args={[1.72, 0.035, 0.025]} /><meshBasicMaterial color={style.accent} transparent opacity={0.7} /></mesh>
+      {style.bars.map((height, index) => (
+        <mesh key={index} position={[-0.72 + index * 0.36, 1.02 + height / 2, 0.09]}>
+          <boxGeometry args={[0.13, height, 0.035]} />
+          <meshStandardMaterial color={style.accent} emissive={style.accent} emissiveIntensity={0.12} metalness={0.35} roughness={0.45} />
+        </mesh>
+      ))}
+      <mesh position={[0.72, 1.02, 0.09]}><torusGeometry args={[0.25, 0.035, 7, 32]} /><meshBasicMaterial color={style.accent} /></mesh>
+      <mesh position={[0.72, 1.02, 0.105]}><circleGeometry args={[0.12, 24]} /><meshBasicMaterial color={style.panel} /></mesh>
+      <mesh position={[0, 0.35, 0.09]}><boxGeometry args={[1.7, 0.035, 0.025]} /><meshBasicMaterial color={style.accent} transparent opacity={0.5} /></mesh>
+      <mesh position={[0, 0.22, 0.09]}><boxGeometry args={[1.1, 0.025, 0.025]} /><meshBasicMaterial color="#8291a0" transparent opacity={0.5} /></mesh>
+    </group>
+  );
+}
+
 function Workstation({ position, rotation = 0, agentId, onSelect }: {
   position: [number, number, number]; rotation?: number; agentId: AgentId; onSelect: (id: AgentId) => void;
 }) {
   return (
-    <group position={position} rotation={[0, rotation, 0]} onClick={(event) => { event.stopPropagation(); onSelect(agentId); }}>
+    <group position={position} rotation={[0, rotation, 0]} onClick={(event) =>
+      <ZoneBackdrop agentId={agentId} /> { event.stopPropagation(); onSelect(agentId); }}>
       <mesh position={[0, 0.08, 0]} receiveShadow>
         <boxGeometry args={[2.55, 0.12, 1.65]} />
         <meshStandardMaterial color={agentId === "market" || agentId === "research" ? "#1d3448" : agentId === "risk" ? "#3b3027" : "#26313d"} metalness={0.58} roughness={0.42} />
