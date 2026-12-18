@@ -54,10 +54,16 @@ export async function GET(req: Request, context: { params: Promise<{ username: s
     if (!allowed) {
       return Response.json({ profile: { ...baseProfile, visibility: "private" }, own, followStatus, followers, following, postsCount: activePosts.length, locked: true, posts: [] });
     }
-    const posts = activePosts.slice(0, 30).map(d => {
+    const posts = await Promise.all(activePosts.slice(0, 30).map(async d => {
       const p = d.data();
-      return { id: d.id, body: p.body ?? "", type: p.type ?? "post", createdAt: p.createdAt, likeCount: p.likeCount ?? 0, commentCount: p.commentCount ?? 0, imageKeys: Array.isArray(p.imageKeys) ? p.imageKeys.slice(0, 3) : [] };
-    });
+      const [like, comments] = await Promise.all([
+        d.ref.collection("likes").doc(user.uid).get(),
+        d.ref.collection("comments").orderBy("createdAt", "desc").limit(3).get(),
+      ]);
+      return { id:d.id, body:p.body??"", type:p.type??"post", createdAt:p.createdAt, likeCount:p.likeCount??0, commentCount:p.commentCount??0, liked:like.exists,
+        imageKeys:Array.isArray(p.imageKeys)?p.imageKeys.slice(0,3):[],
+        comments:comments.docs.filter(c=>c.data().moderationStatus!=="hidden").reverse().map(c=>({id:c.id,body:c.data().body??"",nickname:c.data().nickname??"Member"})) };
+    }));
     return Response.json({ profile: baseProfile, own, followStatus, followers, following, postsCount: activePosts.length, locked: false, posts });
   } catch (e) {
     return handleError(e);
