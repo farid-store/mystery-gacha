@@ -372,6 +372,83 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     </script>`;
     output = output.replace("</head>", economicNewsView + "</head>");
   }
+  // Redesign visual lintas alat: hanya CSS dan scope, tanpa mengubah runtime/data.
+  output = output.replace('<div class="app">', '<div class="app" data-gb-tool="' + mod.key + '">');
+  const toolRedesign = \`<style id="gb-tool-redesign">
+    .app[data-gb-tool]{--gb-line:rgba(148,163,184,.15);--gb-muted:#91a0b4;color:#e7edf6;background:#0b1220;font-family:"DM Sans",Inter,system-ui,sans-serif}
+    .app[data-gb-tool] .layout{width:min(calc(100% - 36px),1480px);margin:16px auto 34px;min-width:0}
+    .app[data-gb-tool] .stage,.app[data-gb-tool] #content,.app[data-gb-tool] .view{min-width:0;max-width:100%}
+    .app[data-gb-tool] .gbx-bar{min-height:46px;padding:6px clamp(12px,2vw,24px);background:rgba(9,16,27,.98);border-bottom:1px solid var(--gb-line);box-shadow:0 5px 18px rgba(0,0,0,.16)}
+    .app[data-gb-tool] .gbx-bar b{font:650 12px/1.2 "DM Sans",system-ui,sans-serif;letter-spacing:.07em;color:#e9edf4}
+    .app[data-gb-tool] .gbx-bar a{border-radius:7px;border-color:var(--gb-line);background:#111c2b;color:#b8c5d6;font:600 11px/1 "DM Sans",system-ui,sans-serif}
+    .app[data-gb-tool] .gbx-bar a:hover{border-color:rgba(214,177,95,.4);color:#e8d19b;background:rgba(214,177,95,.06)}
+    .app[data-gb-tool] .hero{min-height:0!important;margin:0 0 16px!important;padding:14px 17px!important;border:1px solid var(--gb-line)!important;border-radius:11px!important;background:linear-gradient(115deg,rgba(20,33,50,.98),rgba(13,22,35,.96))!important;box-shadow:none!important;overflow:hidden}
+    .app[data-gb-tool] .hero-scene{display:none!important}
+    .app[data-gb-tool] .hero-info{position:static!important;max-width:100%!important}
+    .app[data-gb-tool] .hero-info>b{font:700 13px/1.35 "DM Sans",system-ui,sans-serif!important;letter-spacing:.09em;color:#e4c47e!important}
+    .app[data-gb-tool] .hero-info>span{display:block;margin-top:4px;font:400 11px/1.55 "DM Sans",system-ui,sans-serif!important;color:#9eacc0!important}
+    .app[data-gb-tool] .hero-info>em{font:500 9px/1.4 "JetBrains Mono",monospace!important;color:#72839b!important}
+    .app[data-gb-tool] .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:19px 0 10px!important}
+    .app[data-gb-tool] .section-head h2{margin:0;font:650 15px/1.35 "DM Sans",system-ui,sans-serif!important;letter-spacing:.005em;color:#e5ebf4}
+    .app[data-gb-tool] .section-head p{max-width:820px;margin:4px 0 0;font:400 11px/1.55 "DM Sans",system-ui,sans-serif!important;color:var(--gb-muted)}
+    .app[data-gb-tool] .card,.app[data-gb-tool] .table-card,.app[data-gb-tool] .panel{min-width:0;max-width:100%;border:1px solid var(--gb-line);border-radius:11px;background:linear-gradient(155deg,rgba(18,29,44,.98),rgba(13,22,35,.98));box-shadow:0 7px 20px rgba(0,0,0,.10)}
+    .app[data-gb-tool] .panel-title{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+    .app[data-gb-tool] .panel-title h3{margin:0;font:650 12px/1.4 "DM Sans",system-ui,sans-serif;color:#dce5f1}
+    .app[data-gb-tool] .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+    .app[data-gb-tool] .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;min-width:0}
+    .app[data-gb-tool] .ctl,.app[data-gb-tool] .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+    .app[data-gb-tool] input:not([type=checkbox]):not([type=radio]),.app[data-gb-tool] select,.app[data-gb-tool] textarea{min-width:0;max-width:100%;border-color:rgba(148,163,184,.2);border-radius:7px;background:#0b1523;color:#e1e9f4;font:400 11px "DM Sans",system-ui,sans-serif}
+    .app[data-gb-tool] button.btn{min-height:32px;padding:7px 10px;border-radius:7px;font:600 10px/1.2 "DM Sans",system-ui,sans-serif;box-shadow:none}
+    .app[data-gb-tool] button.btn.primary{background:#b99550;border-color:#b99550;color:#101722}
+    .app[data-gb-tool] button.btn.ghost{background:rgba(148,163,184,.06);border-color:var(--gb-line);color:#b9c7d8}
+    .app[data-gb-tool] button.btn:focus-visible,.app[data-gb-tool] input:focus-visible,.app[data-gb-tool] select:focus-visible{outline:2px solid rgba(214,177,95,.65);outline-offset:2px}
+    .app[data-gb-tool] .table-scroll,.app[data-gb-tool] .table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+    .app[data-gb-tool] table{width:100%;border-collapse:separate;border-spacing:0;font-size:10px}
+    .app[data-gb-tool] th{position:sticky;top:0;background:#111d2c;color:#9eacc0;font:650 9px/1.3 "DM Sans",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+    .app[data-gb-tool] td{color:#d5deea;font-size:10px}
+    .app[data-gb-tool] canvas,.app[data-gb-tool] svg,.app[data-gb-tool] iframe{max-width:100%}
+    .app[data-gb-tool] .note{color:#8fa0b6;font-size:10px;line-height:1.55}
+    .app[data-gb-tool] .nav{scrollbar-width:thin;scrollbar-color:#39485d transparent}
+    .app[data-gb-tool] .nav .tab{min-height:34px}
+    .app[data-gb-tool="trade-management"] #view-control .grid2,.app[data-gb-tool="trade-management"] #view-control .grid3{align-items:stretch}
+    .app[data-gb-tool="trade-management"] #view-positions,.app[data-gb-tool="trade-management"] #view-orders,.app[data-gb-tool="trade-management"] #view-history{overflow:hidden}
+    .app[data-gb-tool="performance"] #view-calendar .cal-grid{min-width:0}
+    .app[data-gb-tool="market-analysis"] #view-kl canvas,.app[data-gb-tool="market-analysis"] #view-liq canvas{display:block;width:100%;max-width:100%}
+    .app[data-gb-tool="signal-center"] .sig-tools{display:grid;gap:10px}
+    .app[data-gb-tool="signal-center"] .sig-cards{min-width:0}
+    .app[data-gb-tool="economic-news"] #view-overview #calBody{min-width:0}
+    .app[data-gb-tool="terminal"] #terminalFrame{height:min(78vh,920px)!important;min-height:620px!important;border-radius:9px!important}
+    .app[data-gb-tool="backtest"] .bt-main{min-width:0;gap:12px}
+    .app[data-gb-tool="backtest"] .bt-data,.app[data-gb-tool="backtest"] .btx-card{border-radius:11px}
+    .app[data-gb-tool="backtest"] .bt-form{gap:9px}
+    .app[data-gb-tool="backtest"] .btx-ctl{gap:7px}
+    .app[data-gb-tool="backtest"] .btx-grp{min-width:0}
+    .app[data-gb-tool="qdom"] .qd-dualwrap,.app[data-gb-tool="qdom"] .qs-grid,.app[data-gb-tool="qdom"] .qd-duo{min-width:0;gap:12px}
+    @media(max-width:1000px){.app[data-gb-tool] .layout{width:calc(100% - 24px);margin:12px auto 26px}.app[data-gb-tool] .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.app[data-gb-tool="qdom"] .qd-duo{grid-template-columns:minmax(0,1fr)!important}}
+    @media(max-width:760px){
+      .app[data-gb-tool] .layout{width:calc(100% - 16px);margin:9px auto 20px}
+      .app[data-gb-tool] .hero{margin-bottom:11px!important;padding:11px 12px!important}
+      .app[data-gb-tool] .hero-info>b{font-size:12px!important}
+      .app[data-gb-tool] .hero-info>span{font-size:10px!important}
+      .app[data-gb-tool] .section-head{align-items:flex-start;margin:14px 0 8px!important}
+      .app[data-gb-tool] .section-head h2{font-size:13px!important}
+      .app[data-gb-tool] .section-head p{font-size:10px!important}
+      .app[data-gb-tool] .grid2,.app[data-gb-tool] .grid3{grid-template-columns:minmax(0,1fr)!important;gap:9px}
+      .app[data-gb-tool] .card,.app[data-gb-tool] .table-card,.app[data-gb-tool] .panel{border-radius:9px}
+      .app[data-gb-tool] .panel-title h3{font-size:11px}
+      .app[data-gb-tool] .ctl,.app[data-gb-tool] .toolbar{align-items:stretch}
+      .app[data-gb-tool] .ctl input,.app[data-gb-tool] .ctl select,.app[data-gb-tool] .toolbar input,.app[data-gb-tool] .toolbar select{flex:1 1 125px}
+      .app[data-gb-tool] .nav{gap:3px;padding:5px;margin:7px 0 10px}
+      .app[data-gb-tool] .nav .tab{min-height:31px;padding:6px 8px;font-size:10px}
+      .app[data-gb-tool="terminal"] #terminalFrame{height:72vh!important;min-height:520px!important}
+      .app[data-gb-tool="backtest"] .bt-main{display:flex;flex-direction:column}
+      .app[data-gb-tool="backtest"] .btx-ctl{align-items:flex-start}
+      .app[data-gb-tool="qdom"] .qs-grid{grid-template-columns:minmax(0,1fr)!important}
+    }
+    @media(max-width:420px){.app[data-gb-tool] .layout{width:calc(100% - 12px)}.app[data-gb-tool] .gbx-bar{padding-inline:7px;gap:5px}.app[data-gb-tool] .gbx-bar b{font-size:10px;max-width:44vw;overflow:hidden;text-overflow:ellipsis}.app[data-gb-tool] .gbx-bar a{padding:5px 7px;font-size:9px}.app[data-gb-tool] .section-head{gap:6px}.app[data-gb-tool] button.btn{min-height:30px;padding:6px 8px;font-size:9px}.app[data-gb-tool="terminal"] #terminalFrame{min-height:480px}}
+  </style>\`;
+  output = output.replace("</head>", toolRedesign + "</head>");
+
   return new Response(output, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
