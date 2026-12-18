@@ -9,7 +9,7 @@ function conversationId(a: string, b: string) {
   return createHash("sha256").update([a, b].sort().join(":")).digest("hex");
 }
 
-async function canReceive(db: FirebaseFirestore.Firestore, senderUid: string, recipientUid: string, policy: string) {
+async function canReceive(db: ReturnType<typeof adminDb>, senderUid: string, recipientUid: string, policy: string) {
   if (policy === "none") return false;
   if (policy === "everyone") return true;
   const followId = policy === "followers" ? senderUid + "_" + recipientUid : recipientUid + "_" + senderUid;
@@ -20,6 +20,15 @@ async function canReceive(db: FirebaseFirestore.Firestore, senderUid: string, re
 export async function GET(req: Request) {
   try {
     const user = await requireUser(req), db = adminDb();
+    const targetUid = new URL(req.url).searchParams.get("uid");
+    if (targetUid) {
+      if (targetUid === user.uid) return new Response("Tidak dapat mengirim pesan ke akun sendiri.", { status: 400 });
+      const targetSnap = await db.collection("communityProfiles").doc(targetUid).get();
+      if (!targetSnap.exists) return new Response("Profil penerima tidak ditemukan.", { status: 404 });
+      const target = targetSnap.data() ?? {};
+      const canMessage = await canReceive(db, user.uid, targetUid, String(target.dmPolicy ?? "everyone"));
+      return Response.json({ target: { uid: targetUid, nickname: target.nickname ?? "Member", username: target.username ?? "" }, canMessage });
+    }
     const snap = await db.collection("communityConversations")
       .where("participants", "array-contains", user.uid).limit(100).get();
     const rows = await Promise.all(snap.docs.map(async doc => {
