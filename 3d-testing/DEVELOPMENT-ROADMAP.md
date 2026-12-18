@@ -24,9 +24,9 @@
 - [ ] Add responsive and low-performance fallbacks.
 
 ## Phase 4 — Agents and interactions
-- [ ] Add agent identities and placements.
-- [ ] Add click / focus interactions.
-- [ ] Add contextual agent panels and demo conversations.
+- [x] Add six agent identities and workstation placements.
+- [x] Add click interactions for 3D workstations and destination cards.
+- [x] Add contextual agent profile panels.\n- [ ] Add demo conversations (AI is not connected).
 - [ ] Add navigation, transitions, and help cues.
 
 ## Phase 5 — Quality and performance
