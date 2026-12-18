@@ -146,6 +146,7 @@ type PartnerBannerSettings = {
 
 function PartnerAdBanner() {
   const [settings, setSettings] = useState<PartnerBannerSettings | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
     fetch("/api/public/partner-banner", { cache: "no-store" })
@@ -156,7 +157,9 @@ function PartnerAdBanner() {
       .catch(() => setSettings(null));
   }, []);
 
-  if (!settings?.enabled || !settings.imageUrl) {
+  useEffect(() => { setImageFailed(false); }, [settings?.imageUrl]);
+
+  if (!settings?.enabled || !settings.imageUrl || imageFailed) {
     return (
       <aside className="gb-partner-ad" aria-label="Banner partner">
         <div className="gb-partner-ad-head">
@@ -186,7 +189,7 @@ function PartnerAdBanner() {
         rel="sponsored noopener noreferrer"
         aria-label={settings.imageAlt || "Kunjungi partner"}
       >
-        <img src={settings.imageUrl} alt={settings.imageAlt || "Banner partner"} />
+        <img src={settings.imageUrl} alt={settings.imageAlt || "Banner partner"} onError={() => setImageFailed(true)} />
       </a>
       <div className="gb-partner-ad-foot">
         <span>Partner resmi</span>
