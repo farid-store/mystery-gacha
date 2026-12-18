@@ -3092,3 +3092,58 @@ body:has(.community-subpage) .gb-tabbar { display:grid !important; }
   .gb-partner-actions .gb-code>span { font-size:10px; }
   .gb-partner-actions .btn { min-height:36px;padding:8px 10px;font-size:11px; }
 }
+
+
+/* Mobile level selector: show one compact level card at a time. */
+.gb-level-mobile-switch { display: none; }
+@media (max-width: 680px) {
+  .gb-level-mobile-switch {
+    display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px;
+    padding: 5px; border: 1px solid #2b394b; border-radius: 12px; background: #101a28;
+  }
+  .gb-level-mobile-switch button {
+    display: flex; justify-content: center; align-items: center; min-width: 0; min-height: 42px;
+    border: 1px solid transparent; border-radius: 9px; background: transparent; color: #aebbd0;
+  }
+  .gb-level-mobile-switch button.is-active { background: #263448; border-color: rgba(214,177,95,.55); }
+  .gb-levelcards { grid-template-columns: minmax(0,1fr) !important; }
+  .gb-levelcards .gb-levelcard { display: none; padding: 16px; }
+  .gb-levelcards .gb-levelcard.is-mobile-active { display: flex; }
+  .gb-levelcards .gb-levelcard-details[open] .gb-levelcard-features { max-height: 52vh; overflow-y: auto; }
+}
+
+/* Partner banner: keep uploaded creative visible without forced mobile crop. */
+@media (max-width: 640px) {
+  .gb-partner-ad-media, .gb-partner-ad-frame, .gb-partner-ad-placeholder {
+    aspect-ratio: auto !important; height: auto; min-height: 0;
+  }
+  .gb-partner-ad-media img { width: 100%; height: auto; max-height: none; object-fit: contain; }
+}
+
+/* Trading tools: one-card auto slider; all tools remain reachable. */
+.gb-tool-carousel { display: grid; gap: 14px; min-width: 0; }
+.gb-tool-carousel-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gb-tool-carousel-top p { margin: 4px 0 0; color: #91a0b4; font-size: 12px; }
+.gb-tool-counter { color: #d6b15f; font: 600 12px var(--font-mono, monospace); white-space: nowrap; }
+.gb-tool-slide-window { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; }
+.gb-tool-carousel .gb-tool-slide { display: none; width: 100%; min-height: 230px; max-width: 100%; }
+.gb-tool-carousel .gb-tool-slide.is-active { display: flex; animation: gb-slide-in .24s ease both; }
+.gb-tool-carousel .gb-tool-slide h3 { font-size: 19px; }
+.gb-tool-carousel .gb-tool-slide p { max-width: 760px; }
+.gb-tool-carousel .gb-tool-slide .btn { align-self: flex-start; margin-top: auto; }
+.gb-tool-carousel-controls { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.gb-tool-carousel-controls > button { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #334155; border-radius: 50%; color: #d6b15f; background: #111b2a; }
+.gb-tool-dots { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: min(68vw,520px); overflow-x: auto; padding: 7px 2px; scrollbar-width: none; }
+.gb-tool-dots::-webkit-scrollbar { display: none; }
+.gb-tool-dots button { flex: 0 0 7px; width: 7px; height: 7px; padding: 0; border: 0; border-radius: 10px; background: #526176; }
+.gb-tool-dots button.is-active { flex-basis: 20px; width: 20px; background: #d6b15f; }
+.gb-tool-learning-link { display: flex; justify-content: flex-end; margin-top: -26px; }
+@keyframes gb-slide-in { from { opacity: .4; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 680px) {
+  .gb-tool-carousel .gb-tool-slide { min-height: 245px; padding: 17px; }
+  .gb-tool-carousel .gb-tool-slide h3 { font-size: 16px; }
+  .gb-tool-carousel .gb-tool-slide p { font-size: 12px; line-height: 1.55; }
+  .gb-tool-learning-link { justify-content: stretch; margin-top: -2px; }
+  .gb-tool-learning-link .btn { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .gb-tool-carousel .gb-tool-slide.is-active { animation: none; } }
