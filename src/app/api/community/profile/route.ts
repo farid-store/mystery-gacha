@@ -3,7 +3,7 @@ import { requireUser, handleError } from "@/lib/auth/server";
 import { readJson, str, oneOf } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
-const defaults = { nickname: "", username: "", bio: "", visibility: "public", dmPolicy: "followers", notifyLikes: true, notifyComments: true, notifyFollows: true, notifyMentions: true };
+const defaults = { nickname: "", username: "", bio: "", visibility: "public", dmPolicy: "everyone", notifyLikes: true, notifyComments: true, notifyFollows: true, notifyMentions: true };
 
 export async function GET(req: Request) {
   try {
