@@ -10,7 +10,7 @@ import { apiFetch } from "@/lib/api";
  * horizontal section switcher on mobile. The global bottom tab bar stays intact.
  */
 export default function CommunityNavigation({active="feed"}:{active?:string}) {
- const { user } = useAuth();
+ const { user, loading, login } = useAuth();
  const [unread, setUnread] = useState(0);
  useEffect(() => {
   if (!user) { setUnread(0); return; }
@@ -35,5 +35,6 @@ export default function CommunityNavigation({active="feed"}:{active?:string}) {
     {links.map(x=><Link key={x.key} href={x.href} className={active===x.key?"active":""}><Icon name={x.icon} size={15}/>{x.label}{x.key==="messages"&&unread>0&&<span className="community-nav-unread">{unread>99?"99+":unread}</span>}</Link>)}
    </div>
   </div>
+  {!loading && !user && <button type="button" className="community-login-corner" onClick={login}>Masuk</button>}
  </nav>;
 }
