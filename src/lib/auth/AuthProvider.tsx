@@ -2,9 +2,12 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import {
+  browserLocalPersistence,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
-  signInWithPopup,
+  setPersistence,
+  signInWithRedirect,
   signOut,
   type User,
 } from "firebase/auth";
@@ -24,25 +27,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setLoading(false);
+    // Redirect flow returns here after Google authentication.
+    void getRedirectResult(auth).catch((error: unknown) => {
+      console.error("[Firebase Auth] Hasil redirect gagal:", error);
     });
+
+    return onAuthStateChanged(
+      auth,
+      (nextUser) => {
+        setUser(nextUser);
+        setLoading(false);
+      },
+      (error) => {
+        console.error("[Firebase Auth] Pemantauan sesi gagal:", error);
+        setLoading(false);
+      }
+    );
   }, []);
 
   const login = async () => {
     try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      // Keep the session across refreshes and browser restarts.
+      await setPersistence(auth, browserLocalPersistence);
+      await signInWithRedirect(auth, new GoogleAuthProvider());
     } catch (e) {
       console.error("[Firebase Auth] Login gagal:", e);
       const error = e as { code?: string; message?: string };
       const code = error?.code ?? "auth/unknown";
       const detail = error?.message ?? "Tidak ada detail error dari Firebase.";
-      if (code === "auth/popup-closed-by-user") {
-        alert("Popup login ditutup sebelum proses selesai. Silakan coba masuk lagi.");
-        return;
-      }
-      alert(`Login gagal ( ${code} ).\n${detail}`);
+      alert(`Login gagal ( ${code} ).\\n${detail}`);
     }
   };
 
