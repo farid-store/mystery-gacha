@@ -1187,3 +1187,27 @@ body:has(.community-subpage) .gb-tabbar {
 }
 
 .community-nav-unread { display:inline-grid; place-items:center; min-width:17px; height:17px; margin-left:auto; padding:0 4px; border-radius:99px; background:#b3121f; color:#fff; font-size:9px; font-weight:850; line-height:1; }
+
+
+/* Keep a clear sign-in shortcut visible while the global header is hidden on Community. */
+.community-login-corner {
+  position: fixed;
+  top: 14px;
+  right: max(18px, calc((100vw - 1320px) / 2 + 18px));
+  z-index: 80;
+  min-height: 36px;
+  padding: 0 17px;
+  border: 1px solid rgba(214,182,111,.55);
+  border-radius: 9px;
+  background: linear-gradient(135deg, #d8b66f, #b28d4d);
+  color: #10151d;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0,0,0,.18);
+}
+.community-login-corner:hover { filter: brightness(1.06); }
+@media (max-width: 900px) {
+  .community-login-corner { top: 9px; right: 12px; min-height: 34px; padding: 0 14px; }
+}
