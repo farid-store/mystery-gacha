@@ -34,8 +34,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await signInWithPopup(auth, new GoogleAuthProvider());
     } catch (e) {
-      console.error(e);
-      alert("Login gagal. Pastikan popup tidak diblokir dan domain sudah diizinkan di Firebase.");
+      console.error("[Firebase Auth] Login gagal:", e);
+      const error = e as { code?: string; message?: string };
+      const code = error?.code ?? "auth/unknown";
+      const detail = error?.message ?? "Tidak ada detail error dari Firebase.";
+      if (code === "auth/popup-closed-by-user") {
+        alert("Popup login ditutup sebelum proses selesai. Silakan coba masuk lagi.");
+        return;
+      }
+      alert(`Login gagal ( ${code} ).\n${detail}`);
     }
   };
 
