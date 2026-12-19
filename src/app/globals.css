@@ -1271,3 +1271,35 @@ body:has(.community-subpage) .gb-tabbar {
     padding: 0 !important;
   }
 }
+
+
+/* Community submenu navigation stays pinned while the document scrolls. */
+@media (min-width: 901px) {
+  body:has(.community-subpage) .community-subpage > .community-subpage-content {
+    display: block !important;
+  }
+}
+@media (max-width: 900px) {
+  body:has(.community-subpage) .community-subpage > .community-subnav {
+    position: fixed !important;
+    inset: 0 0 auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 58px !important;
+    margin: 0 !important;
+    padding: 7px 12px !important;
+    z-index: 70 !important;
+    border: 0 !important;
+    border-bottom: 1px solid #263345 !important;
+    border-radius: 0 !important;
+    background: rgba(12,16,23,.97) !important;
+    backdrop-filter: blur(14px);
+  }
+  body:has(.community-subpage) .community-subpage > .community-subpage-content {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 76px 12px 28px !important;
+  }
+}
