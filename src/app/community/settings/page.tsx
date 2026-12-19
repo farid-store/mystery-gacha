@@ -8,11 +8,11 @@ import {useToast} from "@/components/Toast";
 type Profile={nickname:string;username:string;bio:string;visibility:"public"|"private";dmPolicy:"everyone"|"followers"|"following"|"none";notifyLikes:boolean;notifyComments:boolean;notifyFollows:boolean;notifyMentions:boolean};
 const initial:Profile={nickname:"",username:"",bio:"",visibility:"public",dmPolicy:"everyone",notifyLikes:true,notifyComments:true,notifyFollows:true,notifyMentions:true};
 export default function CommunitySettingsPage(){
- const {user,login}=useAuth(),toast=useToast();const [p,setP]=useState<Profile>(initial),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
+ const {user}=useAuth(),toast=useToast();const [p,setP]=useState<Profile>(initial),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
  useEffect(()=>{if(user)void apiFetch<{profile:Profile}>(user,"/api/community/profile").then(d=>{setP(d.profile);setLoaded(true)}).catch(e=>toast((e as Error).message,"err"));},[user,toast]);
  const patch=(v:Partial<Profile>)=>setP(old=>({...old,...v}));
  async function save(){if(!user)return;setBusy(true);try{await apiFetch(user,"/api/community/profile",{method:"PUT",body:JSON.stringify(p)});toast("Pengaturan komunitas tersimpan.","ok");}catch(e){toast((e as Error).message,"err");}finally{setBusy(false);}}
- if(!user)return <div className="community-subpage"><CommunityNavigation active="settings"/><div className="gb-page community-subpage-content"><div className="gb-panel"><p>Masuk untuk mengatur profil sosial.</p><button className="btn btn-primary" onClick={login}>Masuk</button></div></div></div>;
+ if(!user)return <div className="community-subpage"><CommunityNavigation active="settings"/><div className="gb-page community-subpage-content"><div className="gb-panel"><p>Silakan masuk melalui navigasi utama untuk mengatur profil sosial.</p></div></div></div>;
  return <div className="community-subpage"><CommunityNavigation active="settings"/><div className="gb-page community-subpage-content community-settings-page">
  <header className="gb-pagehead"><span className="gb-eyebrow">COMMUNITY HUB / PREFERENCES</span><h1>Pengaturan sosial</h1><p>Kelola identitas, privasi, pesan, dan aktivitas akun dalam satu tempat.</p><Link href="/community" className="gb-link">← Kembali ke Community</Link></header>
  {!loaded?<div className="gb-panel">Memuat pengaturan…</div>:<>
