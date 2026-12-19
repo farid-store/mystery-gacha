@@ -8,7 +8,7 @@ import { apiFetch } from "@/lib/api";
 
 type ChatData = { conversation:{id:string;status:string;requestDirection:"received"|"sent";other:{uid:string;nickname:string;username:string};requestSenderUid:string}; messages:{id:string;senderUid:string;body:string;createdAt:string}[] };
 export default function CommunityChatPage() {
-  const { id } = useParams<{id:string}>(), { user, login } = useAuth(), router = useRouter();
+  const { id } = useParams<{id:string}>(), { user } = useAuth(), router = useRouter();
   const [data,setData] = useState<ChatData|null>(null), [draft,setDraft] = useState(""), [busy,setBusy] = useState(false), [error,setError] = useState("");
   const load = useCallback(async (markRead = false) => {
     if (!user || !id) return;
