@@ -1211,3 +1211,63 @@ body:has(.community-subpage) .gb-tabbar {
 @media (max-width: 900px) {
   .community-login-corner { top: 9px; right: 12px; min-height: 34px; padding: 0 14px; }
 }
+
+
+/* Final Community desktop layout: keep both side rails anchored across all sections. */
+@media (min-width: 901px) {
+  body:has(.community-shell),
+  body:has(.community-subpage) {
+    overflow-x: hidden !important;
+  }
+
+  /* The left Community navigation uses one viewport anchor on every route. */
+  body:has(.community-shell) .community-shell > .community-subnav,
+  body:has(.community-subpage) .community-subpage > .community-subnav {
+    position: fixed !important;
+    top: 104px !important;
+    left: max(22px, calc((100vw - 1320px) / 2 + 22px)) !important;
+    right: auto !important;
+    width: 190px !important;
+    max-width: 190px !important;
+    height: auto !important;
+    max-height: calc(100dvh - 124px) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    align-self: auto !important;
+    overflow: visible !important;
+    z-index: 50 !important;
+  }
+
+  /* Keep the feed's right information rail fixed while only the timeline scrolls. */
+  body:has(.community-shell) .community-right {
+    position: fixed !important;
+    top: 104px !important;
+    right: max(22px, calc((100vw - 1320px) / 2 + 22px)) !important;
+    width: 250px !important;
+    max-height: calc(100dvh - 124px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    align-self: auto !important;
+    z-index: 20 !important;
+    scrollbar-width: none;
+  }
+  body:has(.community-shell) .community-right::-webkit-scrollbar { display: none; }
+
+  /* Subpages no longer recalculate a different 2/3-column grid per route. */
+  body:has(.community-subpage) .community-subpage {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 100dvh;
+    margin: 0 !important;
+    padding: 28px 24px 48px !important;
+  }
+  body:has(.community-subpage) .community-subpage > .community-subpage-content {
+    display: flex;
+    width: min(680px, calc(100vw - 260px)) !important;
+    max-width: 680px !important;
+    min-width: 0 !important;
+    margin: 0 auto 0 max(236px, calc((100vw - 680px) / 2)) !important;
+    padding: 0 !important;
+  }
+}
