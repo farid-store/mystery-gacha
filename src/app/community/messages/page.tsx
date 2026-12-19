@@ -10,7 +10,7 @@ type Person = { uid: string; nickname: string; username: string };
 type ThreadItem = { id: string; status: string; requestDirection: "received" | "sent"; other: Person; lastMessage: string; lastMessageAt: string; unreadCount: number };
 type InboxData = { conversations: ThreadItem[]; requests: ThreadItem[]; unreadCount: number };
 export default function CommunityMessagesPage() {
-  const { user, login } = useAuth(), router = useRouter();
+  const { user } = useAuth(), router = useRouter();
   const [data, setData] = useState<InboxData>({ conversations: [], requests: [], unreadCount: 0 });
   const [target, setTarget] = useState<Person | null>(null), [canMessage, setCanMessage] = useState(true);
   const [draft, setDraft] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -38,7 +38,7 @@ export default function CommunityMessagesPage() {
     finally { setBusy(false); }
   }
   const date = (value:string) => value ? new Date(value).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "";
-  if (!user) return <div className="community-subpage"><CommunityNavigation active="messages"/><div className="gb-page community-subpage-content"><section className="gb-panel"><h2>Pesan Community</h2><p>Masuk untuk mengirim pesan kepada member lain.</p><button className="btn btn-primary" onClick={login}>Masuk</button></section></div></div>;
+  if (!user) return <div className="community-subpage"><CommunityNavigation active="messages"/><div className="gb-page community-subpage-content"><section className="gb-panel"><h2>Pesan Community</h2><p>Silakan masuk melalui navigasi utama untuk mengirim pesan kepada member lain.</p></section></div></div>;
   return <div className="community-subpage"><CommunityNavigation active="messages"/><div className="gb-page community-subpage-content community-messages-page">
     <header className="gb-pagehead"><span className="gb-eyebrow">COMMUNITY HUB / PRIVATE CHAT</span><h1>Pesan</h1><p>Ruang percakapan pribadi antar-member Golden Break.</p><Link className="gb-link" href="/community">← Kembali ke Community</Link></header>
     {target && <section className="community-message-compose gb-panel"><div><span className="gb-muted">PESAN BARU</span><h2>{target.nickname}</h2><small>@{target.username || "member"}</small></div>
