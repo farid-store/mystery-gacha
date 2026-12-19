@@ -507,8 +507,9 @@ details[open] > summary { color: var(--text); margin-bottom: 12px; }
 
 
 /* Community refresh: consistent social navigation, denser layout and mobile spacing. */
-body:has(.community-shell) .gb-header,body:has(.community-shell) .gb-tabbar,
-body:has(.community-subpage) .gb-header,body:has(.community-subpage) .gb-tabbar{display:none!important}
+body:has(.community-shell) .gb-tabbar,
+body:has(.community-subpage) .gb-tabbar{display:none!important}
+body:has(.community-shell) .gb-header,body:has(.community-subpage) .gb-header{display:block!important}
 .gb-shell:has(.community-shell) .gb-footer,.gb-shell:has(.community-subpage) .gb-footer{display:none!important}
 .gb-shell:has(.community-shell) .gb-main,.gb-shell:has(.community-subpage) .gb-main{width:100%;max-width:none;margin:0;padding:0;min-width:0}
 .community-shell{padding-bottom:72px}
@@ -1189,8 +1190,10 @@ body:has(.community-subpage) .gb-tabbar {
 .community-nav-unread { display:inline-grid; place-items:center; min-width:17px; height:17px; margin-left:auto; padding:0 4px; border-radius:99px; background:#b3121f; color:#fff; font-size:9px; font-weight:850; line-height:1; }
 
 
-/* Keep a clear sign-in shortcut visible while the global header is hidden on Community. */
-.community-login-corner {
+/* Legacy duplicate Community login shortcut is intentionally disabled. */
+.community-login-corner { display:none !important; }
+/* Legacy styles retained for backwards compatibility only. */
+.community-login-corner-old {
   position: fixed;
   top: 14px;
   right: max(18px, calc((100vw - 1320px) / 2 + 18px));
