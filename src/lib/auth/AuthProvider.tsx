@@ -27,27 +27,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Redirect flow returns here after Google authentication.
-    void getRedirectResult(auth).catch((error: unknown) => {
-      console.error("[Firebase Auth] Hasil redirect gagal:", error);
-    });
+    let active = true;
+    let redirectCheckComplete = false;
+    let observedUser: User | null = auth.currentUser;
 
-    return onAuthStateChanged(
+    // Observe Firebase state, but don't expose a temporary null state while
+    // Google redirect-result processing is still in progress.
+    const unsubscribe = onAuthStateChanged(
       auth,
       (nextUser) => {
-        setUser(nextUser);
-        setLoading(false);
+        observedUser = nextUser;
+        if (active && redirectCheckComplete) {
+          setUser(nextUser);
+          setLoading(false);
+        }
       },
       (error) => {
         console.error("[Firebase Auth] Pemantauan sesi gagal:", error);
-        setLoading(false);
+        if (active && redirectCheckComplete) {
+          setLoading(false);
+        }
       }
     );
+
+    void getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) observedUser = result.user;
+      })
+      .catch((error: unknown) => {
+        console.error("[Firebase Auth] Hasil redirect gagal:", error);
+      })
+      .finally(() => {
+        redirectCheckComplete = true;
+        if (active) {
+          setUser(auth.currentUser ?? observedUser);
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const login = async () => {
     try {
-      // Keep the session across refreshes and browser restarts.
       await setPersistence(auth, browserLocalPersistence);
       await signInWithRedirect(auth, new GoogleAuthProvider());
     } catch (e) {
@@ -55,7 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const error = e as { code?: string; message?: string };
       const code = error?.code ?? "auth/unknown";
       const detail = error?.message ?? "Tidak ada detail error dari Firebase.";
-      alert(`Login gagal ( ${code} ).\\n${detail}`);
+      alert(`Login gagal (${code}).\\n${detail}`);
     }
   };
 
