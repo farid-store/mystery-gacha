@@ -1996,3 +1996,39 @@ The route families, major data domains, shared server libraries, UI service comp
 - This section transcribes shared helper and high-impact economy/gacha contracts. Full field-by-field schemas for all admin, PDF, support, community and storage routes remain outside this pass.
 - Firestore indexes/rules and production values remain external configuration, not inferred from source.
 - Idempotency, concurrent stock contention, failed push handling, and access-denial paths still require the final runtime/negative-case test stage.
+
+
+## 50. Detailed contracts: private object storage, PDF access and community messaging
+
+### 50.1 Cloudflare R2 private storage adapter
+- `src/lib/server/pdf-storage.ts` creates an S3-compatible Cloudflare R2 client lazily using `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`.
+- The adapter exposes private object put/get/list/delete helpers; PDF helpers are aliases over the same private object operations.
+- Object keys reject empty values, leading slash, `..` and backslash. Listing is capped to 1–1000 keys per call and returns truncated/items metadata.
+- The adapter does not generate public URLs or signed download URLs. Consumers must enforce access before proxying object bytes; bucket access policy/CORS/public exposure must be verified in Cloudflare externally.
+- Storage metadata is application-supplied; it is not itself an authorization boundary.
+
+### 50.2 PDF Advance purchase and entitlement
+- `GET /api/member/pdf/advance` is authenticated and returns eligibility, ownership, pending payment or checkout information. Eligibility requires effective VIP level; an approved entitlement is read from `pdfEntitlements/{uid}`.
+- Checkout state is keyed by UID in `pdfAdvanceCheckouts/{uid}`, defaults to a 30-minute open checkout, and uses configured advancePrice (fallback 100000). The QRIS payload is generated from configured/static template, converts static POI to dynamic, inserts amount and recomputes CRC16.
+- `POST /api/member/pdf/advance` accepts multipart form fields `proof` and `checkoutId`; checkoutId must equal authenticated UID. Proof accepts JPG/PNG/WEBP/PDF, 1 byte–5 MB.
+- Proof bytes are written to private R2 under `payment-proofs/{uuid}.{ext}`. A Firestore transaction then verifies current VIP, no approved entitlement, no pending payment lock, and a valid unexpired checkout; creates `pdfAdvancePayments/{uuid}`, sets `pdfPaymentLocks/{uid}` pending and marks checkout submitted.
+- If the transaction rejects/fails, uploaded proof is deleted. Admin notification is sent after successful submission. This is a manual review flow; source does not establish automatic payment confirmation.
+- `memberPdfAccess(uid)` checks effective VIP, approved IB partner evidence and approved advance entitlements. Starter access requires VIP plus approved partner or advance; Advance tier requires approved advance. Preserve these server-side checks rather than deriving access from a front-end purchase flag.
+
+### 50.3 Community media upload contract
+- `POST /api/community/media/upload` requires Bearer-authenticated user and multipart field `files`; accepts 1–3 image files, JPEG/PNG/WebP, maximum 2 MB each.
+- File bytes are checked against basic file signatures (JPEG, PNG, RIFF/WEBP) before storage. Objects are written privately under `community/{uid}/{uuid}.{ext}` with owner metadata.
+- Response returns private object keys in `images` and profile nickname. These keys are not public URLs; downstream media read route must authorize access before serving.
+- Source-level risk to record for final testing/review: validation and upload occur sequentially. If an earlier file has already been uploaded and a later file fails validation or storage, this handler does not visibly clean up earlier uploaded objects. This may leave orphaned private objects. Do not silently alter this behavior during UI redesign; handle as a separately approved backend fix.
+
+### 50.4 Community conversation contract
+- `GET /api/community/messages/[conversationId]` requires authenticated participant membership and rejects rejected conversations. It returns conversation metadata, the other participant's profile, and up to 100 messages ordered by createdAt ascending.
+- `POST` accepts action enum `accept | reject | read`. Accept/reject is allowed only for a pending request addressed to the current user; read resets the caller's unread count and writes lastReadAt.
+- Message send route is a separate POST handler and should retain its own validation and participant/status checks. The conversation endpoint must not be treated as a generic read/write document API.
+- The guest live-chat access path is separate: `authorizeLiveChat` allows support staff, a verified member matching chat.userId, or a guest presenting a token whose SHA-256 hash matches guestTokenHash. Guest tokens must not be conflated with Firebase member tokens.
+
+### 50.5 Storage and privacy invariants
+- Private R2 object keys, payment proof, community media and PDF content must not be rendered as public links without a verified authorized delivery path.
+- Firestore metadata and object bytes are separate resources: deleting or changing a Firestore record does not automatically prove the R2 object was deleted unless a route explicitly performs both.
+- Any later UI redesign must preserve upload limits, MIME/signature checks, authenticated ownership, entitlement checks, conversation participant checks and manual payment-review state.
+- External R2 credentials, bucket policy, lifecycle rules, CORS and deployed object visibility remain unverified until inspected in the provider console. Runtime tests remain deferred.
