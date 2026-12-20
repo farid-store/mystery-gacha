@@ -229,3 +229,116 @@ Every redesign PR/commit must include:
 - A functional checklist for every data read, listener, write, command, export/import, and fallback used by that view.
 - Confirmation that no collection/document path, field name, payload, calculation, permission, or persistence key changed.
 - Any intentional data-layer change must be separated into its own explicitly approved change with migration and rollback plan.
+
+
+## 11. Deeper account data contract (source-traced)
+
+The account UI source and the read-only webhook implementation in the separate `farid-store/funded-journey` repository were compared. The latter is a reference only; it is not part of this repository and must not be modified as part of the redesign.
+
+### 11.1 Account document producer
+
+The webhook resolves the account document ID from `account.login`, then writes `accounts/{login}`. The main account document is a merged snapshot with (among other values) the cleaned EA account payload and these explicit fields:
+- `login`, `accountLabel`
+- `marginLevel`
+- `dailyLossLimitPct`, `overallLossLimitPct`, `riskPerPositionPct`
+- `startingBalance`, `dayStartBalance`, `dayStartDate`, `serverDay`
+- `historyV`, `lastHistorySync`, `lastHistoryCount`
+- `lastCalendarWriteAt`, `lastSigPayloadHash`, `lastStateDigest`
+- `lastVipSignalStateHash`, `lastVipSignalDeliveredHash`, `lastVipSignalDispatchedAt`
+- `lastTradeCloseAtMs`, `lastRtBarTs`, `lastMarketBarTs`, `lastEquityPointAt`
+- `lastDailyAlertTier`, `lastOverallAlertTier`
+- `positions`, `pendingOrders`, `exposure`, `bars`, `mtf`, `fibo`, `sig`, `lv`, `stats`
+- `lastReason`, `dataSource`, `webhookReceivedAt`, `receivedAt`, `updatedAt`, `createdAt`
+
+The document also preserves additional cleaned account fields from the EA payload. The list above is not a complete closed schema. UI code must tolerate optional fields and preserve null/missing semantics.
+
+### 11.2 Account payload collections
+
+| Collection / document | Writer behavior and fields confirmed |
+|---|---|
+| `accounts/{id}/history/{ticket}` | Normalized closed-trade records; source normalization includes ticket, symbol, type, volume, open/close price and time, SL/TP, profit, swap, commission, netProfit, day and duration-related values. Exact full normalized shape must be captured from `normalizeTrade()` before replacing history UI. |
+| `accounts/{id}/dailyPnl/{YYYY-MM-DD}` | `date`, `pnl`, `trades`, `wins`, `losses`, `volume`, `updatedAt`. Recomputed for affected days from history records. |
+| `accounts/{id}/equityCurve/{auto-id}` | `ts`, `balance`, `equity`, `date`; append throttled when balance/equity changes or hourly. |
+| `accounts/{id}/marketBars/{symbol}_{tf}_{time}` | `symbol`, `timeframe`, `time`, `timeMs`, `open`, `high`, `low`, `close`, `volume`, `day`, `updatedAt`. In the current webhook mode, this is trade-context-limited; not a guaranteed full market history. |
+| `accounts/{id}/signals/{signalId}` | Signal event fields are cleaned and include `id`, `ts`, `stage`, `score`, `sl`, `tp` when supplied; outcome updates can include `res`, `r`, `mfe`, `mae`, `dur`, `exit`, `tEnd`. |
+| `accounts/{id}/signalMessages/{ticket}` | Telegram message linkage: `messageId`, `chatId`, `symbol`, `openedAt`; deleted after successful close-card edit in the observed path. |
+| `accounts/{id}/meta/calendar` | `events`, `count`, `source`, `updatedAt`; event fields include `id`, `t`, `ccy`, `title`, `imp`, `u`, optional `a`, `f`, `p`. |
+| `accounts/{id}/commands/{id}` | Command request and EA acknowledgement lifecycle; see §11.5. |
+
+### 11.3 Read strategy and query limits in Account runtime
+
+The account runtime has three Firestore read modes stored in `localStorage.fx_eco`:
+- `eco`: account document polling 30s; account-list polling 120s; slow datasets polling 120s.
+- `ultra`: account document polling 90s; account-list polling 300s; slow datasets polling 300s.
+- `realtime`: Firestore snapshot listeners for all configured sources.
+
+Polling pauses while the document is hidden. On return to foreground, stale pollers are refreshed. The UI displays approximate read counts; these are browser-side estimates, not billing-grade server metrics.
+
+Per-account source reads:
+- `history`: `closeTime desc limit 4000` in realtime; otherwise incremental cache keyed by `closeTime`, with initial 4000 and local cache cap 5000.
+- `equityCurve`: `ts asc limitToLast 1000` in realtime; otherwise incremental cache keyed by `ts`, initial 1000.
+- `signals`: `ts desc limit 600` in realtime; otherwise incremental cache keyed by `ts`, initial 300.
+- `dailyPnl`: all ordered by `date asc` in realtime; polling uses cached rows and starts from the eighth most recent date once at least 10 cached dates exist.
+- `newsEvents`: realtime ordered by `time asc`; polling uses `time desc limit 60` then reverses for display.
+- `marketBars`: account runtime listens to latest 60 ordered by `time desc`; an explicit range helper tries bounded `time` range queries (500, then 250), then falls back to latest 250 descending.
+- `commands`: latest 15 ordered by `createdAt desc`.
+- `accounts`: collection listener/poller; account document is separately watched/polled after selection.
+
+Incremental collection cache keys use `fx_c_{kind}_{accountId}` with version `v:1`; kinds observed: `hist`, `curve`, `sig`, `daily`. Clearing a cache removes these keys for the selected account. Do not rename keys or change cache version without migration.
+
+### 11.4 Automatic account selection and snapshot integrity
+
+- Account list is observed through `accounts`.
+- The UI computes freshness from `updatedAt`; an account is considered live when its age is within `STALE_SEC + ECO.pollSec()`.
+- Selection priority: live account first, then most recently updated, then account ID lexical order for deterministic tie-breaking.
+- The chosen ID is persisted as `localStorage.faridfx_last_account`.
+- Switching account tears down existing account-specific listeners before registering new ones.
+- Snapshot guard fingerprint uses `login|server|company|currency|leverage|eaVersion`; it clusters recent snapshots and can pin a source in `localStorage.fx_pin_{accountId}`. This protects against multiple writers/old EA payloads and must not be bypassed by a redesigned data adapter.
+- Account normalization can lift nested `account` properties to top-level and coerces numeric account fields including `balance`, `equity`, `margin`, `marginFree`, `marginLevel`, `floatingProfit`, `credit`, `startingBalance`, `dayStartBalance`, `bid`, and `ask`. Balance fallback may use `equity - floatingProfit`, then the last equity-curve balance.
+
+### 11.5 Commands and remote execution contract
+
+Dashboard command submission:
+- Browser posts to the configured webhook base `/api/commands` with JSON `{ accountId, action, params, pin }`.
+- The browser stores the PIN in `sessionStorage.faridfx_pin`; a 401 clears it.
+- The server validates the account and action, writes `accounts/{accountId}/commands/{auto-id}` with `action`, `params`, `status:'pending'`, `source`, `createdAt`.
+- EA polls GET with account login and EA token; server queries pending commands (limit 20), marks each `sent`, and returns text lines `commandId|action|params`.
+- EA reports completion by POSTing `commandId`, login/accountId, status, message and token; server updates `status`, `message`, `executedAt`.
+- UI reads the latest 15 commands and renders `createdAt`, `action`, `params`, `status`, `message`.
+
+Allowed actions observed: `close_all`, `close_buy`, `close_sell`, `close_profit`, `close_nearest`, `close_ticket`, `ea_on`, `ea_off`, `sync_on`, `sync_off`, `open_order`.
+- `open_order` params: `[buy|sell, lot, sl, tp]`; lot must be greater than 0 and at most 100; price inputs must be non-negative.
+- `close_ticket` params: one numeric ticket.
+- Other allowed actions use an empty params array.
+- UI also has a client-side Max Floating Loss pre-check for open orders. EA/server remain authoritative; do not remove or weaken either validation.
+- Some high-impact UI buttons require a two-click arm/confirm flow. Preserve the immediate EA-off panic action as currently wired; do not casually make all commands immediate or all commands double-confirm.
+
+### 11.6 Account runtime derived data and guardrails
+
+Confirmed calculations or transformations used by account views include:
+- P/L and performance stats from normalized history and/or account snapshot fields.
+- Equity curve cleanup uses a local median window and rejects large balance/equity outliers; this affects chart display only, not stored Firestore data.
+- Daily calendar groups use account `serverDay` where available. Calendar/event formatting uses WIB offset logic in the view; do not substitute browser-local dates without verifying each date helper.
+- Risk / margin guard uses account snapshot values and locally stored user configuration; it is not the same as Backtest's simulated prop-firm configuration.
+- Share cards, certificates and per-trade OHLC replies can request bars through the shared `fetchBarsRange(fromSec,toSec)` helper. Its fallback query order is part of current behavior.
+- Payout wallet view reads `payoutWallets/config.wallets` and calls chain-specific public APIs. Wallet configuration is owner-controlled through the commands service. Do not copy wallet addresses or API keys into public UI documentation.
+
+### 11.7 Important distinction: data sources and write ownership
+
+The account UI is primarily a reader. MT5 account snapshot, positions, pending orders, history, OHLC, daily PnL, equity curve and signal records are written by the webhook/EA integration, not by the redesigned UI. The UI writes only specific user-managed data such as journal entries and news events, and issues commands through the command API. Keep these ownership boundaries explicit.
+
+## 12. Current audit gaps (must close before UI redesign)
+
+The static audit is now deeper, but the following are still not marked complete:
+- Exact normalized history record schema from the producer's `normalizeTrade()`.
+- Complete field-by-field schema for positions, pending orders, exposure, bars, MTF, Fibonacci, signal and level payloads from the EA source.
+- Every Account view's full data dependency and formula list, including analytics, calendar, portfolio, edge, risk, compliance, challenge, signal, journal, account manager, command intel, share and news.
+- Journal write schema and merge semantics; exact event schema for manual news.
+- Full Terminal Chart `srcdoc` provider, chart state, and persistence contract.
+- Full Backtest snapshot schema, import/export format, calculation parameters, and simulator formulas.
+- Full QDOM feed map, subscription lifecycle, timeframes, source fallback and local state schema.
+- Golden Zone Confluence route, TradingView indicator integration, and any external data dependency.
+- Firebase rules/indexes and runtime verification against actual Firestore documents.
+- Current Vercel environment variable names/values are intentionally not recorded. Secrets and keys must never be copied into this document.
+
+Do not approve a submenu for UI replacement while its relevant gap remains open.
