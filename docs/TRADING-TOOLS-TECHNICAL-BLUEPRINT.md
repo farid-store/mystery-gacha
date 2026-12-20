@@ -2211,3 +2211,113 @@ The route families, major data domains, shared server libraries, UI service comp
 - Preserve busy/loading/error/empty states and mutation feedback. Do not leave controls visually active when their handler is gated by loading or role.
 - Polling and object URL cleanup in live chat deserve dedicated lifecycle testing before any behavior refactor.
 - This inventory is source-derived. It is not a claim that every visual control or responsive state has been exhaustively inspected; detailed component-by-component UI mapping and runtime tests remain pending.
+
+
+## 54. Trading-tool UI control audit and external verification closure
+
+Scope is restricted to the four trading tools served by the terminal registry: Account Dashboard (`akun`), Terminal Chart (`terminal`), QDOM (`qdom`), and Backtest Lab (`backtest`). The inventory below was extracted from the generated HTML payloads in `src/terminal/pages/*.ts`; it is a source-level control inventory, not a claim that every browser interaction has passed runtime testing.
+
+### 54.1 Control inventory by tool
+
+| Tool payload | Buttons | Inputs | Selects | Textareas | Total native controls |
+|---|---:|---:|---:|---:|---:|
+| Account Dashboard — `akun.ts` | 137 | 85 | 27 | 1 | 250 |
+| QDOM — `qdom.ts` | 132 | 72 | 19 | 0 | 223 |
+| Backtest Lab — `backtest.ts` | 81 | 34 | 10 | 0 | 125 |
+| Terminal Chart — `terminal.ts` | 26 | 8 | 2 | 1 | 37 |
+| **Total** | **376** | **199** | **58** | **2** | **635** |
+
+Counts include dynamically generated controls represented by templates where the source emits them. Third-party controls inside TradingView embeds are not counted as native controls owned by this application.
+
+### 54.2 Account Dashboard control groups
+
+- Account selection and state: automatic account selector, account status, refresh, diagnostics, notification, low-resource/Firestore modes, export and limits.
+- EA command controls: EA on/off, sync on/off, lot, SL, TP, BUY and SELL command controls.
+- Position/order/history: search and filters, history search, result filtering and pagination/load-more.
+- Calendar and analytics: month navigation, range and chart selectors, calibration and Monte Carlo controls.
+- Margin/risk guard: mode, balance, lot, base, risk percentage, buffer, max lot, contract size, leverage, price, plan and risk inputs.
+- News and signal alerts: title/time/impact/currency, sound/push toggles, minimum score and alert parameters.
+- Portfolio and share/report tools: Capital Flow/ROI source, report upload, date/month, pair, pip size, ratio, theme, background image, dim/position, QR link/label, hide/show toggles, manual transaction form, sync/copy/download and calendar controls.
+- Manual trade and ROI data: pair, side, lot, entry, SL, TP, exit, USD amount, firm/plan/size/quantity/cost/status/date/note, withdrawal date/amount/note, search and exchange-rate inputs.
+- Liquidity/market panels: symbol, order-book/liquidation/range/timeframe selectors, share controls and alert distance/wall/liquidation/sound/price controls.
+- Command Intel and reporting: diagnostics, replay selector, refresh, ROI card actions, chart/share controls, certificate controls, and modal close/clear actions.
+- Dynamic template controls exist for configurable rows, diagnostics, certificates, and delete/edit actions; their runtime IDs are data-derived rather than fixed literals.
+
+### 54.3 QDOM control groups
+
+- Instrument and preset selection: symbol picker/favorites, Scalp/Intraday/Swing presets, timeframe/mode selectors and layout/focus controls.
+- Signal configuration: threshold, lot, offset, stale seconds, hold, max zones, near distance, volume threshold, source, EMA period, swing length and FVG gap.
+- Alerts: enable, sound, notification, distance, alert testing and breakout alert.
+- Signal weights: impulse, freshness, volume, DOM and flow sliders; FVG mode and Fib/auto options.
+- Liquidity Map: toggle, range, confidence threshold, basis, whale visibility, reference/retry and refresh controls.
+- Order-flow and analysis panels: liquidity, plan, CVD, absorption, premium/discount, heatmap, news filter, news windows/impact/currency/damping, tape minimum and chart overlay controls.
+- Chart and scanner: BUY/SELL setup search, clear pins, live mode, older/latest candle, zoom, help and chart navigation.
+- Candle/price reference panel: candle count/source/refresh interval, reference, test and source controls.
+- Monte Carlo and level tools: horizon, pair, bias/volatility, risk/RR, zone/session/path/DP options, pip/point settings, custom levels, chart placement, clear, scenario rerun and trade projection controls.
+- Help, focus and close controls are present as separate interactions. Some buttons are generated from label maps and do not have fixed literal IDs.
+
+### 54.4 Backtest Lab control groups
+
+- Data source and import: source, file, dataset name, Binance symbol/timeframe/bar count/end date and load.
+- Chart controls: indicators, magnet snapping, auto scale, zoom, fullscreen and chart sync.
+- Replay: reset, select start candle, play/pause, rewind, step one/ten, step timeframe bar, speed, jump-to-time and resume.
+- Cloud session: save, restore, auth panel, email/password, Google login, email-link and email login.
+- Quick orders and tickets: quick BUY/SELL, lot decrement/increment, cursor and drawing tools, lot, entry, SL, TP, auto-SL, risk, RR, calculate lot, close all and drawing selection.
+- Drawing tools: cursor, trendline, ray, horizontal/vertical line, zone, Fibonacci, measure, long/short RR, undo, clear, reverse and delete drawing.
+- Result/history: CSV/PNG export, history expansion and history filter.
+- Account and prop-firm rules: balance, contract, leverage, spread, commission, prop toggle, margin percentage/base, buffer, max floating loss, floating-loss buffer, SL grace, block toggle, daily/overall drawdown, drawdown mode/basis, target, consistency preset/custom value, stop toggle and apply settings.
+
+### 54.5 Terminal Chart control groups
+
+- The parent terminal page is primarily a TradingView/market-content iframe workspace. Its own fixed shell controls include the reload button and iframe container; most visible chart controls belong to TradingView's embedded UI and cannot be inventoried as app-owned DOM controls from this wrapper.
+- The embedded terminal HTML contains section navigation, market session display, multi-pair and multi-timeframe chart containers, historical gold view, trend log, news/calendar panels and Gemini AI chat/image controls.
+- AI interactions include text prompt submission, image attachment handling, busy/disabled states and `/api/gemini` calls.
+- The terminal payload contains multiple responsive CSS media-query breakpoints (600, 768, 400, 1099, 767, 599, 900, 480 and 560 pixel families). The wrapper itself does not prove all embedded TradingView layouts are usable at each viewport.
+
+### 54.6 UI audit coverage and remaining runtime evidence
+
+- [x] Enumerated native control counts for all four generated tool payloads.
+- [x] Grouped controls by functional area and identified dynamic/template-generated controls.
+- [x] Identified the Account Dashboard mobile CSS breakpoint at 650px.
+- [x] Identified Terminal Chart embedded responsive breakpoint families.
+- [x] Recorded TradingView iframe ownership boundary.
+- [ ] Browser exercise of every control, including keyboard, pointer, modal, validation, disabled/loading/error and confirmation states.
+- [ ] Viewport verification on representative desktop, tablet and mobile widths; source CSS presence alone is not visual proof.
+- [ ] End-to-end verification of controls that mutate MT5 state, Firestore data, local IndexedDB or browser storage.
+- [ ] Verify that every dynamically generated row/action is reachable and has correct cleanup behavior.
+
+### 54.7 External configuration cross-check
+
+Source-level configuration references were compared against `.env.example`:
+
+| Dependency | Variables referenced by source | Repository cross-check |
+|---|---|---|
+| Firebase Web SDK | `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | Names present in `.env.example`; actual Vercel values and Firebase project settings are not visible from GitHub source. |
+| Firebase Admin SDK | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Names present; source converts escaped `\\n` to newlines. Credential validity, service-account roles and Firestore permissions require Firebase/Vercel evidence. |
+| Trading API base | `TERMINAL_API_BASE` | Used by terminal-page route but absent from `.env.example`; route has a hard-coded Funded Journey fallback. Deployment override is unverified. |
+| Cloudflare R2 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | All names present; source constructs S3-compatible endpoint. Bucket existence, CORS, key permissions, lifecycle and deployed secret values require Cloudflare/Vercel evidence. |
+| MT5 signal webhook | `MT5_SIGNAL_WEBHOOK_SECRET` | Name present; route requires Bearer secret and returns 503 if unconfigured. Actual EA secret match and live webhook delivery are unverified. |
+| Admin/cron support | `ADMIN_EMAILS`, `CRON_SECRET` | Names present in sample env; actual deployment values and scheduled invocation are unverified. Do not add or enable a cron schedule as part of this audit. |
+
+### 54.8 Firebase, Vercel and R2 verification boundary
+
+- Firebase source wiring: [x] Web SDK environment names identified; [x] Admin SDK environment names identified; [x] server-side Firebase Admin initialization and escaped private-key handling inspected.
+- Firebase external console: [ ] project identity, Authentication providers/domains, Firestore Rules/indexes, service-account IAM and cross-project access cannot be confirmed from this repository. No Firebase console connector or authenticated console evidence is available in this audit.
+- Vercel source/deployment wiring: [x] package scripts and Next configuration inspected; [x] `.env.example` compared against source references; [x] no `.github/workflows` CI workflow was present in the repository tree inspected.
+- Vercel project settings: [ ] production/preview environment scopes, actual variable presence/value, build settings, domains, deployment status and function logs require authenticated Vercel project access. GitHub source cannot prove these.
+- R2 source wiring: [x] private S3-compatible R2 client and four required variables identified in `src/lib/server/pdf-storage.ts`.
+- R2 external permissions: [ ] bucket existence, object access, CORS, credentials, retention and production read/write/delete behavior require Cloudflare account access or sanitized test evidence.
+
+### 54.9 API and live integration test boundary
+
+- [x] Static route/source contracts identified in earlier sections for terminal page/session, webhook, Firebase and external data dependencies.
+- [x] Confirmed `package.json` exposes only `dev`, `build`, and `start`; no repository test, lint or typecheck script is declared.
+- [x] Confirmed no GitHub Actions workflow file was present in the inspected repository tree.
+- [ ] Build/typecheck execution in a project-compatible environment.
+- [ ] Authenticated API tests for account fetch, history, commands, webhook, terminal access and Gemini.
+- [ ] Live MT5 EA payload test including authorization, account identity, timestamps, positions/orders/history and error/retry behavior.
+- [ ] Live Firebase reads/writes and permission-denial tests.
+- [ ] R2 upload/read/delete and unauthorized access tests.
+- [ ] Browser end-to-end test for all four tools.
+
+**Evidence status:** source inspection is complete for this pass, but external-console and live-runtime checks are not marked complete. They require authenticated access or sanitized evidence from the project owner. No secrets were requested, printed, or changed; no deployment, Firebase, R2, EA, database, or production configuration was modified.
