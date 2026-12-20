@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mt5SourceDb } from "@/lib/firebase/mt5-source-admin";
-import { getLinkedMt5AccountIds, verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
+import { verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
 
 export const dynamic = "force-dynamic";
 
@@ -39,24 +39,9 @@ export async function GET(
 
   try {
     const db = mt5SourceDb();
+    // Every member who passes verifyMt5ApiAccess reads this same shared
+    // admin-owned MT5 source. Do not scope account IDs to a member UID.
     const accountRef = db.collection("accounts").doc(accountId);
-    if (!access.isAdmin) {
-      const allowedIds = await getLinkedMt5AccountIds(access.uid);
-      const requestedAccount = await accountRef.get();
-      const row = requestedAccount.exists ? requestedAccount.data() as Record<string, any> : {};
-      const linkedLogins = [
-        accountId,
-        row.login,
-        row.accountNo,
-        row.accountNumber,
-        row.account?.login,
-        row.account?.accountNo,
-        row.account?.accountNumber,
-      ].filter((value) => value !== undefined && value !== null).map(String);
-      if (!allowedIds.some((allowedId) => linkedLogins.includes(allowedId))) {
-        return NextResponse.json({ error: "forbidden" }, { status: 403 });
-      }
-    }
     const requestUrl = new URL(request.url);
     const part = requestUrl.searchParams.get("part");
 
