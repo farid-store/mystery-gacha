@@ -30,7 +30,7 @@ export default function TradingToolAccessPage() {
         method: "PUT", body: JSON.stringify({ minLevels: levels }),
       });
       setLevels(data.minLevels);
-      setMessage("Pengaturan akses alat trading berhasil disimpan.");
+      setMessage("Pengaturan alat trading berhasil disimpan.");
     } catch (e) { setMessage((e as Error).message); }
     finally { setBusy(false); }
   }
