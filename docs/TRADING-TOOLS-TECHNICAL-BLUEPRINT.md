@@ -2381,7 +2381,7 @@ The first overview intentionally does not subscribe to signals, dailyPnl, newsEv
 
 ### 42.6 Explicit gaps before acceptance
 
-- Exact nested EA schemas for positions and pendingOrders remain a documented gap. The current table only shows optional payload values when present; each column must be checked against the producer contract before final acceptance.
+- Exact nested EA schemas for positions and pendingOrders remain a documented gap. The first dashboard displays only the verified array counts; row-level position/order details are intentionally withheld until each field is checked against the producer contract.
 - Equity-curve median-window/outlier cleanup from the documented legacy calculation has not yet been reimplemented or cross-checked. The current chart must therefore be treated as an initial presentation of loaded points, not a verified cleaned curve.
 - Full snapshot source-pinning / duplicate-writer guard is not yet reimplemented.
 - Independent webhook health probe and full diagnostic reason mapping are not yet included; the current connection status is the receivedAt freshness classification only.
