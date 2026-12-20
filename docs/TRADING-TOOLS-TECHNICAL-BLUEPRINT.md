@@ -1687,3 +1687,68 @@ Source-visible Backtest Lab now documented across sections 13, 29, 38 and 44: da
 - IndexedDB resume, Firebase auth, cloud chunk integrity, restore replacement, permission-denied and quota errors.
 - CSV/PNG accuracy and mobile chart interaction.
 
+
+
+## 45. Terminal Chart — audit statis source, widget, AI bridge dan deployment
+
+Audit utama pada `src/terminal/pages/terminal.ts`, ditambah routing dan access boundary dari `src/terminal/meta.ts`, `src/terminal/pages.ts`, `src/app/terminal/page.tsx`, `src/components/TerminalFrame.tsx`, serta `src/app/api/terminal-page/[name]/route.ts`. Tidak ada source aplikasi yang diubah.
+
+### 45.1 Arsitektur pemuatan halaman
+- Registry `MODULES` mendefinisikan `terminal` sebagai Terminal Chart, `ready:true`, minimum level `member`. Page key default sama dengan nama modul; dokumen HTML disediakan oleh `PAGES.terminal` dari `src/terminal/pages/terminal.ts`.
+- Hub `/terminal` membaca akses melalui `/api/member/tool-access`; fallback `/api/member/me` memulihkan level jika endpoint akses gagal. Saat membuka alat, client meminta ID token lalu POST `/api/session` agar cookie sesi server tersedia.
+- `TerminalFrame` memuat iframe ke `/api/terminal-page/terminal`, bukan mengimpor chart runtime sebagai React component. Route bersifat force-dynamic, validasi nama modul, cek `gb_session` dengan Firebase Admin, baca minimum level dari `siteSettings/tradingTools` dan fallback ke `MODULES`; admin punya pengecualian kecuali sedang mode View As.
+- Route menghasilkan HTML hanya untuk sesi valid dan akses yang cukup. Modul Terminal Chart tidak membatasi subview melalui `mod.views`; seluruh konten HTML terminal disediakan.
+- API base default lama adalah `https://funded-journey-nu.vercel.app`. Env `TERMINAL_API_BASE` opsional dapat mengganti literal base URL dalam pola tertentu `get('api') || '<base>'`; nilai `self` mengubahnya ke same-origin. Ini bukan rewrite semua URL eksternal.
+- Di dalam dokumen, konten terminal dirender sebagai `iframe.srcdoc`. Tema host dibaca dari `document.documentElement.dataset.theme`; variabel CSS host disalin ke dokumen iframe, TradingView theme/background/grid disesuaikan dari luminance warna host. MutationObserver dan event `ffx-theme` menandai dokumen stale dan memuat ulang saat tab aktif; reload manual juga tersedia.
+- Karena srcdoc dibangun ulang ketika tema berubah, widget dan chat iframe juga dibuat ulang. Tidak ditemukan penyimpanan local/sessionStorage khusus untuk state pilihan chart, simbol, mode MTF atau chat history pada source Terminal Chart.
+
+### 45.2 Market widgets dan chart surfaces
+- Terminal menggunakan TradingView embed eksternal: ticker tape, mini symbol overview, advanced chart, economic events, stock heatmap, crypto coins heatmap, forex heatmap, forex cross rates, timeline dan technical analysis.
+- Konfigurasi ticker tape berisi BTC, ETH, XAUUSD, IHSG, S&P500, Nasdaq, EURUSD, USDIDR, Silver dan DXY. Ini adalah simbol provider TradingView, bukan feed yang diambil dan dihitung sendiri oleh aplikasi.
+- Macro panel memakai beberapa advanced chart eksternal, termasuk DXY, US 10Y yield, WTI dan S&P 500. Market heatmap/forex heatmap/cross rates/timeline/technical analysis adalah widget provider dan tunduk pada ketersediaan simbol, jaringan serta kebijakan embed TradingView.
+- Multi-Timeframe XAU view menyediakan enam advanced chart terpisah: M1, M5, M15, M30, H1 dan H4; simbol dasar OANDA:XAUUSD. Widget menggunakan timezone Asia/Jakarta pada konfigurasi yang mencantumkannya.
+- Multi-Pair view membangun maksimal enam advanced chart berdasarkan input `mpSym1..mpSym6`; fallback tiap slot adalah `BINANCE:BTCUSDT`. Interval default D, timezone Asia/Jakarta, dan widget dibuat pertama kali ketika mode MP dibuka. `isMultiPairLoaded` mencegah pembuatan ulang otomatis setelah pertama kali dimuat dalam instance iframe.
+- Single/MTF/MP switch hanya mengubah wrapper visibility dan status toggle. Ia tidak mengubah feed, menyinkronkan cursor antar chart, atau membentuk data multi-symbol lokal.
+- Widget TradingView berjalan di origin pihak ketiga. Source repository tidak memiliki kendali terhadap OHLC raw, latensi, data plan, batas simbol, atau histori yang disediakan provider.
+
+### 45.3 Historical Gold Chart dan Trend Log
+- Historical chart lokal memakai Chart.js 4.4.2, bukan TradingView. `priceData` merupakan array statis 124 baris bulanan (2015–2025) yang berisi month, year, high dan low; tidak ada fetch harga real-time untuk chart ini.
+- Chart merender dua dataset line: HIGH dan LOW. All-time memakai label bulan/tahun dan titik disembunyikan; pilihan tahun menampilkan nama bulan dan point radius3. Chart lama dihancurkan sebelum chart baru dibuat.
+- Dropdown tahun chart dan tabel saling disinkronkan; default all-time, tabel narasi default ke tahun paling baru.
+- Trend Log memakai `rawData` hardcoded berisi monthYear, trend, desc dan factor. Render table memfilter berdasarkan substring tahun; trend diberi warna melalui keyword uptrend/rebound/breakout atau downtrend/crash/koreksi.
+- Angka high/low dan narasi tidak diambil dari live market API dalam file ini. Jangan menyebutnya sebagai harga live atau sumber resmi historis tanpa verifikasi sumber data terpisah.
+
+### 45.4 News, macro, heatmap dan market context
+- Market Feed & Tips memakai tab News/Analysis. News memakai TradingView Timeline embed; tips/analisis adalah konten yang tertanam di HTML, bukan hasil kalkulasi order-flow lokal.
+- Economic Events memakai TradingView Events widget. Stock, crypto dan forex heatmaps memakai embed masing-masing; Forex cross rates menampilkan EUR, USD, JPY, GBP, CHF, AUD, CAD dan IDR.
+- Clock menampilkan waktu Asia/Jakarta dengan update setiap detik. Session badge dihitung dari UTC hour menggunakan jam tetap: Sydney 21–06, Tokyo 00–09, London 07–16, New York 12–21 UTC. Label WEEKEND/CLOSED digunakan saat tidak ada sesi aktif; tidak ada pengecekan kalender hari libur atau jam DST dalam daftar jam statis ini.
+- Session windows tersebut adalah heuristik jam tetap dalam source, bukan feed status exchange/holiday. Perbedaan daylight-saving dan hari libur tidak ditangani otomatis.
+- Layout grid responsif: <768px satu kolom, <1100px dua kolom dengan sidebar260px, selebihnya sidebar300px. Mobile nav scroll ke section IDs.
+
+### 45.5 AI Assistant, chart capture dan context
+- Chat assistant mengirim POST `/api/gemini` dengan model `gemini-2.5-flash`. Teks user dan gambar diubah ke Gemini contents format; riwayat chat disimpan hanya pada array memory `chatHistory` di iframe, tidak ada persistence browser yang ditemukan.
+- Sebelum setiap request, code mencoba membaca `window.parent.__FXAI.buildPromptFresh()`. Jika tersedia, fresh EA/Firestore context ditambahkan sebagai pesan user terpisah; jika gagal, request tetap dikirim tanpa EA context.
+- `__FXAI` adalah parent-window bridge, bukan data source yang diimplementasikan oleh `terminal.ts`. Isi prompt, koleksi Firestore, freshness dan permission-nya perlu dirujuk ke implementasi parent/Account Dashboard, bukan diasumsikan dari Terminal Chart.
+- Image upload dibaca FileReader sebagai base64 inline data. Jika teks kosong, default prompt adalah analisis teknikal chart secara detail.
+- Auto-Capture menggunakan html2canvas pada parent container `priceLineChart`, scale2, menghasilkan `historical-chart.png`, lalu memasukkan file ke image input dan memanggil jalur analisis gambar yang sama. Ini menangkap chart historis lokal, bukan keseluruhan dashboard/TradingView iframe.
+- Quick prompt chips hanya mengisi textarea; user tetap perlu mengirim prompt. Chat history tidak disimpan melintasi iframe reload/tema change.
+
+### 45.6 External dependencies and security boundaries
+- Runtime external dependencies: Google Fonts, Tailwind CDN, Chart.js CDN, Firebase compat scripts dan TradingView embed scripts; Gemini request melalui internal `/api/gemini`.
+- Firebase compat scripts/config initialization ada dalam HTML, tetapi source Terminal Chart yang diaudit tidak menunjukkan query Firestore langsung. EA context diambil melalui parent bridge jika tersedia.
+- Route access boundary memakai server-verified session cookie dan effective membership level; jangan menggantinya dengan sekadar client-side hiding.
+- API base replacement hanya mengubah pola base tertentu yang tertanam dalam HTML. Endpoint Gemini relatif `/api/gemini` tetap same-origin dari iframe.
+- External provider failure dapat menghasilkan widget kosong atau error meskipun route HTML berhasil. Route sukses/HTTP 200 tidak membuktikan semua widget, feed, AI, atau parent bridge berjalan.
+
+### 45.7 Static audit completeness and final test boundary
+Source-visible Terminal Chart architecture, widget inventory, symbol/timeframe configuration, static historical chart, trend log, session clock, theme propagation, iframe routing/access, AI bridge dan capture flow telah didokumentasikan. Runtime/integration tests ditunda:
+- Auth cookie valid/expired, membership threshold, admin dan View As, denied redirect.
+- Iframe srcdoc load/reload, parent theme changes, delayed inactive-tab reload, mobile sizing dan chart resize.
+- TradingView widgets: symbol availability, MTF intervals, six custom pairs, heatmaps, events, cross rates, timeline, theme and provider-blocked network.
+- Validate static 124 monthly records and historical data provenance; check trend log completeness and year filter behavior.
+- Clock/session behavior across DST, weekend, holidays and Indonesia timezone.
+- `__FXAI.buildPromptFresh()` success/failure, freshness, user permissions, and absence of sensitive context leakage.
+- Gemini API errors, empty response, rate limits, multimodal upload, large image, chat history after reload.
+- html2canvas availability, canvas taint/CORS, blob creation, image-input handoff and AI image analysis.
+- API base override values (default/self/custom), session route, CSP and iframe origin behavior.
+
