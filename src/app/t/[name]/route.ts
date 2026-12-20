@@ -697,17 +697,20 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
         .gb-site-links{display:none}
         .gb-site-actions{gap:10px}
         .gb-site-action{width:40px;height:40px}
-        .gb-site-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:125;display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:"DM Sans",system-ui,sans-serif}
-        .gb-site-tab{display:grid;justify-items:center;gap:3px;padding:6px 0;border-radius:10px;color:var(--muted);text-decoration:none;font-size:11px;font-weight:500;white-space:nowrap;user-select:none}
-        .gb-site-tab svg{width:22px;height:22px}
+        .gb-site-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:125;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-flow:row;align-items:end;justify-items:stretch;width:100%;min-height:calc(66px + env(safe-area-inset-bottom));padding:5px max(7px,env(safe-area-inset-left)) calc(5px + env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-right));border-top:1px solid var(--line);background:var(--bg);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:"DM Sans",system-ui,sans-serif}
+        .gb-site-tab{display:grid;grid-template-rows:22px auto;align-content:end;justify-items:center;align-self:stretch;justify-self:stretch;width:100%;min-width:0;margin:0;padding:3px 0 2px;gap:3px;border-radius:10px;color:var(--muted);text-decoration:none;font-size:clamp(8px,2.1vw,10px);font-weight:500;line-height:1;white-space:nowrap;user-select:none}
+        .gb-site-tab svg{display:block;width:19px;height:19px;margin:0;padding:0;background:transparent;box-shadow:none}
         .gb-site-tab.on{color:var(--gold)}
+        .gb-site-tab-home{position:relative;z-index:2;justify-self:center;align-self:stretch;width:100%;color:#d6b66f}
+        .gb-site-tab-home svg{width:44px;height:44px;padding:11px;margin-top:-25px;border-radius:50%;color:#10151d;background:linear-gradient(145deg,#e4c77e,#a47c3b);box-shadow:0 5px 16px rgba(197,164,109,.24);stroke-width:2.4}
+        .gb-site-tab-home span{font-weight:800}
         .gb-site-tab.on svg{stroke-width:2.2}
         body{padding-bottom:calc(74px + env(safe-area-inset-bottom))!important}
         .app>.gbx-bar{top:60px!important}
         .app>.layout>.nav{top:102px!important}
       }
       @media(max-width:640px){.gb-site-header-inner{padding:0 16px}.gb-site-action{width:40px;height:40px}}
-      @media(max-width:380px){.gb-site-header-inner{padding:0 12px}.gb-site-logo-copy strong{font-size:14px}.gb-site-tab{font-size:11px}}
+      @media(max-width:380px){.gb-site-header-inner{padding:0 12px}.gb-site-logo-copy strong{font-size:14px}.gb-site-tab{font-size:8px}.gb-site-tab svg{width:17px;height:17px}.gb-site-tab-home svg{width:40px;height:40px;padding:10px}}
     </style>
   `;
   const globalSiteHeader = `
@@ -742,7 +745,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       <a class="gb-site-tab" href="/community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7" r="3.5"/><path d="M17 11a3.5 3.5 0 1 0-1-6.8M17 14h1a3 3 0 0 1 3 3v3"/></svg><span>Community</span></a>
       <a class="gb-site-tab" href="/hiburan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 7v14"/><path d="M12 7H7.5a2.5 2.5 0 1 1 2.4-3.2C10.4 5.1 12 7 12 7Zm0 0h4.5a2.5 2.5 0 1 0-2.4-3.2C13.6 5.1 12 7 12 7Z"/></svg><span>Rewards</span></a>
       <a class="gb-site-tab" href="/partner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2A5 5 0 0 0 12 4l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20l1.1-1.1"/></svg><span>Partner</span></a>
-      <a class="gb-site-tab" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+      <a class="gb-site-tab gb-site-tab-home" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
       <a class="gb-site-tab on" href="/terminal" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6m6 12V9m6 9V4m6 14v-7"/><path d="M1 18h22"/></svg><span>Alat</span></a>
       <a class="gb-site-tab" href="/pdf-module"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span>E-Learning</span></a>
       <a class="gb-site-tab" href="/member"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-3.3 3.1-5 7-5s6.3 1.7 7 5"/></svg><span>Akun</span></a>
