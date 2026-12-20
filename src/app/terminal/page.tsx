@@ -25,6 +25,19 @@ export default function TerminalHubPage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    fetch("/api/public/trading-tools", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { tools?: Array<{ key: string }> } | null) => {
+        if (!active || !data?.tools) return;
+        const visible = new Set(data.tools.map((tool) => tool.key));
+        setEnabledTools(Object.fromEntries(MODULES.map((mod) => [mod.key, visible.has(mod.key)])));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (!user) return;
     let active = true;
     apiFetch<{ level: LevelKey; isAdmin: boolean; minLevels: Record<string, LevelKey>; enabled: Record<string, boolean> }>(user, "/api/member/tool-access")
