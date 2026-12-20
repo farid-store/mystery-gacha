@@ -294,6 +294,7 @@ export default function AccountDashboard() {
         const snapshot = await getDocs(collection(db, "accounts"));
         if (!stopped) setAccounts(rowsFromSnapshot(snapshot));
       } catch (cause) {
+        console.error("[Account Dashboard] Gagal membaca koleksi accounts dari Firestore:", cause);
         if (!stopped) setError("Tidak dapat membaca daftar akun MT5. Periksa akses Firestore akun ini.");
       } finally {
         if (!stopped) setAccountsLoading(false);
@@ -309,7 +310,8 @@ export default function AccountDashboard() {
             setAccountsLoading(false);
           }
         },
-        () => {
+        (cause) => {
+          console.error("[Account Dashboard] Listener koleksi accounts gagal:", cause);
           if (!stopped) {
             setError("Koneksi daftar akun Firestore gagal.");
             setAccountsLoading(false);
