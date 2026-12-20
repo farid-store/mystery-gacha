@@ -283,7 +283,8 @@ function buildBalanceCurve(history: Row[], currentBalance: number | null, starti
   const totalNetProfit = trades.reduce((sum, trade) => sum + (numeric(trade.netProfit) ?? 0), 0);
   // Prefer the MT5 initial balance. If it is unavailable, infer the opening
   // balance from the current balance and the complete recorded trade P/L.
-  const anchor = startingBalance ?? (currentBalance !== null ? currentBalance - totalNetProfit : null);
+  const validStartingBalance = startingBalance !== null && startingBalance > 0 ? startingBalance : null;
+  const anchor = validStartingBalance ?? (currentBalance !== null ? currentBalance - totalNetProfit : null);
   if (anchor === null) return [];
 
   let running = anchor;
