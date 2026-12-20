@@ -835,6 +835,72 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       }
     </style>`;
     output = output.replace("</head>", accountDashboardPolish + "</head>");
+
+    const accountDashboardLayoutFix = `<style id="gb-account-dashboard-layout-fix">
+      html,body{min-width:320px;background:#0b1220!important}
+      body:has(.app[data-gb-tool="account-dashboard"]),
+      body:has(.app[data-gb-tool="account-dashboard"]) .world,
+      .app[data-gb-tool="account-dashboard"]{
+        background:#0b1220!important;background-image:none!important
+      }
+      .app[data-gb-tool="account-dashboard"]{
+        display:block!important;width:100%!important;max-width:none!important;
+        min-width:0!important;margin:0!important;padding:0!important;overflow:visible!important
+      }
+      .app[data-gb-tool="account-dashboard"]>.layout{
+        display:block!important;position:relative!important;
+        width:min(calc(100% - 48px),1380px)!important;max-width:1380px!important;
+        min-width:0!important;margin:22px auto 48px!important;padding:0!important
+      }
+      .app[data-gb-tool="account-dashboard"]>.layout>.nav{display:none!important}
+      .app[data-gb-tool="account-dashboard"]>.layout>.stage{
+        display:block!important;width:100%!important;max-width:none!important;
+        min-width:0!important;margin:0!important;padding:0!important
+      }
+      .app[data-gb-tool="account-dashboard"] #content,
+      .app[data-gb-tool="account-dashboard"] #view-overview{
+        display:block!important;width:100%!important;max-width:none!important;
+        min-width:0!important;margin:0!important;padding:0!important
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview>*{
+        box-sizing:border-box;min-width:0;max-width:100%
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview>.grid2{
+        display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        align-items:stretch!important;width:100%!important;gap:14px!important
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview>.grid2>.card,
+      .app[data-gb-tool="account-dashboard"] #view-overview>.card.panel{
+        width:100%!important;min-width:0!important;max-width:none!important
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview #accountKpis{
+        width:100%!important;grid-template-columns:repeat(3,minmax(0,1fr))!important
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview #liveSyncMetrics,
+      .app[data-gb-tool="account-dashboard"] #view-overview #liveMaxFLMetrics{
+        display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview .arena{
+        width:100%!important;max-width:none!important;min-height:210px!important
+      }
+      .app[data-gb-tool="account-dashboard"] .ea-strip,
+      .app[data-gb-tool="account-dashboard"] .account-strip,
+      .app[data-gb-tool="account-dashboard"] #diagBanner,
+      .app[data-gb-tool="account-dashboard"] #alertsBox{
+        width:min(calc(100% - 48px),1380px)!important;max-width:1380px!important;
+        margin-left:auto!important;margin-right:auto!important;box-sizing:border-box
+      }
+      @media(max-width:760px){
+        .app[data-gb-tool="account-dashboard"]>.layout{width:calc(100% - 24px)!important;margin:14px auto 30px!important}
+        .app[data-gb-tool="account-dashboard"] #view-overview>.grid2{grid-template-columns:minmax(0,1fr)!important}
+        .app[data-gb-tool="account-dashboard"] #view-overview #accountKpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+        .app[data-gb-tool="account-dashboard"] .ea-strip,
+        .app[data-gb-tool="account-dashboard"] .account-strip,
+        .app[data-gb-tool="account-dashboard"] #diagBanner,
+        .app[data-gb-tool="account-dashboard"] #alertsBox{width:calc(100% - 24px)!important}
+      }
+    </style>`;
+    output = output.replace("</head>", accountDashboardLayoutFix + "</head>");
   }
 
 
