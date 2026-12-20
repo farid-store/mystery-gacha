@@ -21,8 +21,18 @@ export async function GET(
   try {
     const db = mt5SourceDb();
     const accountRef = db.collection("accounts").doc(accountId);
-    const [account, history, equityCurve, commands] = await Promise.all([
-      accountRef.get(),
+    const requestUrl = new URL(_request.url);
+    const part = requestUrl.searchParams.get("part");
+
+    if (part === "snapshot") {
+      const account = await accountRef.get();
+      return NextResponse.json(
+        { account: account.exists ? { id: account.id, ...account.data() } : null },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
+    const [history, equityCurve, commands] = await Promise.all([
       accountRef.collection("history").orderBy("closeTime", "desc").limit(4000).get(),
       accountRef.collection("equityCurve").orderBy("ts", "asc").limitToLast(1000).get(),
       accountRef.collection("commands").orderBy("createdAt", "desc").limit(15).get(),
@@ -30,7 +40,6 @@ export async function GET(
 
     return NextResponse.json(
       {
-        account: account.exists ? { id: account.id, ...account.data() } : null,
         history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
         curve: equityCurve.docs.map((item) => ({ id: item.id, ...item.data() })),
         commands: commands.docs.map((item) => ({ id: item.id, ...item.data() })),
