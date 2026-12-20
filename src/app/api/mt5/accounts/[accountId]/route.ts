@@ -67,7 +67,7 @@ export async function GET(
       dailyPnlRef.orderBy("date", "asc").get(),
     ]);
 
-    const dailyPnlRows = dailyPnlSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+    const dailyPnlRows: Array<Record<string, any>> = dailyPnlSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
 
     // Routine refreshes fetch recent snapshots and daily aggregates. The client
     // merges daily aggregates into its cached lifetime series.
