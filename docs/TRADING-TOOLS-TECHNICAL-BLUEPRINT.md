@@ -2149,3 +2149,65 @@ The route families, major data domains, shared server libraries, UI service comp
 - Some aggregate endpoints (notably submissions and redemptions) still need a full field-by-field schema extraction and negative-case tests. This section intentionally avoids claiming every response property or every transaction branch has been exhaustively tested.
 - Source-level observations needing final review: gacha package DELETE does not visibly guard existing session references; storage inventory is bounded and can be truncated; support-staff routes have a distinct role gate; partner banner accepts HTTP as well as HTTPS.
 - No API behavior, database records, provider settings or deployment configuration were changed during this documentation pass.
+
+
+## 53. Admin dashboard frontend inventory and API wiring
+
+### 53.1 Shared page conventions
+- Dashboard routes are App Router client pages under `src/app/dashboard/**/page.tsx`. Most use `useAdmin`, `apiFetch`, local React state and `useEffect`/callback-driven loading; support and live chat use `useSupportStaff`.
+- Existing UI pages are separate route components, not one shared dashboard component. The redesign must preserve route URLs, access gates, API request shapes, form validation, refresh behavior, confirmations, and feedback/toast behavior.
+- `Link` navigation and the admin dashboard landing page provide the navigation surface; do not infer hidden routes from labels alone.
+
+### 53.2 Admin page-to-API map
+| Frontend route | Source file | API dependencies visible in source |
+|---|---|---|
+| `/dashboard` | `src/app/dashboard/page.tsx` | Dashboard summary loads IB pending, open support and live-chat counters (inspect page for exact endpoints during detailed pass) |
+| `/dashboard/challenges` | `dashboard/challenges/page.tsx` | `/api/admin/challenges`, `/api/admin/rewards` |
+| `/dashboard/events` | `dashboard/events/page.tsx` | `/api/admin/events` |
+| `/dashboard/gacha` | `dashboard/gacha/page.tsx` | `/api/admin/gacha`, `/api/admin/credits` |
+| `/dashboard/members` | `dashboard/members/page.tsx` | `/api/admin/members`, `/api/admin/moderators` |
+| `/dashboard/notification-settings` | `dashboard/notification-settings/page.tsx` | `/api/admin/notification-settings` |
+| `/dashboard/notifications` | `dashboard/notifications/page.tsx` | `/api/admin/notifications`, `/api/admin/notifications/test` |
+| `/dashboard/pdf` | `dashboard/pdf/page.tsx` | `/api/admin/pdf/documents`, `/api/admin/pdf/settings` |
+| `/dashboard/storage` | `dashboard/storage/page.tsx` | `/api/admin/storage`, `/api/admin/storage/object` |
+| `/dashboard/submissions` | `dashboard/submissions/page.tsx` | `/api/admin/submissions`, `/api/admin/pdf/payments/{id}/proof` |
+| `/dashboard/support` | `dashboard/support/page.tsx` | `/api/admin/support`, `/api/admin/support/{id}` |
+| `/dashboard/chat` | `dashboard/chat/page.tsx` | `/api/admin/chat`, `/api/admin/chat/{id}`, `/api/admin/chat/presence`, member attachment read `/api/chat/{id}/attachments/{fileId}` |
+| `/dashboard/community-moderation` | `dashboard/community-moderation/page.tsx` | `/api/admin/community-moderation` |
+| `/dashboard/tool-access` | `dashboard/tool-access/page.tsx` | `/api/admin/trading-tools` |
+| `/dashboard/ib` | `dashboard/ib/page.tsx` | `/api/admin/ib`, `/api/admin/partners` |
+| `/dashboard/promos` | `dashboard/promos/page.tsx` | `/api/admin/promos` |
+| `/dashboard/redemptions` | `dashboard/redemptions/page.tsx` | `/api/admin/redemptions`, `/api/admin/gacha`, `/api/admin/rewards` |
+| `/dashboard/rewards` | `dashboard/rewards/page.tsx` | `/api/admin/rewards` |
+| `/dashboard/partner-banner` | `dashboard/partner-banner/page.tsx` | `/api/admin/partner-banner` |
+| `/dashboard/verification-history` | `dashboard/verification-history/page.tsx` | `/api/admin/verification-history` |
+| `/dashboard/push-members` | `dashboard/push-members/page.tsx` | `/api/admin/push-members` |
+
+### 53.3 Interaction and state dependencies observed
+- Challenge page: draft/active creation, reward selection, date range, participant limit, all/min task completion rule, task editor, status changes and deletion.
+- Events page: create/edit form state for title, description, status, dates and internal link; status change and deletion.
+- Gacha page: package pool builder, rarity/weight/stock, foil, time window, pity, package status, restock and manual credit grant.
+- Members page: member search, level changes and moderator toggles. Preserve separate member and moderator operations.
+- Notification settings: loads global category settings and saves them as one settings payload. Preserve all fields because API PUT replaces the whole document.
+- Notifications: broadcast composer, category/deep link, optional push, test recipient level, test push and delete actions.
+- PDF page: upload, metadata edit, replace file, checkout price/QRIS settings and soft-delete behavior.
+- Storage page: search/filter, inventory summary, download and orphan-delete confirmation. Must show server truncated flag.
+- Submissions page: review queue, proof preview and approve/reject decision.
+- Support page: ticket selection, thread loading, reply and status update.
+- Live chat page: inbox refresh every 5 seconds, selected thread refresh every 2.5 seconds, staff presence heartbeat every 15 seconds; attachment fetches use authenticated member chat attachment endpoint; supports reply and conversion to ticket. These polling intervals are current UI behavior and should not be silently changed during visual redesign.
+- Community moderation: filter by report status and confirmation before hide/restore/resolve/reopen.
+- Trading tool access: loads module registry and level mapping, saves access configuration.
+- IB/partners: submission decision, partner create/toggle/delete.
+- Promos: create, toggle, delete and copy code.
+- Redemptions: campaign builder depends on gacha package and reward data; preserve these dependencies and refresh sequencing.
+- Rewards: type-dependent payload editor, image compression/upload path, shared/unique stock operations and delete.
+- Partner banner: enabled state, image URL, target URL and alt text.
+- Verification history: category/search filtering over loaded audit history.
+- Push members: search/query and recipient-list display.
+
+### 53.4 Frontend redesign safety contract
+- Treat each page's current API calls and state transitions as the functional contract. Redesign may replace layout and visual components but must not rename API routes, change HTTP methods, omit required request fields, alter enum values, bypass `useAdmin`/`useSupportStaff`, or change confirmation semantics without separate approval.
+- Preserve authenticated `apiFetch` use. Direct `fetch` in live-chat attachment retrieval explicitly obtains Firebase ID token and sends Bearer auth; do not convert it to unauthenticated public storage URLs.
+- Preserve busy/loading/error/empty states and mutation feedback. Do not leave controls visually active when their handler is gated by loading or role.
+- Polling and object URL cleanup in live chat deserve dedicated lifecycle testing before any behavior refactor.
+- This inventory is source-derived. It is not a claim that every visual control or responsive state has been exhaustively inspected; detailed component-by-component UI mapping and runtime tests remain pending.
