@@ -49,7 +49,28 @@ function rowsFromSnapshot(snapshot: any): Row[] {
 }
 
 function dashboardCacheKey(kind: "history" | "curve", accountId: string) {
-  return "gb_ad_v1_" + kind + "_" + accountId;
+  return "gb_ad_v2_" + kind + "_" + accountId;
+}
+
+function curveMetaCacheKey(accountId: string) {
+  return "gb_ad_v2_curve_meta_" + accountId;
+}
+
+function readCurveMetaCache(accountId: string) {
+  try {
+    const raw = window.localStorage.getItem(curveMetaCacheKey(accountId));
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw);
+    return parsed?.version === 2 && parsed.meta ? parsed.meta : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeCurveMetaCache(accountId: string, meta: DashboardData["curveMeta"]) {
+  try {
+    if (meta) window.localStorage.setItem(curveMetaCacheKey(accountId), JSON.stringify({ version: 2, meta }));
+  } catch {}
 }
 
 function restoreTimestamp(value: any) {
@@ -371,6 +392,7 @@ export default function AccountDashboard() {
     let cache: DashboardData = {
       history: readDashboardCache("history", accountId, "closeTime"),
       curve: readDashboardCache("curve", accountId, "ts"),
+      curveMeta: readCurveMetaCache(accountId),
       commands: [],
     };
     const accountUrl = "/api/mt5/accounts/" + encodeURIComponent(accountId);
@@ -408,19 +430,30 @@ export default function AccountDashboard() {
       if (slowBusy || stopped) return;
       slowBusy = true;
       try {
-        const response = await fetch(accountUrl, {
+        const useIncremental = Boolean(cache.curve.length && cache.curveMeta);
+        const response = await fetch(accountUrl + (useIncremental ? "?part=incremental" : ""), {
           cache: "no-store",
           credentials: "same-origin",
         });
         if (!response.ok) throw new Error("MT5 history API returned " + response.status);
         const payload = await response.json();
         const history = Array.isArray(payload.history) ? payload.history : [];
-        const curve = Array.isArray(payload.curve) ? payload.curve : [];
+        const incomingCurve = Array.isArray(payload.curve) ? payload.curve : [];
+        const curve = useIncremental
+          ? mergeRows(cache.curve, incomingCurve, "ts", "asc", 50000)
+          : incomingCurve;
         const commands = Array.isArray(payload.commands) ? payload.commands : [];
-        const curveMeta = payload.curveMeta && typeof payload.curveMeta === "object" ? payload.curveMeta : undefined;
+        const curveMeta = useIncremental
+          ? {
+              ...cache.curveMeta,
+              chartPoints: curve.length,
+              lastTs: incomingCurve.length ? incomingCurve[incomingCurve.length - 1].ts : cache.curveMeta?.lastTs,
+            }
+          : (payload.curveMeta && typeof payload.curveMeta === "object" ? payload.curveMeta : undefined);
         cache = { history, curve, curveMeta, commands };
         writeDashboardCache("history", accountId, history);
         writeDashboardCache("curve", accountId, curve);
+        writeCurveMetaCache(accountId, curveMeta);
         if (!stopped) {
           setData(cache);
           setDataLoading(false);
