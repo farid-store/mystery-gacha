@@ -14,7 +14,7 @@ const ACCOUNT_PATHS = ["/member", "/notifications", "/support", "/dashboard"];
 
 const TOP_LINKS: { href: string; label: string; match: (p: string) => boolean }[] = [
   { href: "/", label: "Beranda", match: (p) => p === "/" },
-  { href: "/terminal", label: "Alat Trading", match: (p) => p.startsWith("/terminal") || p.startsWith("/t/") },
+  { href: "/terminal", label: "Alat Trading", match: (p) => p.startsWith("/terminal") || p.startsWith("/t/") || p.startsWith("/account-dashboard") },
   { href: "/partner", label: "Partner", match: (p) => p.startsWith("/partner") },
   { href: "/pdf-module", label: "PDF Module", match: (p) => p.startsWith("/pdf-module") },
   { href: "/hiburan", label: "Rewards", match: (p) => REWARD_PATHS.some((x) => p.startsWith(x)) },
