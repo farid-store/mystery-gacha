@@ -61,7 +61,7 @@ export async function GET(
     const historyRef = accountRef.collection("history");
     const equityRef = accountRef.collection("equityCurve");
     const dailyPnlRef = accountRef.collection("dailyPnl");
-    const [history, commands, dailyPnlSnapshot] = await Promise.all([
+    const [recentHistory, commands, dailyPnlSnapshot] = await Promise.all([
       historyRef.orderBy("closeTime", "desc").limit(4000).get(),
       accountRef.collection("commands").orderBy("createdAt", "desc").limit(15).get(),
       dailyPnlRef.orderBy("date", "asc").get(),
@@ -75,7 +75,7 @@ export async function GET(
       const recentCurve = await equityRef.orderBy("ts", "asc").limitToLast(1000).get();
       return NextResponse.json(
         {
-          history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
+          history: recentHistory.docs.map((item) => ({ id: item.id, ...item.data() })),
           curve: recentCurve.docs.map((item) => ({ id: item.id, ...item.data() })),
           dailyPnl: dailyPnlRows,
           curveMeta: { incremental: true },
@@ -136,6 +136,25 @@ export async function GET(
     // from the stored trade records (up to the explicit scan ceiling).
     const historyCountSnapshot = await historyRef.count().get();
     const totalHistory = Number(historyCountSnapshot.data().count || 0);
+
+    // Read the complete closed-trade ledger in chronological pages. The client
+    // uses every trade to build a transaction-by-transaction balance curve.
+    const allHistoryRows: Array<Record<string, any>> = [];
+    let historyPageCursor: any = null;
+    while (allHistoryRows.length < totalHistory) {
+      let historyQuery = historyRef.orderBy("closeTime", "asc").limit(
+        Math.min(HISTORY_PAGE_SIZE, totalHistory - allHistoryRows.length)
+      );
+      if (historyPageCursor) historyQuery = historyQuery.startAfter(historyPageCursor);
+      const historyPage = await historyQuery.get();
+      if (historyPage.empty) break;
+      historyPage.docs.forEach((item) => allHistoryRows.push({ id: item.id, ...item.data() }));
+      historyPageCursor = historyPage.docs[historyPage.docs.length - 1];
+      if (historyPage.size < HISTORY_PAGE_SIZE) break;
+    }
+    const completeHistoryRows = allHistoryRows
+      .sort((a, b) => toNumber(a.closeTime) - toNumber(b.closeTime))
+      .reverse();
     const dailyTradeCount = dailyPnlRows.reduce((sum, row) => sum + toNumber(row.trades), 0);
     let balanceDaily = dailyPnlRows;
     let balanceSource = "dailyPnl";
@@ -194,7 +213,7 @@ export async function GET(
 
     return NextResponse.json(
       {
-        history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
+        history: completeHistoryRows,
         curve,
         dailyPnl: balanceDaily,
         curveMeta: {
