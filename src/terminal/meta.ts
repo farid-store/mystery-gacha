@@ -19,6 +19,14 @@ export type TerminalModule = {
  */
 export const MODULES: TerminalModule[] = [
   {
+    key: "terminal-chart",
+    title: "Terminal Chart",
+    iconName: "candles",
+    desc: "Chart multi-timeframe, multi-pair, macro radar, heatmap, kalender ekonomi, dan AI workspace.",
+    minLevel: "member",
+    ready: true,
+  },
+  {
     key: "account-dashboard",
     title: "Account Dashboard",
     iconName: "candles",
