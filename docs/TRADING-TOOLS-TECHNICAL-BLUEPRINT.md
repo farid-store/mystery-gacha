@@ -445,3 +445,65 @@ This repository is a separate service. No files there were changed.
 - Equity curve is a throttled sample, not necessarily one point per webhook update.
 - Signals are keyed by EA-provided IDs and can be updated as their stage/outcome changes.
 - Main account snapshot uses merge:false after sanitization; UI must treat the current producer schema as the source of truth.
+
+
+## 17. Source audit lanjutan — News Events dan OHLC trade context
+
+### 17.1 Manual newsEvents
+- Lokasi: `accounts/{accountId}/newsEvents`.
+- Listener realtime: `orderBy("time","asc")`, tanpa limit.
+- Mode polling: `orderBy("time","desc").limit(60)`, lalu hasil dibalik agar urut naik.
+- Form tambah event menulis dokumen baru dengan field:
+  - `title`: teks judul yang di-trim.
+  - `time`: epoch milliseconds dari input `datetime-local`.
+  - `impact`: nilai pilihan `high|medium|low`.
+  - `currency`: teks di-trim lalu uppercase.
+  - `createdAt`: Firestore server timestamp.
+- Hapus event dilakukan dengan delete dokumen berdasarkan ID.
+- Kalender ekonomi otomatis dari EA/webhook ditampilkan terpisah; form manual adalah tambahan event, bukan pengganti feed kalender.
+- Belum diverifikasi: rules/index untuk query tanpa limit pada realtime, validasi field di server, dan perilaku saat delete gagal.
+
+### 17.2 OHLC untuk kartu P/L dan sertifikat trade
+- Fungsi publik internal `fetchBarsRange(fromSec,toSec)` membaca `accounts/{accountId}/marketBars`.
+- Percobaan query berurutan:
+  1. `time >= floor(fromSec)` dan `time <= ceil(toSec)`, `orderBy(time asc)`, `limit(500)`.
+  2. Query rentang yang sama dengan `limit(250)`.
+  3. Fallback `orderBy(time desc).limit(250)` tanpa filter rentang.
+- Percobaan berikutnya dipakai bila query sebelumnya menghasilkan kosong atau error; fallback terakhir mengembalikan data terbaru yang tersedia. Karena fallback ketiga tidak membatasi waktu, pemanggil tetap perlu menyaring simbol/waktu.
+- Trade context menghitung padding dari durasi trade, lalu membersihkan candle dan mencocokkan simbol. State hasil cache membedakan loading, ok, empty, unsupported, dan error; cache sementara digunakan untuk menekan fetch berulang.
+- Data OHLC bersumber dari koleksi marketBars yang dikirim EA/webhook dan tidak menjamin seluruh candle historis tersedia. UI tidak boleh mengasumsikan candle lengkap.
+
+## 18. Source audit lanjutan — Terminal Chart dan AI assistant
+
+### 18.1 Container dan lifecycle
+- Runtime Terminal Chart adalah `src/terminal/pages/terminal.ts`, berisi dokumen HTML yang dimuat ke iframe melalui `srcdoc`.
+- Host menunggu iframe load untuk menghilangkan busy state.
+- Perubahan tema host menandai dokumen iframe stale; dokumen dibangun ulang saat view Terminal aktif. Jika view tidak aktif, reload ditunda sampai view dibuka. Tombol reload manual juga tersedia.
+- Konsekuensi: state yang hanya hidup di dalam iframe dapat hilang ketika tema berubah dan iframe dibangun ulang. Jangan menganggap chat history atau state widget otomatis persisten.
+
+### 18.2 AI request
+- Browser mengirim POST JSON ke endpoint same-origin `/api/gemini`.
+- Body yang terlihat pada runtime: `{ contents, model: "gemini-2.5-flash" }`.
+- Respons sukses dibaca dari `candidates[0].content.parts[0].text`; error HTTP menampilkan `data.error` bila tersedia.
+- Sebelum request, runtime mencoba mengambil konteks akun terbaru melalui `window.parent.__FXAI.buildPromptFresh()`. Jika tidak tersedia atau gagal, request tetap berjalan tanpa konteks EA tersebut.
+- Konteks EA ditambahkan ke pesan user yang dikirim saat itu, tetapi tidak dimasukkan ke objek `userMsg` yang disimpan ke chat history.
+- Chat history percakapan disimpan dalam variabel JavaScript `chatHistory` pada dokumen iframe; tidak ditemukan penyimpanan persistent pada potongan alur pengiriman ini. Reload iframe berpotensi menghapus riwayat.
+- Upload gambar: FileReader membaca file sebagai Data URL, base64 diambil dari bagian setelah koma, lalu dikirim sebagai `inlineData: {data,mimeType}` bersama teks prompt. Jika teks kosong, prompt default adalah permintaan analisis teknikal chart.
+- Model yang diminta dari client adalah `gemini-2.5-flash`. Konfigurasi server, pembatasan ukuran/tipe file, sanitasi, autentikasi endpoint, dan pengelolaan secret harus diaudit di route API tersendiri; jangan menyimpulkan dari client saja.
+
+### 18.3 Batas verifikasi
+- Source client membuktikan endpoint, format request, model yang diminta, parsing respons, serta cara konteks akun/gambar disertakan.
+- Belum cukup untuk menyatakan provider benar-benar menerima request atau model berhasil merespons dalam produksi. Belum dilakukan runtime test.
+- Belum selesai diaudit: konfigurasi widget/chart internal penuh, simbol/parameter TradingView, penyimpanan chart layout, API route `/api/gemini`, rate limit, autentikasi, dan error handling server.
+
+## 19. Status kelengkapan audit (belum final)
+Dokumen ini masih merupakan audit bertahap, bukan sertifikasi bahwa seluruh perilaku runtime sudah tervalidasi. Bagian yang masih wajib dituntaskan sebelum redesign:
+1. Peta setiap view akun: sumber data, field yang dibaca, formula, interaksi tulis, dan state kosong/error/permission.
+2. Skema lengkap normalisasi history dan payload webhook/EA (termasuk nested positions, orders, exposure, bars, mtf, fibo, sig, lv, stats).
+3. Seluruh rumus backtest dan QDOM serta skema IndexedDB/storage key lengkap.
+4. Detail route server AI, konfigurasi Terminal Chart, serta semua endpoint API dan integrasi.
+5. Golden Zone Confluence: data dependencies, API, formula, persistensi, access gating.
+6. Firestore rules/indexes, verifikasi runtime read-only, dan matriks acceptance test.
+7. Audit semua file source pembentuk runtime agar tidak ada view/alias atau API yang terlewat.
+
+Tidak ada perubahan pada kode aplikasi dalam pembaruan dokumentasi ini. Repo `funded-journey` tetap hanya referensi baca.
