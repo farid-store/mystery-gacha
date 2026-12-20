@@ -281,7 +281,12 @@ export default function AccountDashboard() {
   }, [selectedAccount]);
 
   useEffect(() => {
-    if (!user || authLoading) return;
+    if (authLoading) return;
+    if (!user) {
+      setAccounts([]);
+      setAccountsLoading(false);
+      return;
+    }
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     setAccountsLoading(true);
