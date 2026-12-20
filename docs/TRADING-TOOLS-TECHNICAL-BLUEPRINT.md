@@ -1283,3 +1283,130 @@ Bagian ini memperluas section 35. Semua temuan berasal dari runtime HTML `src/te
 - [ ] Test empty, stale, offline, permission-denied, missing-field and provider-failure states.
 - [ ] Compare key calculations against source output before approving redesigned UI.
 
+
+
+## 41. Account Dashboard — audit lanjutan runtime, modul embedded dan persistensi
+
+Bagian ini melengkapi section 40 dengan detail dari pembacaan lanjutan `akun.ts`. Tidak ada perubahan pada source aplikasi. Pengujian runtime sengaja ditunda ke tahap akhir sesuai urutan kerja.
+
+### 41.1 View ID final dan batas inventaris
+Pemeriksaan selector `id="view-..."` pada file menghasilkan tepat 21 ID unik:
+`overview, control, positions, orders, history, analytics, calendar, portfolio, risk, news, accounts, mtf, sig, edge, journal, challenge, compliance, share, kl, liq, intel`.
+Nama panel lain seperti Payout Wallets, Capital Flow/ROI, recap calendar, trade proof/certificate dan share studio adalah modul embedded/utility di dalam runtime, bukan tambahan view ID mandiri. Jangan membuat route baru hanya karena ada modul tersebut.
+
+### 41.2 Overview dan status account snapshot
+- Header account menampilkan login/server/company/currency/leverage dan timestamp snapshot terakhir.
+- Status sinkronisasi pada overview memakai umur `receivedAt`: ≤20 detik LIVE, ≤60 detik STALE, selebihnya OFFLINE. Tabel Accounts memakai `updatedAt` dengan konstanta `STALE_SEC` dan `OFFLINE_SEC`; jangan menyamakan kedua timestamp tanpa memeriksa normalisasi.
+- Overview menampilkan sumber data, snapshot age, status probe webhook, versi EA dan remote command terakhir.
+- Max Floating Loss section hanya read-only dari snapshot EA: enabled, pct, slippage buffer, effective pct, baseline, baseline source, auto-close dan check age. Backtest config bukan input EA.
+- KPI utama: balance, equity, floating P/L, free margin, margin level jika margin valid, profit vs modal. Performance block menggunakan `calcStats()`; jika history kosong ia fallback ke `account.stats`. Jika history ada, hitung netProfit, gross win/loss, win rate, PF, average win/loss, total trade, volume dan rentang hari dari history yang tersedia.
+- Account info view memaparkan login/name/company/server/currency/leverage, balance/equity/margin/free margin/margin level/credit/floating, starting/day-start balance, pip size dan EA/sync enabled.
+- Accounts table hanya ringkasan metadata setiap account: label/login, balance/equity/floating, jumlah posisi, EA enabled dan freshness.
+
+### 41.3 Diagnostics dan alert behavior
+- Integrity panel dibentuk dari `integrityHtml()` dan dipakai ulang pada `integrityCard` serta `covBox`; satu sumber render harus dipertahankan.
+- Diagnostic probe dan reason helpers menilai snapshot age, data completeness, account metadata dan webhook health. Probe endpoint bukan bukti bahwa EA terminal masih menjalankan strategi.
+- Alert rules aktual: EA disabled; lockout; loss guard; news blackout; daily/overall limit usage ≥70% warning dan ≥90% danger; margin level <120% danger; Margin Guard violation/warning; posisi tanpa SL; high-impact manual news ≤30 menit.
+- Browser Notification hanya dikirim bila Notification API ada dan permission granted. `notifiedKeys` mencegah alert key yang sama diulang selama runtime aktif.
+- News view menghapus event melalui delete subcollection; form menulis title, epoch-ms time, impact, uppercase currency dan server timestamp. UI tidak menyediakan bukti bahwa event kalender eksternal sudah masuk ke EA.
+
+### 41.4 MTF dan Fibo detail tampilan
+- MTF render dibatasi hanya ketika view `mtf` aktif; throttle render 400ms. Data kosong memunculkan requirement EA v4.12 dan `InpEnableMTF=true`.
+- Alignment hanya menghitung item valid: `dir>0` UP dan `dir<0` DOWN; tie menjadi mixed. Ini hitungan arah, bukan weighted score.
+- Fibo potential ladder berasal dari `mtf[].buy` / `mtf[].sell`; active setups berasal dari `account.fibo[]`, termasuk direction, id, timeframe, active, BE, reentry/maxReentry, openPositions, lot, created, levels, tpIdx, SL dan TP.
+- Live price source ditampilkan sebagai metadata; pip fallback 0.1 bila account.pipSize tidak tersedia. Jangan hardcode harga atau menganggap fallback pip universal untuk semua symbol.
+
+### 41.5 Signal Center dan calibration view
+- Signal Center view menampilkan snapshot `account.sig[]`, signal history dari `accounts/{id}/signals`, level panel dari `account.lv[]` dan calibration table.
+- Signal log subscription diganti ketika accountId atau eco mode berubah; data timestamp dinormalisasi melalui `tms2`. Tombol “more” menambah row limit 80.
+- Signal timeframe selection disimpan di `fx_sig_tfs`; option state disimpan di `fx_sig_opt`. Default selected TF/option harus tetap dibaca dari runtime, bukan ditebak dari label UI.
+- `bestSide()` memilih side/score dan stage untuk ringkasan; stage none ditampilkan netral, watch sebagai pantauan, trigger sebagai trigger. Definisi dan validasi asal score tetap kontrak EA, tidak boleh direkayasa ulang dari presentation logic.
+- MAE/MFE scatter pada Edge Lab mengambil hasil signal log dengan outcome dan nilai MAE/MFE valid; ini pelacakan sinyal EA, bukan hasil trade yang benar-benar dieksekusi.
+
+### 41.6 Edge Lab — timezone dan statistik
+- Heatmap memakai 7×24 cell dan mengelompokkan berdasarkan waktu entry. Helper `loc()`/offset dipakai untuk tampilan WIB/UTC; source note menyatakan asumsi timestamp history adalah UTC.
+- Segment switch mengubah grouping menjadi session, weekday, direction atau journal tag.
+- Aggregator `agg()` menghasilkan count, win%, PF, expectancy dan net. PF infinite bila tidak ada gross loss namun gross win ada.
+- Session bucket berdasarkan UTC: Asia 00–07, London 07–13, New York 13–21, Late 21–24. Perubahan timezone tampilan tidak boleh mengubah bucket bisnis tanpa tes.
+
+### 41.7 Journal dan Challenge — perilaku sinkronisasi aktual
+- Journal hanya merender 80 history rows terbaru; key journal adalah ticket key helper `tk(trade)`. Ketika account berganti, cache lokal `ffx_j_{accountId}` dimuat, lalu Firestore journal collection di-merge ke cache. Edit tag/rating/note menulis localStorage dahulu, lalu Firestore set merge. Kegagalan Firestore mempertahankan local cache dan memberi toast satu kali.
+- Challenge default saat account baru: target 10%, daily 5%, total 10%, min days 4, consistency 30%; tetapi start/target/daily/overall di-refresh dari EA fields jika valid dan empat field EA tersebut readonly.
+- Daily challenge P/L menghitung closed history hari ini berdasarkan offset `OFF` ditambah floating P/L; total profit equity−start; best-day consistency = best positive daily closed net / total closed net bila total positif.
+- Monte Carlo aktual menjalankan 1,000 path, sampling netProfit historis dengan replacement, horizon input clamp 20–500 trade, dan menampilkan 40 path pertama. Minimum 20 historical trades. Path dimulai dari current equity; target dan floor dihitung dari start balance dan P.target/P.tot. Belum ada model perubahan lot, correlation, regime, fee masa depan atau daily loss stop dalam simulasi. Output probabilitas hanya ilustrasi asumsi trade independen.
+
+### 41.8 Compliance — data readiness dan sertifikat
+- Compliance view memakai `cpEval()` untuk mengevaluasi duration, lot-size consistency, lot increase after loss, overlapping/hedge, high-impact news, daily/overall loss, SL presence, weekend exposure, open risk dan consistency.
+- Settings lokal key `ffx_cs_{accountId}`; nama yang ditampilkan pada certificate `ffx_cname`. Nilai default yang dicatat section 40 adalah baseline UI, bukan ketentuan universal prop firm.
+- Sertifikat dan compliance share card adalah hasil render dari data yang tersedia saat itu. Jika news/history/SL/risk data tidak tersedia, status tidak boleh diubah menjadi pass hanya demi tampilan hijau.
+
+### 41.9 Share, trade proof dan OHLC
+- Share Center memiliki builder terpisah `shKL`, `shLQ`, `shFibo`, `shMTF`, `shDay`, `shCP`; `doShare()` merangkai output dan menangani WhatsApp, clipboard serta Web Share fallback.
+- History trade proof/certificate menggunakan selected trade, `tradeWindow()`, `selectCandles()`, `ensureBars()` dan `fetchBarsRange()` untuk membangun chart OHLC sekitar trade. MarketBars query attempts: range query ascending limit 500; retry 250; fallback latest 250 descending. Caller tetap perlu memfilter symbol/time; fallback terakhir bukan range constrained.
+- Candle normalization membaca time/OHLC aliases melalui `cleanBar()`; trade context tidak boleh diganti dengan candle sintetis. Jika tidak ada candle valid, UI harus mempertahankan empty/error state.
+- Proof hash dan compact proof URL adalah identitas ringkas untuk share card; jangan mengubah ticket/time/price data ketika membuat visual.
+- ROI PNG renderer memakai ukuran landscape 1600×900, square 1080×1080, portrait 1080×1350, story 1080×1920, report 1600×1200 dan custom 1200×1200 default. Theme berasal dari `GBC_CERT_ENGINE.getTheme('ROI')` dengan fallback palette; hasil gambar adalah export snapshot dari ledger.
+
+### 41.10 Payout Wallets — admin, refresh dan data boundary
+- Wallet config realtime berasal dari `payoutWallets/config.wallets`; listener error permission-denied ditampilkan sebagai error konfigurasi, bukan saldo 0.
+- Admin wallet add membentuk `{id:'w_'+Date.now(),label,network,address,apiKey|null}`; delete menghapus item by index. Save tidak menulis langsung dari client ke Firestore: `callApi({action:'save_wallets',wallets})` memakai API_BASE + `/api/commands` dan PIN owner yang sama dengan command service.
+- Network routing: BTC → Blockstream; USDT TRC20 → TronGrid; ERC20 → Etherscan V2; BEP20 → BNB RPC. API key dapat disimpan di wallet config item. Detail batas pagination/confirmations bergantung masing-masing fetch helper; perlu dicek terhadap provider contract sebelum redesign menyatakan histori lengkap.
+- Wallet config listener memanggil refresh; refresh fetch semua wallet paralel lalu fetch BTC/USD Coinbase. USDT priceFor = 1; BTC pakai Coinbase spot; unknown token return 0. Satu wallet fetch failure menghasilkan data null dan label gagal memuat, tidak boleh dihitung sebagai nol.
+- Wallet transaction table hanya menampilkan 40 transaksi terbaru; payout chart menggambar cumulative USD dari seluruh transaction array yang berhasil diambil.
+
+### 41.11 Capital Flow / ROI — storage, server sync dan formula
+- Storage lokal adalah `KEY` milik modul ledger (jangan tertukar dengan key tema `ffx_theme`); state berisi `rows,wd,fx,rev,dirty`. Local persist menyimpan seluruh state di browser.
+- Server sync memakai `EP = API + '/api/webhook'`; POST actions `costroi:load` dan `costroi:save`, key owner, `baseRev`, rows, withdrawals dan fx. Save debounce 900ms. HTTP 401 = owner key invalid/expired; 503 = PARTNERS_ADMIN_KEY missing; 409 triggers revision conflict flow. Conflict UI menawarkan load server (discard local) atau overwrite server with local. Offline retains local.
+- Rows: qty integer minimum 1; fund=size×qty; net=profit−abs(loss); status enum funded/passed/active/purchased/unset/breached. Per-firm totals group rows and withdrawals by canonical firm. cash=withdrawal−cost; ROI=cash/cost; ROE=net/funding; payback=withdrawal/cost×100; cost per $1K funding=cost/funding×1000.
+- Ledger supports edit/add/delete of account rows and withdrawal rows, search, date, firm, plan, size, qty, cost, status, profit/loss and note. Export functions include CSV and ROI PNG; these are exports of manual ledger state, not direct MT5 history export.
+- Timeline sums modal cost by valid date and excludes undated rows with note. Payback chart groups withdrawal by month and compares cumulative withdrawal against total cost. Firm table and status breakdown are grouped from the same computed dataset.
+- Capital Flow/ROI is a separate manual ledger with owner-key sync, not the same thing as payout wallet chain balance or MT5 trading P/L. Keep three ledgers distinct.
+
+### 41.12 Calendar recap / manual recap builder embedded in Account Dashboard
+- Economic calendar filter key `ffx_cal_filter`; default impact medium+, range week, currency all. Remote calendar endpoint is `API + '/api/webhook?calendar=1&acc={accountId}'`, cache age 170 seconds, response fields `events` and `updatedAt`. Manual events from account `newsCache` are merged with remote events; remote and manual rows are not the same data source.
+- Calendar UI filters impact all/medium+/high, range today/3d/7d and currency. WIB display helper adds fixed 7 hours. News blackout badge reads EA `account.newsBlackout`; it does not compute an EA lockout from the external calendar itself.
+- Monthly P/L recap builder supports history, imported MT5 report, Backtest Lab, EA and manual source modes. Manual data persists under `gb_trp_manual_trades_v2`; manual state includes percentage, pair and title. Manual editor stores day-level trade rows and custom day data. Imported report parser supports MT5 HTML/text/table and matrix parsing; imported rows are transformed into per-day P/L map. Backtest mode reads active backtest session through the source bridge. EA mode reads current account history/daily context.
+- Recap calendar offers monthly and weekly calendar, day modal, daily trade list, chart/cover/QR theme selection, and image rendering. Theme assets are discovered from configured theme folder; image probes and theme folder scan are presentation dependencies, not account data sources.
+- Keep imported report data, manual recap data, Backtest data and EA history isolated by source mode; do not silently merge their trade rows.
+
+### 41.13 Complete browser storage inventory — observed literal keys
+The following keys were found by literal localStorage scan or explicit key constants in `akun.ts`:
+- `ffx_theme`: theme choice.
+- `fx_low`: low-effects preference.
+- `fx_eco`: eco/ultra/realtime data polling mode.
+- `faridfx_last_account`: last account hint.
+- `fx_sig_tfs`: signal timeframe selection.
+- `fx_sig_opt`: signal options.
+- `ffx_off`: timezone display offset.
+- `ffx_j_{accountId}`: Journal local cache.
+- `ffx_p_{accountId}`: Challenge settings.
+- `ffx_eqr`: equity chart range preference.
+- `ffx_al`, `ffx_allog`: alert preference/log state.
+- `ffx_cs_{accountId}`: compliance settings.
+- `ffx_cname`: certificate name.
+- `ffx_pt_ownerhint`: owner PIN hint state, not the PIN secret.
+- `ffx_share_profile_{...}`: share profile preferences.
+- `ffx_marginrule`: Margin Rule Guard config.
+- `ffx_cal_filter`: economic calendar filter.
+- `gb_trp_manual_trades_v2`: manual recap trade store.
+- Capital Flow/ROI module has its own local persistence `KEY` and owner-key server sync; exact literal value of that module constant must be captured from its declaration before editing its storage contract. Do not assume this is `gb_trp_manual_trades_v2`.
+- Session PIN is stored in sessionStorage `faridfx_pin`, not localStorage.
+
+### 41.14 Account Dashboard documentation status (without runtime testing)
+Static source inventory and documentation now cover:
+- All 21 view IDs.
+- Embedded payout, capital flow/ROI, calendar recap, proof/certificate and share modules.
+- Core account state/listener, command and webhook boundary.
+- Major formulas, default settings and observed storage keys.
+- Known source gaps: EA nested payload contract, external provider pagination/confirmation details, owner sync API backend implementation and deployed Firebase rules/indexes.
+
+Remaining for the final testing phase (intentionally deferred):
+- Desktop/mobile visual and navigation testing for all views.
+- Account switch, listener cleanup, stale/offline and permission-denied runtime scenarios.
+- Compare formulas against known account/trade fixtures.
+- Verify every Firestore query against active security rules/indexes.
+- Verify owner PIN and ROI sync against deployed API.
+- Verify provider responses, pagination, empty/failure behavior and data completeness.
+- Validate OHLC proof charts and exported images with real trades.
+- Regression test commands and all EA/webhook integration flows.
+
