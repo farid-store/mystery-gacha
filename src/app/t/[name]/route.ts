@@ -696,7 +696,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     </nav>
   `;
   output = output.replace("</head>", globalSiteNav + "</head>");
-  output = output.replace(/(<body\\b[^>]*>)/i, "$1" + globalSiteHeader);
+  output = output.replace(/(<body\b[^>]*>)/i, "$1" + globalSiteHeader);
   output = output.replace("</body>", globalSiteTabbar + "</body>");
 
   return new Response(output, {
