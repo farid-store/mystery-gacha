@@ -26,6 +26,7 @@ export const MODULES: TerminalModule[] = [
     minLevel: "verified",
     ready: true,
     pageKey: "akun",
+    href: "/account-dashboard",
     views: ["overview"],
   },
 ];
