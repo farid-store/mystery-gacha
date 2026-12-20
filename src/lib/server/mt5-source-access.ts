@@ -27,7 +27,12 @@ export async function verifyMt5ApiAccess(): Promise<Mt5ApiAccess> {
   }
 
   const settings = await adminDb().collection("siteSettings").doc("tradingTools").get();
-  const configured = (settings.data()?.minLevels ?? {}) as Record<string, LevelKey>;
+  const settingsData = settings.data() ?? {};
+  const enabled = (settingsData.enabled ?? {}) as Record<string, unknown>;
+  if (enabled[module.key] === false) {
+    return { ok: false, status: 403, error: "forbidden" };
+  }
+  const configured = (settingsData.minLevels ?? {}) as Record<string, LevelKey>;
   const configuredLevel = configured[module.key];
   const minLevel: LevelKey =
     configuredLevel && configuredLevel in LEVEL_RANK ? configuredLevel : module.minLevel;
