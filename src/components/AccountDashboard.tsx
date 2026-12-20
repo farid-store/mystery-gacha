@@ -278,7 +278,7 @@ function buildBalanceCurve(dailyPnl: Row[], currentBalance: number | null, start
   const days = new Map<string, { pnl: number; trades: number }>();
   dailyPnl.forEach((row) => {
     const date = String(row.date ?? row.id ?? "");
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     const current = days.get(date) ?? { pnl: 0, trades: 0 };
     current.pnl += numeric(row.pnl) ?? 0;
     current.trades += numeric(row.trades) ?? 0;
