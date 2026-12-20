@@ -687,3 +687,68 @@ Status “sebagian” berarti view/runtime sudah ditemukan, tetapi belum seluruh
 
 ## 25. Source audit progress — update
 Bagian 24 memperluas pemetaan field dan kalkulasi untuk Dashboard, Positions/Orders/History, Analytics, Calendar, Portfolio, Risk, Journal, Challenge/Monte Carlo, Compliance, Edge, Signal Center, News, Intel, dan Share. Ini tetap source-level static audit. Belum ada pengujian akun live, validasi Firestore rules/indexes, atau pembuktian bahwa setiap cabang error/reconnect berfungsi di produksi.
+
+
+## 26. Backtest Lab — storage dan simulator source audit
+
+### 26.1 Penyimpanan lokal
+- IndexedDB database: `ffx_bt`, versi 1, object store tunggal `kv`. API helper menyediakan get/set berbasis key; nilai sesi disimpan sebagai object.
+- LocalStorage yang teridentifikasi langsung: `ffx_theme`, `fx_low`, `ffx_bt_cloud_redirect_migration`; konfigurasi dan indikator menggunakan konstanta key `LS_CFG` dan `LS_IND` (nilai konstanta perlu dicatat dari source sebelum dianggap sebagai daftar final).
+- State simulasi runtime memuat data candle typed arrays, cursor/replay, posisi, pending, closed, balance/initial, equity points, peak/maxDD, rule breach/violations, drawings, timeframe/view, indicators dan config.
+- Cloud snapshot version 2 disimpan per UID di `users/{uid}/backtestSnapshots/latest` dan chunks subcollection; data candle diserialisasi ke array lalu dihidrasikan kembali ke Float64Array saat restore.
+- Cloud save menghapus chunk lama sebelum menulis chunk baru. UI perlu menjaga urutan operasi ini dan error/backup state; jangan mengubah skema chunk atau path saat redesain.
+
+### 26.2 Data market
+- Binance Spot REST kline dipanggil melalui host utama `api.binance.com`, fallback `data-api.binance.vision`.
+- Request mengambil maksimal 1000 candle per batch, mengulang mundur via endTime sampai jumlah yang diminta atau data habis. Normalisasi menyimpan timestamp detik dan OHLC.
+- Timeframe turunan dibentuk dari candle base dengan agregasi open pertama, high maksimum, low minimum, close terakhir; candle berjalan dibatasi sampai cursor replay untuk mencegah look-ahead.
+
+### 26.3 Mesin simulasi
+- `processCandle()` memproses pending order terlebih dahulu, mengecek kondisi fill limit/stop dan margin, lalu mengelola posisi yang sudah ada dari candle sebelumnya.
+- Jika pada candle fill yang sama SL dan TP sama-sama tersentuh, SL dianggap terjadi lebih dahulu (konservatif). Untuk pending LIMIT, TP pada candle fill hanya dianggap valid bila close candle juga melewati TP, untuk menghindari asumsi urutan intrabar yang tidak diketahui.
+- `checkRules()` mengevaluasi target profit, daily loss berdasarkan day-start equity, overall loss dengan static/trailing mode dan basis yang dipilih, serta margin rule. Saat stop-on-breach aktif, posisi ditutup, pending dihapus, sesi dipause dan breach direkam.
+- Risk sizing dari SL: riskMoney = balance × risk%; jarak SL = |entry − SL|; lots = floor(riskMoney / (jarak × contract) × 100) / 100, lalu minimum 0.01 lot.
+- Rewind menggunakan checkpoint state (posisi, pending, panjang closed, equity/rule state) sampai 1200 langkah; bukan sekadar memindahkan visual cursor.
+- CSV export mencakup ID, side, lots, open/entry, close/exit, SL/TP, reason, R, commission dan PnL. PNG export memakai engine sertifikat bersama.
+
+### 26.4 Batas simulator
+- Candle OHLC tidak memuat urutan tick intrabar. Aturan konservatif untuk SL/TP pada candle yang sama adalah pendekatan simulator, bukan rekonstruksi eksekusi broker.
+- Perhitungan margin/contract, spread, commission, slippage, pending fill, BE/auto TP, dan prop rules harus dipertahankan; beberapa formula tambahan masih perlu ditelusuri per helper sebelum audit numerik dinyatakan lengkap.
+
+## 27. Quantum DOM — feed dan analitik source audit
+
+### 27.1 Feed utama
+- Candle REST memakai host Binance Spot atau Futures berdasarkan pilihan host; fallback mencoba host pasar alternatif. Initial history: 600 candle untuk mobile-lite, 1500 untuk Futures, 1000 untuk Spot.
+- Depth REST memakai 500 level untuk mobile-lite dan 1000 selain itu.
+- WebSocket combined stream: `{symbol}@kline_{tf}/{symbol}@aggTrade`.
+- Kline update memperbarui candle berjalan dan menandai analisis ulang saat candle close. Aggregate trade memperbarui last price/high/low, menyimpan flow rolling 5 menit, dan menambah tape.
+- Depth dan HTF candle dimuat terpisah. HTF meminta hingga 500 candle per timeframe. Saat ganti simbol/host, koneksi lama ditutup dan token request mencegah hasil request lama menimpa state simbol baru.
+- Jika WS stale/blocked, modul mempunyai polling/fallback terpisah; interval spesifik tiap subsystem masih perlu dicatat lengkap sebelum audit cadence dinyatakan final.
+
+### 27.2 Zona dan order-flow
+- Analisis zona menggunakan candle tertutup (candle terakhir yang masih berjalan dikeluarkan) agar zona tidak berkedip. ATR, EMA, swing points, equal highs/lows, liquidity pools dan sweep menjadi input struktur.
+- Kekuatan buyer/seller menggabungkan depth dekat harga (40%), taker buy volume pada 20 candle (30%), dan flow aggTrade rolling (30%); komponen yang tidak tersedia dikeluarkan dan bobot dinormalisasi ulang. Output juga mencakup delta dan volume buy/sell dalam unit lot internal.
+- Liquidity analytics membangun equal-high/equal-low pools dari swing, mendeteksi break/sweep dan mengukur reaksi sesudahnya. Parameter toleransi berbasis ATR dan swing lookback.
+- Multi-timeframe zones dibangun dari candle tertutup HTF dan menggabungkan zona yang belum broken.
+- Modul Liquidity Map mengambil Futures klines, open interest history, dan top long/short position ratio. Bila OI tidak tersedia, source memiliki estimasi internal berbasis volume candle; hasil estimasi bukan data OI exchange dan perlu diberi label berbeda.
+- Modul chart/replay tambahan dapat mengambil candle dari akun EA atau Binance sesuai mode. Source EA dan Binance diberi identitas berbeda; offset harga dipakai untuk menyelaraskan feed.
+
+### 27.3 Subsistem yang ditemukan
+- Core DOM, tape, wave, depth walls, supply/demand zones, liquidity/sweep, absorption, CVD/flow, premium/discount, HTF zones, market strength, session/news panel, signal/plan, liquidity map, futures flow/whale analysis, Fibonacci/value zones, scanner dan scalp mode.
+- Scanner/scalp state mengubah timeframe ke 1m dan dapat menyimpan timeframe sebelumnya untuk restore saat mode dimatikan.
+- Daftar fungsi yang ditemukan di source mencakup `buildZones`, `analyze`, `htfBuild`, `calcStrength`, `anaCalc`, `lqLoad/lqCalc`, `fvCalc`, `crFetch/crAnalyze`, `srchTick`; nama fungsi bukan spesifikasi formula lengkap. Setiap modul harus tetap ditelusuri lebih lanjut sebelum rumusnya diklaim selesai.
+
+### 27.4 Persistensi dan batas
+- Storage helper menggunakan localStorage prefix/key family `qd_`; direct static scan menemukan beberapa key eksplisit seperti `qd_scalp`, `qd_scalpprev`, `qd_tf`. Setting margin rule menggunakan `ffx_marginrule`.
+- Tidak ditemukan IndexedDB di QDOM runtime.
+- Exact complete qd key inventory, polling intervals per subsystem, alert notification permission behavior, dan semua parameter rumus zone/scanner masih perlu diekstrak.
+
+## 28. Audit akhir yang masih harus ditutup
+Walaupun semua submenu sudah terdaftar dan sebagian besar alur utamanya sudah dipetakan, audit teknis belum boleh disebut lengkap sampai:
+- semua helper formula Backtest (spread, commission, slippage, margin, contract, BE, trailing, TP/SL, prop-rule basis) dibandingkan dengan expected values;
+- seluruh interval QDOM, symbol mapping, feed host switching, stale fallback, storage keys dan formula per subsistem dicatat;
+- field-by-field mapping seluruh panel Intel/Share/Portfolio/Compliance/Challenge diverifikasi;
+- schema journal, signals, history, account nested arrays dan webhook writer dibandingkan langsung;
+- route API AI yang dipanggil client ditemukan atau dipastikan memang tidak ada di branch;
+- seluruh Firestore security rules/indexes dan runtime states diuji read-only;
+- acceptance tests disusun untuk semua modul dan submenu, desktop/mobile, akses member/verified/VIP/admin, data kosong/stale/offline dan permission denied.
