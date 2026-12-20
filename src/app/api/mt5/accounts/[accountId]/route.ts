@@ -146,6 +146,8 @@ export async function GET(
       balanceSource = "history";
       balanceDaily = [];
       balanceScanned = 0;
+      let unassignedHistory = 0;
+      const dailyMap = new Map<string, { id: string; date: string; pnl: number; trades: number }>();
       let historyCursor: any = null;
       while (balanceScanned < Math.min(totalHistory, HISTORY_SCAN_LIMIT)) {
         let query = historyRef.orderBy("closeTime", "asc").limit(
@@ -157,21 +159,21 @@ export async function GET(
         for (const item of page.docs) {
           const row = item.data() as Record<string, any>;
           const day = dayKey(row);
-          if (!day) continue;
-          const existing = balanceDaily.find((entry) => entry.date === day);
-          if (existing) {
-            existing.pnl = toNumber(existing.pnl) + toNumber(row.netProfit);
-            existing.trades = toNumber(existing.trades) + 1;
-          } else {
-            balanceDaily.push({ id: day, date: day, pnl: toNumber(row.netProfit), trades: 1 });
+          if (!day) {
+            unassignedHistory += 1;
+            continue;
           }
+          const existing = dailyMap.get(day) ?? { id: day, date: day, pnl: 0, trades: 0 };
+          existing.pnl += toNumber(row.netProfit);
+          existing.trades += 1;
+          dailyMap.set(day, existing);
         }
         balanceScanned += page.size;
         historyCursor = page.docs[page.docs.length - 1];
         if (page.size < HISTORY_PAGE_SIZE) break;
       }
-      balanceDaily.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-      balanceComplete = balanceScanned >= totalHistory;
+      balanceDaily = [...dailyMap.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      balanceComplete = balanceScanned >= totalHistory && unassignedHistory === 0;
     }
 
     const accountSnapshot = await accountRef.get();
@@ -185,7 +187,9 @@ export async function GET(
       complete: balanceComplete,
       firstDate: balanceDaily.length ? balanceDaily[0].date : null,
       lastDate: balanceDaily.length ? balanceDaily[balanceDaily.length - 1].date : null,
-      anchor: Number.isFinite(Number(currentAccount?.balance)) ? "current-balance-minus-recorded-net-pnl" : "starting-balance-fallback",
+      anchor: currentAccount?.balance !== undefined && currentAccount?.balance !== null && Number.isFinite(Number(currentAccount.balance))
+        ? "current-balance-minus-recorded-net-pnl"
+        : "starting-balance-fallback",
     };
 
     return NextResponse.json(
