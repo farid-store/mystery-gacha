@@ -201,7 +201,7 @@ For every new or rebuilt submenu, record:
 - [x] Record the documented functional areas of Backtest Lab.
 - [x] Define the exact backup destination and verification requirements.
 - [x] Define the AFTER reset boundary: keep Alat Trading main entry; replace old submenu presentation.
-- [ ] Create and verify byte-identical backups of all four files.
+- [x] Create and verify byte-identical backups of all four files.
 - [x] Perform the approved submenu reset (clear the module registry; preserve the Alat Trading hub).
 - [ ] Design and approve the new submenu tree.
 - [ ] Implement and document the AFTER structure.
