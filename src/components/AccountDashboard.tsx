@@ -419,8 +419,8 @@ export default function AccountDashboard() {
         };
 
         const [history, curve, commandSnapshot] = await Promise.all([
-          readIncremental("history", historyRef, "closeTime", "desc", 4000, 5000, 500),
-          readIncremental("curve", curveRef, "ts", "asc", 1000, 1000, 500),
+          readIncremental("history", historyRef, "closeTime", "desc", 4000, 5000, 4000),
+          readIncremental("curve", curveRef, "ts", "asc", 1000, 1000, 1000),
           getDocs(query(commandRef, orderBy("createdAt", "desc"), limit(15))),
         ]);
 
