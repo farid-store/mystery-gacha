@@ -2032,3 +2032,55 @@ The route families, major data domains, shared server libraries, UI service comp
 - Firestore metadata and object bytes are separate resources: deleting or changing a Firestore record does not automatically prove the R2 object was deleted unless a route explicitly performs both.
 - Any later UI redesign must preserve upload limits, MIME/signature checks, authenticated ownership, entitlement checks, conversation participant checks and manual payment-review state.
 - External R2 credentials, bucket policy, lifecycle rules, CORS and deployed object visibility remain unverified until inspected in the provider console. Runtime tests remain deferred.
+
+
+## 51. Detailed admin contracts: trading-tool access, members, notifications and operational controls
+
+### 51.1 Trading-tool access settings
+- `GET /api/admin/trading-tools` and `PUT /api/admin/trading-tools` require super-admin authorization through `requireAdmin`.
+- Canonical setting: `siteSettings/tradingTools.minLevels`, a map from module key to `member | verified | vip`.
+- GET merges stored values over defaults from `MODULES[].minLevel`. PUT rejects unknown module keys or invalid level values, fills all known modules from defaults, and writes `updatedAt` and `updatedBy`.
+- The module catalogue and server-side terminal route authorization remain authoritative. The admin setting is not a substitute for terminal route enforcement.
+
+### 51.2 Notification settings and broadcast
+- `GET/PUT /api/admin/notification-settings` require super-admin. Canonical document is `notificationSettings/global`.
+- Category switches include account_security, live_chat, ticket_support, payments, partners_ib, pdf_module, membership_vip, trading_signals, rewards_gacha, events_giveaways, announcements, new_challenges, reward_updates, custom and price_alert.
+- Price alert configuration includes global enabled, intervalMinutes restricted to 1/5/15/30/60, cooldownMinutes 1–1440, and per-asset BTCUSDT/XAUUSDT/QQQUSDT enabled/upPercent/downPercent thresholds (each >0 and ≤20).
+- PUT uses a full replacement write (`merge:false`) after normalizing known categories and all three assets. UI must submit the complete settings structure; a partial category-only payload will not preserve the previous settings.
+- `GET/POST/DELETE /api/admin/notifications`: GET returns up to 200 broadcast inbox records; POST creates audience=all notification with title max100/body max500/category/deepLink, optionally sends FCM to push-enabled users; DELETE only removes audience=all records. Create/delete actions append `adminLogs`.
+- Broadcast FCM paging is 500 user docs and multicast batches are up to 500 tokens. Invalid/unregistered tokens are removed from user documents. Response includes sentCount and failedCount; inbox creation and push delivery are distinct outcomes.
+
+### 51.3 Push system test vs VIP push
+- `POST /api/admin/notifications/test` uses `requireAdmin`; accepts category and targetLevel `all | member | verified | vip`. Sends a clearly marked `[SYSTEM TEST]` payload and returns eligibleTokens, sentCount, failedCount, cleanedTokens and failure reason summary. For targetLevel=all it also creates an audience=all systemTest inbox record; filtered tests do not create broadcast inbox entries.
+- `POST /api/admin/push-signal` is a separate legacy VIP push path. It uses Bearer-authenticated `requireUser` plus a user document `isAdmin===true` or `isSuperAdmin(decoded)`; targets users whose raw `level === vip` and pushEnabled true, with a query cap of 200 user documents. Do not confuse this with the category-aware system test or general broadcast endpoint.
+- `GET /api/admin/push-members` requires super-admin and scans at most 1000 users; response includes a truncated flag when the cap is reached. Its active status requires pushEnabled and at least one non-empty FCM token.
+- Push endpoints have different recipient selection, caps and auth checks. Do not merge them into one UI action without preserving those semantics.
+
+### 51.4 Member management and moderator role
+- `GET/POST /api/admin/members` require super-admin. GET supports email-prefix query and otherwise returns 30 newest users; response exposes UID, email/name, raw and effective level, expiry, credits, adminNote, moderator flag and createdAt.
+- POST accepts uid, level, optional days (0–3650) and note (max300). It updates level, levelExpiresAt, levelSource=admin and adminNote, then notifies the user and writes adminLogs. VIP changes additionally send a PDF-module access notice.
+- `GET/POST /api/admin/moderators` requires super-admin. GET lists up to 200 users with role=moderator. POST toggles role for a UID; it refuses to demote/promote a super-admin account and logs grant/revoke. Moderator role is distinct from super-admin allowlist and must not imply full admin access.
+- `GET /api/admin/stats` returns aggregate counts for users, gachaSessions, pending challenge submissions, active challenges/packages/events and challengeClaims. It is an aggregate dashboard endpoint, not a financial ledger.
+
+### 51.5 Partner and IB administration
+- `GET/POST/PATCH/DELETE /api/admin/partners` requires super-admin. Partner kinds: broker/prop; grant levels: verified/vip. Records include name, URL, tagline, promo code, logo, instructions, grantLevel, grantDays, bonusCredits, active, clicks and audit metadata.
+- URLs and logos require HTTPS. Grant days are bounded 0–3650; bonus credits 0–100000. PATCH supports a dedicated active-only shape or full detail update. DELETE removes the partner document.
+- `/api/admin/ib` reviews `ibSubmissions`; approve/reject is transactional and only pending submissions can be processed. Approval may raise a member's effective level (never lower it), grant configured bonus credits, mark `ibAccounts` approved and create an inbox notification; rejection deletes the account-key reservation to permit resubmission. Actions are logged.
+- Partner grant, IB approval and manual member-level update are separate pathways. A redesigned admin panel must expose the source and expiry of a grant rather than assume all VIP grants have identical provenance.
+
+### 51.6 Promo and reward administration
+- `/api/admin/promos`: admin CRUD for `promoCodes`; code uppercase pattern 3–32 chars, credits 1–100000, maxUses 0–1,000,000, optional expiry, active flag. PATCH toggles active; DELETE deletes the code. Every mutation logs.
+- `/api/admin/rewards`: CRUD for `rewardSecrets`; reward types url/code/text/image/credits and modes shared/unique. Shared mode stores one payload and stock; unique mode stores per-item payload documents and a nextIndex pointer. Credits reward is forbidden in unique mode. Secret payloads are masked in GET response.
+- Reward deletion is blocked after any claim; unique items can be appended, shared stock can be incremented. Preserve secret masking and claim immutability in admin UI.
+
+### 51.7 Public operational portfolio endpoint — security review finding
+- The route is named `/api/admin/live-portofolio` (spelling as in repository) but its GET handler does not call `requireAdmin` or another auth helper in the inspected source.
+- It reads the Funded Journey Firestore REST `accounts` collection and one selected account's `history`, then returns account label/broker/leverage, balance/equity, P/L, risk limits, MTF summary, top pairs and recent trades.
+- Selection prefers a live account, then EA enabled, then latest updatedAt. Connection state is LIVE ≤45s, STALE ≤120s, otherwise OFFLINE. Cache TTL is 60s; stale fallback can be served for up to 300s after provider error.
+- Because the route has no visible auth check and returns trading-account/portfolio fields, this is a high-priority exposure finding. Do not assume the endpoint is safe because of the `/admin/` path. Verify intended public-vs-private product behavior and authorize a separate backend fix before altering it. Do not expose embedded provider API key values in docs or UI.
+
+### 51.8 Admin audit and UI invariants
+- Admin mutation logs use `adminLogs` with actorUid, action, targetType, targetId, createdAt and sometimes details. They are operational audit records and should remain queryable.
+- Access settings, notification category switches, push tests, member level, moderator role, partner grants, IB reviews, promo/reward stock and live portfolio are distinct admin capabilities with different request contracts.
+- The spelling `live-portofolio` and `push-signal` is the current route contract; do not silently rename endpoints during visual redesign.
+- This pass documents source contracts and findings only. It does not modify authorization, data or endpoint behavior. The live-portfolio auth finding requires owner decision and final negative-case testing.
