@@ -1,0 +1,92 @@
+# PROGRES.md
+## Golden Break Capital — Trading Tools
+Pembaruan: 20 Desember 2026
+Repository: `farid-store/mystery-gacha`
+Branch: `main`
+
+## Aturan utama proyek
+- Target inventaris: 15 trading tools. Jangan menghitung jumlah tools dari empat file lama.
+- `akun.ts`, `terminal.ts`, `qdom.ts`, dan `backtest.ts` hanya referensi perilaku/fitur lama. Submenu baru dibangun dari nol, bukan copy lalu timpa.
+- Fokus hanya trading tools dan dependensi terkait. Jangan ubah Member, Community, Gacha, Support kecuali diminta.
+- Semua tools memakai satu sumber MT5 milik Admin. Member yang lolos level Admin melihat data Admin yang sama.
+- UID hanya untuk autentikasi dan membaca role/level, bukan memilih atau membatasi akun MT5.
+- Akses hanya berdasarkan level yang ditentukan Admin. Tidak ada syarat IB approval atau status `approved`.
+- Header/footer/navbar global harus konsisten. Navbar tepat 7 tombol; jangan buat navigasi global ganda.
+- UI premium, bersih, profesional; navy/graphite dengan aksen gold secukupnya; responsif desktop dan mobile.
+- Jangan menghapus file/database/logika lama tanpa audit dan instruksi.
+- Status dibuat, di-commit, build, deploy, dan lulus uji adalah status berbeda. Jangan mengklaim selesai tanpa bukti.
+
+## Inventaris 15 tools
+1. Account Dashboard — overview akun, Balance/Equity/Floating/Margin, curves, risk status, EA sync, posisi.
+2. Market Analysis — Trend MTF, liquidity, order book, key levels, Fibonacci, market structure.
+3. Trade Management — open positions, pending orders, trade history, filter dan detail.
+4. Performance — analytics, win/loss, PnL calendar, portfolio, balance curve, drawdown, Edge Lab, MAE/MFE.
+5. Risk & Compliance — risk monitor, margin guard, lot/risk limits, exposure, compliance, challenge tracker, Monte Carlo.
+6. Signal Center — signal radar, score, key levels, calibration, signal log, alert.
+7. Trading Journal — catatan dan evaluasi trading.
+8. Account Manager — multi-account list dan detail.
+9. Command Intelligence — data integrity, prop firm survival, market alignment, performance intelligence, market replay, trading cost/ROI, capital flow, ledger, withdrawal log.
+10. Share Center — share chart/analysis, recap, certificate, PNG export, QR dan background editor.
+11. News — economic calendar, news feed, impact/currency filter, event alerts.
+12. Terminal Chart — market overview, MTF chart, multi-pair, drawing tools, macro radar, news/calendar, heatmaps, historical gold, trend log, session clock, AI assistant.
+13. Backtest Lab — historical backtest, simulation, entry/SL/TP, risk-reward, stats, equity curve/drawdown, report.
+14. Quantum DOM (QDOM) — order book/depth, liquidity walls, bid/ask, order flow, imbalance.
+15. Golden Zone Confluence VIP — Golden Zone/Fibonacci, MTF confluence, engulfing, FVG/iFVG, setup entry/SL/TP.
+
+## Status Terminal Chart
+Route: `/t/terminal-chart`
+Access: registered in `src/terminal/meta.ts`, minLevel `member`; route calls `requireTradingToolAccess`.
+Shared shell: `src/app/layout.tsx` supplies the global Nav and Footer. Terminal Chart must not add another global header/nav/footer.
+Workspace: `src/components/TerminalChartWorkspace.tsx`.
+
+### Commits
+- `35c1d3a6cc887bb4e2d89ab28fb2d9b9beb6d104` — new Terminal Chart workspace.
+- `dd2b4afe892dea78a58618b995f2ae089beca7bf` — module registration/access.
+- `c2224f60684671af721491cb0550ae5ed49eb25f` — route wiring.
+- `3981b4b6e858b63935aa6bbf4010672ae1920fea` — news/calendar, historical range controls, AI placeholder corrected.
+- `3a6025ffe1d57f1609d0a781432d10d306d67bbf` — lazy-loaded widgets and current Forex Table element.
+- `b99863e2a288388215a9f50924eb419411eb67ea` — current TradingView Heatmap Web Components.
+
+### Checklist
+- [x] Workspace built from scratch and routed.
+- [x] Registered for member-level access.
+- [x] MTF chart: XAUUSD M1/M5/M15/M30/H1/H4.
+- [x] Multi-pair: up to 6 chart slots.
+- [x] Drawing toolbar available through TradingView chart.
+- [x] Macro radar: DXY, US10Y, WTI, SPX.
+- [x] News and economic calendar panels added.
+- [x] Stock and crypto heatmaps added using current TradingView Heatmap Web Component.
+- [x] Forex Table with heatmap/cross-rate mode added using TradingView Web Component.
+- [x] Historical gold range selector added.
+- [x] Trend Log saves locally in browser storage.
+- [x] Market session clocks for Sydney, Tokyo, London, New York.
+- [x] AI panel no longer pretends to answer; clearly reports backend not connected.
+- [ ] AI model endpoint/provider not implemented. Existing `/api/chat` is Live Chat with admin, not AI. Do not reuse it as an AI endpoint.
+- [ ] Verify all external TradingView embeds actually render in browser and on mobile.
+- [ ] Test all chart symbol/timeframe changes and all six chart slots.
+- [ ] Test browser local storage and session clock.
+- [ ] Test access control for member, verified, VIP, admin.
+- [ ] Build and production deployment not confirmed.
+
+### Build/deploy caveat
+Vercel status for prior commits reported a failure URL containing `upgradeToPro=build-rate-limit`. This is a Vercel build-rate-limit issue, not proof of TypeScript/build failure or deployment success. Do not mark build/deploy complete until a successful run is observed.
+
+## Account Dashboard notes
+- Existing implementation; not newly created as part of Terminal Chart.
+- Audit still required for full transaction coverage, Balance Curve calculation, Equity Curve snapshots, incremental merge, desktop/mobile loading.
+- Balance Curve should be starting balance plus chronological accumulation of each closed trade's net P/L.
+- Equity Curve should use equity snapshots including floating P/L.
+- Do not infer frontend correctness from API pagination alone.
+
+## Next steps — Terminal Chart
+1. Wait/check Vercel status for commit `b99863e2a288388215a9f50924eb419411eb67ea`.
+2. If rate-limited, retry deployment/build when available; don't report success before status confirms it.
+3. Browser-test desktop and mobile; confirm widgets load and no horizontal overflow or shell/nav duplication.
+4. Fix any real runtime/widget errors discovered.
+5. Decide and implement a secure AI backend only after provider, API key configuration, authentication, usage limits, and image-analysis flow are specified.
+6. Update this file after every commit/test/deployment.
+
+## Per-change log
+| Date | Area | Change | Commit | Build/deploy/test |
+|---|---|---|---|---|
+| 2026-12-20 | Terminal Chart | Workspace route, widgets, historical range, lazy loading, heatmaps, Forex Table | See commits above | Browser and successful Vercel build still pending |
