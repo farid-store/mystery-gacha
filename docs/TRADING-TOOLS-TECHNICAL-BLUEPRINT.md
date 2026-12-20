@@ -606,3 +606,84 @@ Dalam tree branch `main` yang diperiksa, file `src/app/api/gemini/route.ts` tida
 | Golden Zone Confluence | Ya (halaman request) | Formula indikator eksternal tidak tersedia | Request akses | Belum |
 
 Status “sebagian” berarti view/runtime sudah ditemukan, tetapi belum seluruh field input, transformasi/formula, state persistence, dan cabang error ditelusuri. Tabel ini sengaja tidak menyatakan selesai. 
+
+
+## 24. Detail kalkulasi dan aksi submenu akun (source-level)
+
+### 24.1 Account Dashboard / Overview
+- Input utama: snapshot dokumen akun aktif; memakai identitas `login`, `server`, `company`, `currency`, `leverage`, waktu snapshot, posisi dan pending orders, balance/equity/floating PnL, serta konfigurasi/risk flags EA.
+- Status koneksi di UI dihitung dari umur snapshot: LIVE ≤20 detik, STALE ≤60 detik, selebihnya OFFLINE. Ambang ini adalah tampilan client dan jangan disamakan dengan validasi server.
+- EA strip menampilkan EA/SYNC, trend direction/persentase, sesi, news blackout, lockout/loss guard, dan min-hold.
+- Alert lokal menandai EA pause, lockout, loss guard, news blackout, daily/overall loss utilization (70% warning, 90% danger), margin level rendah, margin rule, dan posisi tanpa SL. Ini adalah alert UI; aturan eksekusi tetap berada di EA/server.
+
+### 24.2 Positions, Orders, History
+- Positions memakai `account.positions`; Orders memakai `account.pendingOrders`; History memakai `historyCache` dari subkoleksi history.
+- Tabel posisi/order dibangun melalui `positionTable(filteredPositions(),...)` dan `orderTable(filteredOrders())`; history memakai `filteredHistory()` dan `historyRowsTable()`.
+- Riwayat bertambah per 300 baris melalui tombol “Tampilkan lagi”; tidak berarti query Firestore baru setiap klik.
+- Operasi close/EA on-off/sync/open order diarahkan ke command queue, bukan mengubah posisi MT5 secara langsung dari browser. Detail kontrak command ada di bagian 12.
+
+### 24.3 Analytics
+- Input: `historyCache` dan `calcStats()`.
+- Menghitung closed trades, wins/losses dari tanda `netProfit`, win rate, best/worst trade, average net per trade, dan average `durationSec`.
+- Donut hasil menang/kalah menggunakan jumlah trade positif/negatif; trade netProfit nol tidak masuk win/loss denominator chart.
+- Seluruh angka adalah turunan dari histori yang berhasil dimuat, sehingga coverage histori memengaruhi hasil.
+
+### 24.4 Calendar
+- Kalender memakai `dayMap()` yang menggabungkan ringkasan harian dan history yang tersedia. Sel bertanda sumber daily dapat hanya berisi total harian, bukan rincian trade.
+- Modal hari mengambil history yang `day` atau turunan `closeTime`-nya cocok dengan tanggal. Jika tidak ada detail, UI memberi tahu bahwa hanya agregat harian yang tersimpan.
+- Navigasi bulan mengubah state bulan client-side. Timezone kalender mengikuti helper offset yang digunakan runtime; jangan mengganti perhitungan hari ke timezone browser tanpa mengaudit offset tersebut.
+
+### 24.5 Portfolio
+- Input: account snapshot, `buildBalanceCurve()`, dan `coverage()`.
+- Modal awal menggunakan nilai coverage bila tersedia, jika tidak memakai titik awal kurva.
+- Menghitung net P/L all-time = balance terbaru − modal awal; return = net P/L / modal awal; current/max drawdown dari peak balance pada kurva.
+- Titik gap pada kurva dilewati untuk penghitungan drawdown agar periode tanpa data tidak dianggap sebagai observasi.
+
+### 24.6 Risk
+- Input utama: margin level, positions, daily/overall loss percentage dan room, daily/overall limits, starting/day-start balance, equity, risk per position, dan exposure.
+- Margin gauge hanya berlaku bila ada posisi/margin valid. UI memberi label berdasarkan margin level (di bawah 100%, di bawah 200%, dan area lebih tinggi).
+- Jika field risk/drawdown EA tersedia, UI memprioritaskan angka EA. Fallback lokal digunakan untuk field yang tidak tersedia.
+- Nilai risk per posisi dan exposure hanya dapat dijumlahkan bila field terkait benar-benar ada pada payload; jangan mengisi nilai yang hilang dengan asumsi.
+
+### 24.7 Journal
+- Journal melekat pada account aktif: `accounts/{accountId}/journal/{historyTicketKey}`.
+- Baris journal dipasangkan ke trade history berdasarkan key ticket; field UI yang diedit: `tag`, `rate`, `note`.
+- Saat change, objek lokal `J[key]` diperbarui dan disimpan ke localStorage melalui key `ffx_j_{accountId}`; Firestore ditulis dengan `set(...,{merge:true})`.
+- Jika Firestore menolak, UI memberi toast bahwa journal tersimpan lokal. Local cache bukan bukti bahwa cloud write berhasil.
+- Journal tidak mengubah dokumen history MT5.
+
+### 24.8 Challenge dan Monte Carlo
+- Parameter localStorage `ffx_p_{accountId}`: start, target, dd, tot, days, cons. Field start/target/daily loss/overall loss mengikuti EA bila dikirim dan dikunci dari edit lokal; days dan cons adalah parameter lokal.
+- Challenge memakai equity saat ini, closed history netProfit per hari, dan floating P/L (equity − balance).
+- Profit = equity − modal awal; target = start × target%; daily loss terpakai memakai negative day P/L; total loss memakai start − equity.
+- Consistency = best positive day / total closed-history net profit × 100% (jika total positif); trading days berasal dari helper history.
+- Monte Carlo sampling ulang netProfit per trade dengan replacement, 1000 simulasi, horizon N 20–500, memeriksa target dan batas total loss. Mengasumsikan trade independen dan lot tetap; bukan forecast terjamin. Jalur visual hanya subset simulasi, ringkasan memakai median/P5/P95 dan drawdown median/P95.
+
+### 24.9 Compliance
+- `cpEval()` memeriksa antara lain durasi minimum trade, ukuran lot relatif median, kenaikan lot setelah loss (martingale), overlap posisi berlawanan/hedging, trade di sekitar high-impact news, daily loss dan total loss.
+- Sumbernya gabungan history, positions, news feed, account snapshot, dan parameter lokal Challenge/Compliance.
+- Skor 0–100, pass/warn/fail, dan bukti ditampilkan per check. Beberapa checks memerlukan event news agar bisa dievaluasi; bila tidak ada news, status dapat “not available”, bukan otomatis lulus.
+
+### 24.10 Edge Lab
+- Heatmap mengelompokkan histori berdasarkan hari dan jam, menjumlahkan jumlah trade dan net P/L.
+- Segmentasi dapat memakai sesi, hari, arah, atau journal tag; tabel menampilkan trade count, win rate, profit factor, expectancy, dan net.
+- MAE/MFE menggunakan koleksi signal logs (bukan eksekusi trade aktual), field `res`, `mfe`, `mae`. UI secara eksplisit membedakan data sinyal terlacak dari trade yang benar-benar dieksekusi.
+
+### 24.11 Signal Center
+- Snapshot account fields `sig` berisi setup per timeframe; `lv` berisi key levels; signal log berasal dari koleksi `signals`.
+- MTF renderer memakai `mtf` untuk valid/dir/above/below/AO dan buy/sell ladder, `fibo` untuk ladder aktif, level SL/TP, BE, reentry, lot dan jumlah posisi.
+- Signal log menampilkan waktu, TF, arah, stage, score, entry price, SL/TP/RR, outcome, jarak harga, session/regime, dan flags.
+- Calibration mengelompokkan hasil sinyal selesai per TF/score/session/regime/arah. Hasil TP/SL dilacak berdasarkan rule EA; timeout setelah 30 candle timeframe sinyal. Statistik win rate dan expectancy harus dibaca bersama ukuran sampel dan Wilson 95% lower bound.
+- Filter TF dan opsi signal disimpan di localStorage: `fx_sig_tfs`, `fx_sig_opt`.
+
+### 24.12 News
+- News otomatis dari calendar feed EA dan event manual `newsEvents` tampil dalam satu konteks tetapi sumbernya berbeda. Event manual dapat dihapus; event otomatis bukan dikelola dari form manual.
+- Alert dan compliance membaca news impact/time; format timestamp harus dijaga konsisten (feed server dan input manual memiliki representasi waktu yang berbeda).
+
+### 24.13 Intel dan Share
+- Intel menggabungkan status snapshot, coverage histori, rekonstruksi modal, drawdown, exposure, MTF, signal, closed history, dan statistik untuk integrity/survival/market alignment.
+- Share/recap memakai account, history, daily PnL, dan marketBars OHLC untuk kartu trade. OHLC bisa kosong/parsial; UI harus mempertahankan state unsupported/empty/error dan tidak boleh menggambar candle sintetis seolah data aktual.
+- Detail seluruh subpanel Intel (capital flow, payout/withdrawal ledger, firm table, ROI) masih memerlukan field-by-field tracing tambahan; label fungsi renderer saja belum cukup untuk memastikan semua input dan rumus.
+
+## 25. Source audit progress — update
+Bagian 24 memperluas pemetaan field dan kalkulasi untuk Dashboard, Positions/Orders/History, Analytics, Calendar, Portfolio, Risk, Journal, Challenge/Monte Carlo, Compliance, Edge, Signal Center, News, Intel, dan Share. Ini tetap source-level static audit. Belum ada pengujian akun live, validasi Firestore rules/indexes, atau pembuktian bahwa setiap cabang error/reconnect berfungsi di produksi.
