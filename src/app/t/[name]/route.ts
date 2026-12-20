@@ -573,7 +573,27 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     .app[data-gb-tool="signal-center"] .sig-tools{display:grid;gap:10px}
     .app[data-gb-tool="signal-center"] .sig-cards{min-width:0}
     .app[data-gb-tool="economic-news"] #view-overview #calBody{min-width:0}
-    .app[data-gb-tool="terminal"] #terminalFrame{height:min(78vh,920px)!important;min-height:620px!important;border-radius:9px!important}
+    /* Terminal Chart: editorial workspace shell around the existing embedded terminal. */
+    .app[data-gb-tool="terminal"] #view-terminal{display:block;min-width:0}
+    .app[data-gb-tool="terminal"] #view-terminal>.hero{display:flex;align-items:center;min-height:0!important;margin:0 0 14px!important;padding:18px 20px!important;border:1px solid rgba(148,163,184,.16)!important;border-left:2px solid #b99550!important;border-radius:12px!important;background:linear-gradient(110deg,#142238 0%,#101a2a 58%,#0d1725 100%)!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.hero .hero-info>b{font-size:14px!important;letter-spacing:.11em!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.hero .hero-info>span{max-width:850px;font-size:11px!important;line-height:1.65!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel{padding:0!important;overflow:hidden;border:1px solid rgba(148,163,184,.18)!important;border-radius:13px!important;background:#0b1421!important;box-shadow:0 14px 36px rgba(0,0,0,.2)!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child{min-height:58px;padding:11px 16px 10px!important;border-bottom:1px solid rgba(148,163,184,.12)}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child b{font:700 11px/1.3 "DM Sans",system-ui,sans-serif!important;letter-spacing:.13em!important;color:#e4c47e!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child div{font:400 10px/1.5 "DM Sans",system-ui,sans-serif!important;color:#8798ae!important}
+    .app[data-gb-tool="terminal"] #view-terminal #terminalReload{min-height:32px;padding:7px 11px;border:1px solid rgba(148,163,184,.2);border-radius:7px;background:rgba(148,163,184,.06);color:#c3cede;font:600 10px/1.2 "DM Sans",system-ui,sans-serif}
+    .app[data-gb-tool="terminal"] #view-terminal #terminalReload:hover{border-color:rgba(214,177,95,.4);color:#ead39d;background:rgba(214,177,95,.07)}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:nth-child(2){padding:10px!important;background:#080f19}
+    .app[data-gb-tool="terminal"] #terminalFrame{display:block;width:100%;height:min(78vh,940px)!important;min-height:680px!important;border:1px solid rgba(148,163,184,.13)!important;border-radius:9px!important;background:#080f19!important}
+    .app[data-gb-tool="terminal"] #terminalOverlay{font:600 10px/1.4 "DM Sans",system-ui,sans-serif!important;letter-spacing:.12em!important;color:#a9b6c8!important}
+    @media(max-width:760px){
+      .app[data-gb-tool="terminal"] #view-terminal>.hero{padding:13px 14px!important;margin-bottom:10px!important}
+      .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child{align-items:flex-start!important;padding:10px 11px!important}
+      .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child>div{min-width:0;flex:1}
+      .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:nth-child(2){padding:6px!important}
+      .app[data-gb-tool="terminal"] #terminalFrame{height:74vh!important;min-height:560px!important;border-radius:7px!important}
+    }
     .app[data-gb-tool="backtest"] .bt-main{min-width:0;gap:12px}
     .app[data-gb-tool="backtest"] .bt-data,.app[data-gb-tool="backtest"] .btx-card{border-radius:11px}
     .app[data-gb-tool="backtest"] .bt-form{gap:9px}
