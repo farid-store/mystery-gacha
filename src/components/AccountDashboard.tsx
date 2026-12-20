@@ -123,11 +123,11 @@ function formatDate(value: any) {
   }).format(time) + " WIB";
 }
 
-function accountFreshness(account: Row | null) {
+function accountFreshness(account: Row | null, now: number) {
   if (!account) return { label: "NO ACCOUNT", tone: "offline" as const, age: null as number | null };
   const receivedAt = millis(account.receivedAt);
   if (!receivedAt) return { label: "NO SNAPSHOT", tone: "offline" as const, age: null as number | null };
-  const age = Math.max(0, Math.floor((Date.now() - receivedAt) / 1000));
+  const age = Math.max(0, Math.floor((now - receivedAt) / 1000));
   if (age <= 20) return { label: "LIVE", tone: "live" as const, age };
   if (age <= 60) return { label: "STALE", tone: "stale" as const, age };
   return { label: "OFFLINE", tone: "offline" as const, age };
@@ -162,7 +162,7 @@ function calculateStats(history: Row[], fallback: Record<string, any> | undefine
     wins: wins.length,
     losses: losses.length,
     winRate: closed.length ? (wins.length / closed.length) * 100 : null,
-    profitFactor: grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? null : null,
+    profitFactor: grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? Number.POSITIVE_INFINITY : null,
     netProfit: net,
     grossWin,
     grossLoss,
@@ -348,12 +348,8 @@ export default function AccountDashboard() {
       try {
         const historyRef = collection(db, "accounts", accountId, "history");
         const curveRef = collection(db, "accounts", accountId, "equityCurve");
-        const signalsRef = collection(db, "accounts", accountId, "signals");
-        const dailyRef = collection(db, "accounts", accountId, "dailyPnl");
-        const commandRef = collection(db, "accounts", accountId, "commands");
-        const newsRef = collection(db, "accounts", accountId, "newsEvents");
-        const barsRef = collection(db, "accounts", accountId, "marketBars");
-
+         const commandRef = collection(db, "accounts", accountId, "commands");
+ 
         const readIncremental = async (
           key: "history" | "curve",
           ref: any,
@@ -470,7 +466,7 @@ export default function AccountDashboard() {
     };
   }, [user, authLoading, accountId, mode]);
 
-  const freshness = accountFreshness(account);
+  const freshness = accountFreshness(account, now);
   const currency = String(account?.currency || "USD");
   const balance = balanceValue(account, data.curve[data.curve.length - 1]);
   const equity = accountValue(account, "equity");
@@ -607,7 +603,7 @@ export default function AccountDashboard() {
               <div className={styles.performanceStats}>
                 <div><span>NET PROFIT</span><strong>{formatMoney(numeric(stats?.netProfit), currency)}</strong></div>
                 <div><span>WIN RATE</span><strong>{stats?.winRate === null || stats?.winRate === undefined ? "—" : formatNumber(numeric(stats.winRate), 1) + "%"}</strong></div>
-                <div><span>PROFIT FACTOR</span><strong>{stats?.profitFactor === null || stats?.profitFactor === undefined ? "—" : formatNumber(numeric(stats.profitFactor), 2)}</strong></div>
+                <div><span>PROFIT FACTOR</span><strong>{stats?.profitFactor === null || stats?.profitFactor === undefined ? "—" : stats.profitFactor === Number.POSITIVE_INFINITY ? "∞" : formatNumber(numeric(stats.profitFactor), 2)}</strong></div>
                 <div><span>CLOSED TRADES</span><strong>{formatNumber(numeric(stats?.trades ?? stats?.totalTrades), 0)}</strong></div>
               </div>
               {stats?._source === "history" ? (
