@@ -955,3 +955,58 @@ Audit ini membaca runtime HTML yang dibundel di `src/terminal/pages/akun.ts`. Fi
 - Eksposur risiko yang tidak lengkap harus berstatus unavailable/partial, bukan 0.
 - Pertahankan empty state untuk history/curve yang belum cukup dan jelaskan asal metrik statistik.
 
+
+
+## 36. Quantum DOM — pendalaman Liquidity Map, whale, tape/wave, heatmap dan scanner
+
+### 36.1 Liquidity Map input dan proyeksi
+- `lqLoad()` meminta Futures klines, open-interest history dan top long/short position ratio secara paralel. Kegagalan endpoint OI atau ratio ditangani sebagai data opsional; klines tetap wajib.
+- Jendela permintaan ditentukan preset `LQW[Q.lqWin]`; sumber 1h run-history dapat disimpan hingga 500 candle dan di-cache lima menit.
+- Minimal 20 candle dibutuhkan. Jika OI tidak tersedia, source membuat proxy recurrence: `oi[i] = max(0, oi[i-1] × 0.996 + 0.08 × candleQuoteVolume)`. Output ditandai `proxy: true`; bukan open interest exchange.
+- Harga dibagi ke bin dengan step `px × LQSTEP`; rentang bin berpusat di harga sekarang dengan jumlah `LQNB`. Long/short liquidation estimates ditempatkan menurut leverage tiers `LQLEV` dan maintenance-margin constant `LQMMR`.
+- Saat candle bergerak melewati bin, estimasi yang dianggap sudah tersentuh dibersihkan. Perubahan OI negatif menskalakan ulang akumulasi bin; perubahan positif menambah estimasi menggunakan taker-buy share yang dibatasi 0.15–0.85.
+- Cluster lokal dipilih bila nilainya merupakan maksimum terhadap tetangga hingga dua bin di kiri/kanan. Cumulative exposure dihitung pada rentang 1%, 3%, 5%, dan 10% dari harga; output juga menyimpan total below/above.
+- Ini adalah model estimasi likuidasi, bukan data posisi trader individual atau level likuidasi yang dijamin.
+
+### 36.2 Whale distribution estimate
+- Whale model memerlukan trade-ratio series dan sekurangnya 12 sampel. Long/short position ratio dihaluskan dengan moving average hingga tiga sampel.
+- Perkiraan posisi sisi = OI × ratio. Perubahan diabaikan bila kurang dari 0.08% OI sebagai noise threshold.
+- Penambahan posisi dicatat pada harga VWAP candle (quote volume / volume) bila tersedia, selainnya typical price. Pengurangan OI menskalakan posisi yang tersimpan secara proporsional.
+- Distribusi menghasilkan average price, p25/p75 price, estimated stock, jumlah add/sub dan confidence. Confidence = min(adds/8,1)×0.6 + source coverage×0.4; label Tinggi ≥0.75, Sedang ≥0.45, selainnya Rendah.
+- Model ini menginferensikan perubahan aggregate long/short positioning dari data publik; tidak mengidentifikasi wallet, akun, atau trader whale tertentu.
+
+### 36.3 Order-book heatmap dan wall events
+- Heatmap hanya aktif bila feature flag aktif dan kedua sisi depth tersedia. Sampling dibatasi minimal 3.5 detik; maksimal 1,500 snapshots disimpan di memori.
+- Harga bid/ask dipetakan ke grid dengan `niceStep((askOuter−bidOuter)/100)`; quantity dinormalisasi dengan lot factor dan maksimum 500 bins per snapshot.
+- Wall threshold = maksimum dari median volume ×3 dan percentile 95 volume. Wall sebelumnya dibandingkan dengan snapshot baru pada offset dan step yang sama.
+- Jika quantity turun di bawah 35% nilai sebelumnya, event dicatat sebagai “dimakan” jika harga tersentuh, selainnya “ditarik”. Wall baru dekat mid-price (radius 6 ATR) dicatat sebagai “muncul”. Event history dibatasi 60.
+- Heatmap historis merender intensitas per kolom waktu dan bin harga; warna/side berasal dari posisi relatif terhadap mid-price. Wall disappearance tidak dapat membuktikan spoofing atau niat pelaku; UI harus memakai istilah observed/estimated event.
+
+### 36.4 Tape dan wave
+- Tape menggabungkan trade berurutan pada sisi sama bila jarak timestamp <600 ms; quantity dijumlahkan, harga terakhir dipakai dan counter bertambah.
+- Tape dibatasi 150 transaksi tersimpan; panel hanya menampilkan hingga 30 trade yang memenuhi `Q.tapeMin`. Penanda ukuran besar memakai percentile 80 dari sampel yang sedang ditampilkan bila jumlah sampel >4.
+- Wave tick mengakumulasi buyer/seller volume per interval tick, dinormalisasi lot factor, menyimpan 120 interval. Panel agregat 60 interval terakhir.
+- Tick rate memakai jumlah timestamp pada rolling 5 detik dibagi lima. Net flow = buyer volume − seller volume; persentase buyer = buyer/(buyer+seller), default 50% jika tidak ada volume.
+- Data historis yang ditandai `hist` tidak mengubah live tick clock/flow sebelum waktu candle saat ini. Label WebSocket/REST polling mengikuti umur pesan WebSocket terakhir.
+- Stale state ditentukan dari `Q.staleSec` dan waktu tick terakhir; saat stale UI mempertahankan candle terakhir, bukan menyatakan pasar berhenti secara pasti.
+
+### 36.5 Candle Range / breakout-fakeout
+- Range reference memakai jumlah candle `Q.crCount` (default fallback 3) sebelum candle live; referensi high/low berasal dari candle sebelumnya dalam window.
+- Breakout UP/DN terjadi bila close candle terakhir melewati reference high/low. Fakeout FU/FD terjadi bila wick melewati level tetapi close kembali ke dalam range. Selain itu status IN.
+- Kekuatan breakout memerlukan jarak close dari level ≥0.25 × rata-rata range 14 candle sebelumnya dan body/range ≥55%.
+- Status live candle belum final sampai candle ditutup; copy UI secara eksplisit membedakan validasi setelah close dari intrabar break.
+- C-1/C-2 comparison menilai apakah candle tertutup terakhir menutup di luar high/low candle sebelumnya; bukan sinyal entry otomatis.
+
+### 36.6 FVG / structure scanner
+- Scanner bekerja pada candle tertutup dan memerlukan ATR serta minimal 25 candle. Lookback `N` dibatasi 20–100 (fallback 60); break confirmation parameter dibatasi 2–8 (fallback 3).
+- Pivot pendek memakai length 2 dan pivot besar length 5. Equal-level tolerance dan plan buffer dikalikan ATR.
+- Sweep candidate muncul saat wick menembus pivot swing lalu candle yang sama menutup kembali di sisi dalam level; kandidat duplikat per candle/side disaring dan higher-level pivot diprioritaskan.
+- FVG memakai tiga candle: bullish gap bila low candle ketiga > high candle pertama; bearish gap bila high candle ketiga < low candle pertama. Lebar gap minimal `minFvg × ATR`.
+- MSS/CHoCH mencari close yang menembus pivot lawan setelah sweep dalam jendela maksimum 25 candle. Displacement memerlukan body ≥0.9 ATR atau range ≥1.4 ATR.
+- Trend berasal dari helper signal trend. Setup lebih lanjut disusun oleh builder dan dievaluasi dengan struktur/quality fields; semua syarat tambahan harus tetap dibaca dari source ketika nilai preset/grade diubah.
+
+### 36.7 Batas audit QDOM yang tersisa
+- Source yang diperiksa mengungkap beberapa parameter runtime melalui object `Q` dan helper preset, tetapi nilai default seluruh parameter UI belum dipetakan lengkap untuk setiap preset.
+- `mcPlans`, `evalPlan`, `calibrate` dan model probabilitas touch membentuk subsistem simulasi/probabilitas terpisah; jangan menyamakan hasilnya dengan probabilitas live market atau backtest broker.
+- Untuk menutup bagian ini sepenuhnya masih perlu audit end-to-end atas semua parameter default, seluruh cabang grade/scoring, output `evalPlan`, news dampening, dan UI control-to-state mapping. Formula yang tercatat di bagian ini hanya yang dapat dibuktikan dari helper yang dibaca.
+
