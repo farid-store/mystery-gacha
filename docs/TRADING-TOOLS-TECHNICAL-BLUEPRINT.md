@@ -2084,3 +2084,68 @@ The route families, major data domains, shared server libraries, UI service comp
 - Access settings, notification category switches, push tests, member level, moderator role, partner grants, IB reviews, promo/reward stock and live portfolio are distinct admin capabilities with different request contracts.
 - The spelling `live-portofolio` and `push-signal` is the current route contract; do not silently rename endpoints during visual redesign.
 - This pass documents source contracts and findings only. It does not modify authorization, data or endpoint behavior. The live-portfolio auth finding requires owner decision and final negative-case testing.
+
+
+## 52. Remaining admin contracts: challenge, event, gacha, PDF, support, moderation and storage
+
+### 52.1 Challenge administration
+- `GET/POST/PATCH/DELETE /api/admin/challenges` requires super-admin. GET lists up to 200 challenge summaries.
+- POST accepts 1–10 tasks. Each task has generated id `t1...`, title max120, instruction max500, verification enum, HTTPS URL, optional buttonLabel max40. For code verification, answer codes are written to server-only `challengeSecrets/{challengeId}`, separate from public challenge document.
+- Completion rule is `all | min`; min mode requires minTasks between 1 and task count. Start/end are ISO-normalized and end cannot precede start. Participant limit 0 means unlimited; max 1,000,000.
+- Optional rewardId must reference existing `rewardSecrets`. Challenge stores title, description, status, timing, participant count/limit, completion rule, reward metadata, tasks, revision and audit fields.
+- PATCH changes status only. DELETE is blocked when participantCount >0; archive instead. Delete also removes challengeSecrets. Active creation/status transition broadcasts notification.
+- Keep challenge secret codes out of client payloads and preserve participant-count deletion guard.
+
+### 52.2 Event administration
+- `GET/POST/PATCH/DELETE /api/admin/events` requires super-admin. GET returns up to 200 records sorted by createdAt.
+- POST stores title max120, description max2000, status enum, ISO start/end, and internal-only deep link; end must not precede start.
+- PATCH updates status only. DELETE removes the event record. Scheduled/active creation and status changes broadcast an events_giveaways notification.
+- Event deep links are constrained to safe local paths by `internalLink`.
+
+### 52.3 Gacha package administration
+- `GET/POST/PATCH/DELETE /api/admin/gacha` requires super-admin; GET returns up to 100 packages.
+- POST requires pool size 1–30; each entry has generated id, title max60, rarity enum, integer weight 1–1,000,000 and optional stock 0–1,000,000 (null means unlimited).
+- Package fields: name max80, description max500, cost 1–100,000 credits, status enum, foil hex color, optional start/end, optional pity rarity and pityEvery 2–200. Pity rarity must exist in pool. New package starts poolVersion=1.
+- PATCH supports status change or transactional restock. Restock requires entryId and amount 1–1,000,000; unlimited-stock entries cannot be restocked. Successful restock increments poolVersion so later sessions can preserve a pool snapshot.
+- DELETE removes package document; source does not visibly block deletion when sessions reference it. Record this as a potential historical-reference consistency issue for final testing/owner review, not as an assumed data-loss event.
+
+### 52.4 Credit administration
+- `POST /api/admin/credits` requires super-admin and accepts email plus amount 1–100,000. It resolves an existing Firebase Auth user by email, then transactionally increments `users/{uid}.credits` (default 100 if missing).
+- Success sends a rewards_gacha inbox/push notification and creates an adminLogs record. This is a virtual-credit grant, not a cash payout or wallet transfer.
+
+### 52.5 Redemption administration
+- `/api/admin/redemptions` is super-admin-only and manages redemption campaign records. Its lifecycle is separate from a member's `POST /api/redemptions/[id]/claim` flow and from the underlying rewardSecrets stock/unique item delivery.
+- Keep admin campaign status, user claim eligibility and secret reward delivery as three separate layers. Claiming must remain server-side and must not trust a client-provided ownership count.
+
+### 52.6 PDF document and checkout settings
+- `GET/POST/PUT/DELETE /api/admin/pdf/documents` requires super-admin. GET returns up to 200 documents ordered by createdAt.
+- POST accepts multipart `file`, `title`, `description`, `tier`; tier is starter/advance, PDF max20MB, validates `%PDF-` signature and parses page count before storing privately under `documents/{uuid}.pdf`. Firestore metadata in `pdfDocuments/{id}` includes storageKey, fileName, size, pageCount, active and audit fields.
+- PUT updates metadata and optionally replaces file. New object is uploaded first; Firestore metadata update follows; failed metadata update deletes the new object; after successful update old object is deleted.
+- DELETE soft-deactivates the document then deletes its private object. This is not a hard delete of the Firestore document.
+- `GET/POST /api/admin/pdf/settings` controls `pdfSettings/checkout`: advancePrice (1,000–100,000,000) and static QRIS template. QRIS validation checks TLV structure, CRC16, static POI and absence of amount tag; source includes a default QRIS template.
+- `GET /api/admin/pdf/payments/[id]/proof` requires super-admin and streams private proof object with private/no-store and nosniff headers. Proof approval/rejection is handled by submissions endpoint, not by this proof-read endpoint.
+
+### 52.7 Support ticket and live chat administration
+- Support ticket list/read/reply/status routes use `requireSupportStaff`, not super-admin-only `requireAdmin`. Ticket list returns up to 200 `supportTickets`.
+- Ticket detail supports message (max2000) and status enum updates; mutation runs a Firestore transaction, notifies the user and writes adminLogs.
+- Live chat list uses `liveChats` ordered by updatedAt, max200; staff presence is stored in `chatPresence/{uid}`.
+- Chat detail supports staff reply, attachment reference, status and assigned-admin changes within a transaction. Admin actions are logged. `/convert` transactionally converts a live chat into a support ticket and carries message context.
+- Staff role is the moderator/support role from auth helper; do not expose support controls to ordinary members or assume every support agent is super-admin.
+- Presence GET/POST is support-staff scoped in source; POST refreshes the caller's lastSeenAt. GET should be tested for its intended caller behavior because its signature has no Request argument in the inspected route.
+
+### 52.8 Community moderation and verification submissions
+- `GET/POST /api/admin/community-moderation` requires super-admin. GET lists up to 200 `communityReports`; POST accepts reportId and action enum `hide | restore | resolve | reopen`. It targets community post records and writes adminLogs. UI should distinguish content visibility actions from report workflow state.
+- `GET/POST /api/admin/submissions` requires super-admin and aggregates review queues including challengeSubmissions, vipIndicatorRequests and pdfAdvancePayments. POST selects a source and decision `approve | reject`, optional reason max300; processing uses Firestore transactions and writes adminLogs. PDF advance review updates payment/lock/entitlement state and user notifications; challenge/indicator decisions update their respective domain state.
+- `GET /api/admin/verification-history` requires super-admin and reads user-targeted adminLogs (up to 200) as verification history. This is a view over audit records, not a separate authoritative history collection.
+
+### 52.9 Partner banner and storage manager
+- `GET/PUT /api/admin/partner-banner` requires super-admin; canonical setting `siteSettings/partnerBanner` fields enabled, imageUrl, targetUrl, imageAlt, updatedAt and updatedBy. Both image and target URL permit HTTP or HTTPS in source; enabling requires both URLs. PUT uses full replacement (`merge:false`).
+- `GET /api/admin/storage` requires super-admin; lists up to 1000 private R2 objects and correlates keys with up to 1000 PDF documents and live chats. It reports source, uploader, owner type, title, active and deletable; search is client-query parameter `q`. Result includes totalObjects, totalBytes, truncated and scannedAt.
+- `GET/DELETE /api/admin/storage/object` requires super-admin. Only `documents/` and `live-chat/` keys are accepted; path traversal, leading slash and backslash are rejected. GET streams private object with attachment/no-store/nosniff. DELETE blocks objects still referenced by active PDF documents or live-chat attachments (409), otherwise deletes orphan and logs it.
+- Storage list and delete checks are based on a bounded scan (1000 records/objects); truncated=true must be surfaced in UI so the operator does not mistake a partial inventory for a complete one.
+
+### 52.10 Admin contract audit status and remaining caveats
+- The remaining admin route families are now documented at source-contract level: challenge, event, gacha, credits, redemption, PDF, support, live chat, community moderation, submissions, verification history, partner banner and storage.
+- Some aggregate endpoints (notably submissions and redemptions) still need a full field-by-field schema extraction and negative-case tests. This section intentionally avoids claiming every response property or every transaction branch has been exhaustively tested.
+- Source-level observations needing final review: gacha package DELETE does not visibly guard existing session references; storage inventory is bounded and can be truncated; support-staff routes have a distinct role gate; partner banner accepts HTTP as well as HTTPS.
+- No API behavior, database records, provider settings or deployment configuration were changed during this documentation pass.
