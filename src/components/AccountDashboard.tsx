@@ -358,15 +358,14 @@ export default function AccountDashboard() {
       curve: readDashboardCache("curve", accountId, "ts"),
       commands: [],
     };
-    if (cache.history.length || cache.curve.length) {
-      setData({ history: cache.history, curve: cache.curve, commands: [] });
-    }
     const accountRef = doc(db, "accounts", accountId);
     const intervals = pollingIntervals(mode);
     setDataLoading(true);
     setError("");
     setAccount(null);
-    setData(EMPTY_DATA);
+    setData(cache.history.length || cache.curve.length
+      ? { history: cache.history, curve: cache.curve, commands: [] }
+      : EMPTY_DATA);
 
     const refreshAccount = async () => {
       if (accountBusy || stopped) return;
