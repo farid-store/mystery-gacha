@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mt5SourceDb } from "@/lib/firebase/mt5-source-admin";
-import { verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
+import { getVerifiedMt5AccountIds, verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +11,21 @@ export async function GET() {
   }
 
   try {
-    const snapshot = await mt5SourceDb().collection("accounts").get();
-    const accounts = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+    const db = mt5SourceDb();
+    let accounts;
+    if (access.isAdmin) {
+      const snapshot = await db.collection("accounts").get();
+      accounts = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+    } else {
+      const accountIds = await getVerifiedMt5AccountIds(access.uid);
+      const snapshots = await Promise.all(
+        accountIds.map((accountId) => db.collection("accounts").doc(accountId).get())
+      );
+      accounts = snapshots
+        .filter((item) => item.exists)
+        .map((item) => ({ id: item.id, ...item.data() }));
+    }
+
     return NextResponse.json(
       { accounts },
       { headers: { "Cache-Control": "private, no-store" } }
