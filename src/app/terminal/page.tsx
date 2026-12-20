@@ -18,6 +18,7 @@ export default function TerminalHubPage() {
   const [viewAs, setViewAs] = useState<ViewAs>("");
   const [busy, setBusy] = useState<string | null>(null);
   const [minLevels, setMinLevels] = useState<Record<string, LevelKey>>({});
+  const [enabledTools, setEnabledTools] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setViewAs(getViewAs());
@@ -26,12 +27,13 @@ export default function TerminalHubPage() {
   useEffect(() => {
     if (!user) return;
     let active = true;
-    apiFetch<{ level: LevelKey; isAdmin: boolean; minLevels: Record<string, LevelKey> }>(user, "/api/member/tool-access")
+    apiFetch<{ level: LevelKey; isAdmin: boolean; minLevels: Record<string, LevelKey>; enabled: Record<string, boolean> }>(user, "/api/member/tool-access")
       .then((m) => {
         if (!active) return;
         setLevel(m.level);
         setIsAdmin(m.isAdmin);
         setMinLevels(m.minLevels);
+        setEnabledTools(m.enabled);
       })
       .catch(async (accessError) => {
         // Fallback: jika endpoint konfigurasi alat gagal, tetap baca level akun
@@ -42,6 +44,7 @@ export default function TerminalHubPage() {
           setLevel(profile.level);
           setIsAdmin(Boolean(profile.isAdmin));
           setMinLevels(Object.fromEntries(MODULES.map((m) => [m.key, m.minLevel])));
+          setEnabledTools(Object.fromEntries(MODULES.map((m) => [m.key, Boolean(m.ready)])));
           toast("Konfigurasi akses alat gagal dimuat. Level akun berhasil dipulihkan; aturan akses tetap diverifikasi server.", "err");
         } catch (profileError) {
           if (!active) return;
@@ -98,7 +101,7 @@ export default function TerminalHubPage() {
       )}
 
       <div className="gb-grid-2">
-        {MODULES.filter((m) => m.ready).map((m) => {
+        {MODULES.filter((m) => m.ready && enabledTools[m.key] !== false).map((m) => {
           const minLevel = minLevels[m.key] ?? m.minLevel;
           const locked = LEVEL_RANK[minLevel] > rank;
           const need = levelInfo(minLevel);
