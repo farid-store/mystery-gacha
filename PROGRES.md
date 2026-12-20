@@ -6,7 +6,9 @@ Branch: `main`
 
 ## Aturan utama proyek
 - Target inventaris: 15 trading tools. Jangan menghitung jumlah tools dari empat file lama.
-- `akun.ts`, `terminal.ts`, `qdom.ts`, dan `backtest.ts` hanya referensi perilaku/fitur lama. Submenu baru dibangun dari nol, bukan copy lalu timpa.
+- `akun.ts` DILARANG menjadi acuan UI/UX atau sumber cetak biru Terminal Chart. Jangan membuka/menggunakannya untuk membangun Terminal Chart kecuali user secara eksplisit mengubah aturan ini.
+- `terminal.ts`, `qdom.ts`, dan `backtest.ts` bukan cetak biru UI/UX. Submenu baru dibangun dari nol, bukan copy lalu timpa.
+- Untuk Terminal Chart, `ai-terminal-analyzer/index.html` hanya boleh menjadi referensi integrasi/konfigurasi widget TradingView. Jangan menyalin UI, layout, warna, navigasi, atau struktur presentasinya.
 - Fokus hanya trading tools dan dependensi terkait. Jangan ubah Member, Community, Gacha, Support kecuali diminta.
 - Semua tools memakai satu sumber MT5 milik Admin. Member yang lolos level Admin melihat data Admin yang sama.
 - UID hanya untuk autentikasi dan membaca role/level, bukan memilih atau membatasi akun MT5.
@@ -45,24 +47,25 @@ Workspace: `src/components/TerminalChartWorkspace.tsx`.
 - `c2224f60684671af721491cb0550ae5ed49eb25f` — route wiring.
 - `3981b4b6e858b63935aa6bbf4010672ae1920fea` — news/calendar, historical range controls, AI placeholder corrected.
 - `3a6025ffe1d57f1609d0a781432d10d306d67bbf` — lazy-loaded widgets and current Forex Table element.
-- `b99863e2a288388215a9f50924eb419411eb67ea` — current TradingView Heatmap Web Components.
+- `b99863e2a288388215a9f50924eb419411eb67ea` — previous TradingView Heatmap Web Components (superseded in workspace implementation).
+- `86298fc902e9637102b38f0fe9832e904fcc8386` — replace generic chart iframes with Advanced Chart, mini-symbol overview, fixed six-symbol pairs, correct Events widget, larger chart/panel sizing.
+- `b1d7ba78cadf4c04d00d91d09293d60b7ef70c3d` — add visible Single/Multi-Timeframe switch, six actual XAUUSD timeframe charts, and match AI Terminal Analyzer's stock/crypto/IHSG/forex heatmap embed scripts/configs.
 
 ### Checklist
 - [x] Workspace built from scratch and routed.
 - [x] Registered for member-level access.
-- [x] MTF chart: XAUUSD M1/M5/M15/M30/H1/H4.
-- [x] Multi-pair: up to 6 chart slots.
+- [x] MTF chart: XAUUSD M1/M5/M15/M30/H1/H4 with explicit Single Chart / Multi-Timeframe view switch.
+- [x] Multi-pair: six fixed initial symbols (BTC, ETH, SOL, XAU, DXY, IHSG), editable from each slot; no random pair selection.
 - [x] Drawing toolbar available through TradingView chart.
 - [x] Macro radar: DXY, US10Y, WTI, SPX.
 - [x] News and economic calendar panels added.
-- [x] Stock and crypto heatmaps added using current TradingView Heatmap Web Component.
-- [x] Forex Table with heatmap/cross-rate mode added using TradingView Web Component.
+- [x] S&P 500 stock heatmap, crypto heatmap, IHSG stock heatmap, global Forex Heat Map, and Forex Cross Rates use TradingView embed scripts/configuration matching AI Terminal Analyzer.
 - [x] Historical gold range selector added.
 - [x] Trend Log saves locally in browser storage.
 - [x] Market session clocks for Sydney, Tokyo, London, New York.
 - [x] AI panel no longer pretends to answer; clearly reports backend not connected.
 - [ ] AI model endpoint/provider not implemented. Existing `/api/chat` is Live Chat with admin, not AI. Do not reuse it as an AI endpoint.
-- [ ] Verify all external TradingView embeds actually render in browser and on mobile.
+- [ ] Verify all external TradingView embeds actually render in browser and on mobile; code is committed but runtime is not yet confirmed.
 - [ ] Test all chart symbol/timeframe changes and all six chart slots.
 - [ ] Test browser local storage and session clock.
 - [ ] Test access control for member, verified, VIP, admin.
@@ -79,7 +82,7 @@ Vercel status for prior commits reported a failure URL containing `upgradeToPro=
 - Do not infer frontend correctness from API pagination alone.
 
 ## Next steps — Terminal Chart
-1. Wait/check Vercel status for commit `b99863e2a288388215a9f50924eb419411eb67ea`.
+1. Wait/check Vercel status for latest Terminal Chart commit `b1d7ba78cadf4c04d00d91d09293d60b7ef70c3d`.
 2. If rate-limited, retry deployment/build when available; don't report success before status confirms it.
 3. Browser-test desktop and mobile; confirm widgets load and no horizontal overflow or shell/nav duplication.
 4. Fix any real runtime/widget errors discovered.
@@ -89,4 +92,4 @@ Vercel status for prior commits reported a failure URL containing `upgradeToPro=
 ## Per-change log
 | Date | Area | Change | Commit | Build/deploy/test |
 |---|---|---|---|---|
-| 2026-12-20 | Terminal Chart | Workspace route, widgets, historical range, lazy loading, heatmaps, Forex Table | See commits above | Browser and successful Vercel build still pending |
+| 2026-12-20 | Terminal Chart | Workspace route, Advanced Chart, Mini Symbol Overview, fixed pairs, real MTF switch, Macro Radar, Events calendar, S&P500/Crypto/IHSG/Forex heatmaps and cross rates | `86298fc`, `b1d7ba7` | Browser test pending; Vercel build rate-limited |
