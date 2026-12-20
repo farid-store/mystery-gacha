@@ -150,36 +150,45 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     output = output.replace("</head>", backtestPolish + "</head>");
   }
   {
+    // Keep the original Alat back action, but let the site's shared Nav own the
+    // global header and mobile tabbar. No second terminal header or extra chrome.
     const workspaceNav = `<style id="gb-workspace-nav">
-      /* Global site Nav already owns the Alat Trading header. Remove the legacy iframe chrome to prevent a second header; keep module tabs below. */
-      .app>.gbx-bar{display:none!important}
-      .app>.gbx-bar{position:sticky;top:0;z-index:80;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:46px;padding:6px clamp(12px,2vw,22px);gap:12px;background:rgba(11,18,29,.97);border-bottom:1px solid rgba(148,163,184,.14);box-shadow:0 4px 16px rgba(0,0,0,.16);font:600 12px/1.2 "DM Sans",system-ui,sans-serif;backdrop-filter:blur(14px)}
-      .app>.gbx-bar b{grid-column:2;grid-row:1;color:#e7edf6;letter-spacing:.04em;font-size:12px;text-align:center;white-space:nowrap}
-      .app>.gbx-bar a{display:inline-flex;align-items:center;justify-content:center;justify-self:start;gap:6px;min-height:30px;padding:6px 10px;border:1px solid rgba(148,163,184,.17);border-radius:7px;background:rgba(30,41,59,.38);color:#b9c6d8;font-size:11px;text-decoration:none;transition:border-color .15s,background .15s,color .15s}
-      .app>.gbx-bar a:last-child{justify-self:end}
-      .app>.gbx-bar a:hover{border-color:rgba(214,177,95,.42);background:rgba(214,177,95,.07);color:#e8d19b}
-      .layout>.nav{display:flex;align-items:center;gap:4px;padding:6px 7px;margin:10px 0 14px;border:1px solid rgba(148,163,184,.14);border-radius:10px;background:rgba(13,20,31,.88);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-      .layout>.nav .tab{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:#9eacbf;font:600 11px/1.2 "DM Sans",system-ui,sans-serif;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
-      .layout>.nav .tab:hover{color:#edf1f7;background:rgba(148,163,184,.08)}
-      .layout>.nav .tab.active{color:#e8d19b;border-color:rgba(214,177,95,.24);background:rgba(214,177,95,.09);box-shadow:none}
-      .layout>.nav .tab .tico{width:20px;height:20px;flex:0 0 20px}
-      .layout>.nav .tab .tico span{font-size:12px}
-      /* Desktop: compact workspace navigation, not a row of boxed columns */
-      @media(min-width:761px){
-        .app>.gbx-bar{min-height:48px;padding:7px clamp(18px,3vw,40px);background:rgba(10,17,27,.94);border-bottom:1px solid rgba(148,163,184,.10);box-shadow:none}
-        .app>.gbx-bar a{border:0;border-radius:7px;background:rgba(148,163,184,.055);padding:7px 11px;color:#aebbd0;font-size:11px}
-        .app>.gbx-bar a:hover{background:rgba(214,177,95,.09);color:#e8d19b}
-        .app>.gbx-bar b{font-size:12px;letter-spacing:.07em}
-        .layout>.nav{width:100%;min-height:42px;display:flex;align-items:center;justify-content:flex-start;gap:5px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.28) transparent;padding:5px 0 7px;margin:0 0 18px;border:0;border-bottom:1px solid rgba(148,163,184,.13);border-radius:0;background:transparent;box-shadow:none}
-        .layout>.nav::-webkit-scrollbar{height:3px}
-        .layout>.nav::-webkit-scrollbar-thumb{background:rgba(148,163,184,.28);border-radius:8px}
-        .layout>.nav .tab{flex:0 0 auto;min-height:32px;padding:7px 12px;border:0;border-radius:7px;background:transparent;color:#8796aa;font-size:11px;box-shadow:none}
-        .layout>.nav .tab:hover{background:rgba(148,163,184,.075);color:#e2e8f0}
-        .layout>.nav .tab.active{position:relative;border:0;background:rgba(214,177,95,.10);color:#e8d19b;box-shadow:inset 0 0 0 1px rgba(214,177,95,.12)}
-        .layout>.nav .tab.active:after{content:"";position:absolute;left:12px;right:12px;bottom:-6px;height:2px;border-radius:2px;background:#c8a45d}
-        .layout>.nav .tab .tico{width:17px;height:17px;flex-basis:17px;opacity:.82}
+      .app>.gbx-bar{
+        display:flex!important;align-items:center;justify-content:flex-start;
+        min-height:38px;padding:5px 0;margin:0 0 10px;gap:0;
+        position:relative;top:auto;z-index:2;
+        background:transparent;border:0;box-shadow:none;backdrop-filter:none;
       }
-      @media(max-width:760px){.app>.gbx-bar{min-height:42px;padding:5px 9px;gap:6px}.app>.gbx-bar b{font-size:10px;max-width:42vw;overflow:hidden;text-overflow:ellipsis}.app>.gbx-bar a{min-height:29px;padding:5px 7px;font-size:10px}.layout>.nav{gap:3px;padding:5px;margin:7px 0 10px;border-radius:9px}.layout>.nav .tab{min-height:32px;padding:6px 8px;font-size:10px}.layout>.nav .tab .tico{width:18px;height:18px;flex-basis:18px}}
+      .app>.gbx-bar b,.app>.gbx-bar a:last-child{display:none!important}
+      .app>.gbx-bar a{
+        display:inline-flex;align-items:center;gap:6px;min-height:30px;
+        padding:5px 10px;border:1px solid rgba(148,163,184,.16);
+        border-radius:7px;background:rgba(148,163,184,.045);
+        color:#aebbd0;font:600 11px/1.2 "DM Sans",system-ui,sans-serif;
+        text-decoration:none;transition:background .15s,border-color .15s,color .15s;
+      }
+      .app>.gbx-bar a:hover{background:rgba(214,177,95,.08);border-color:rgba(214,177,95,.32);color:#e8d19b}
+      .layout>.nav{
+        display:flex;align-items:center;gap:4px;padding:5px 0;margin:0 0 14px;
+        border:0;border-bottom:1px solid rgba(148,163,184,.13);border-radius:0;
+        background:transparent;box-shadow:none;overflow-x:auto;overflow-y:hidden;
+        overscroll-behavior-x:contain;scrollbar-width:thin;
+      }
+      .layout>.nav .tab{
+        flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+        gap:7px;min-height:32px;padding:7px 11px;border:0;border-radius:7px;
+        background:transparent;color:#8796aa;font:600 11px/1.2 "DM Sans",system-ui,sans-serif;
+        white-space:nowrap;box-shadow:none;
+      }
+      .layout>.nav .tab:hover{background:rgba(148,163,184,.075);color:#e2e8f0}
+      .layout>.nav .tab.active{color:#e8d19b;background:rgba(214,177,95,.10);box-shadow:inset 0 0 0 1px rgba(214,177,95,.12)}
+      .layout>.nav .tab .tico{width:17px;height:17px;flex:0 0 17px;opacity:.82}
+      @media(max-width:760px){
+        .app>.gbx-bar{min-height:34px;margin-bottom:7px}
+        .layout>.nav{gap:3px;padding:4px 0;margin:0 0 10px}
+        .layout>.nav .tab{min-height:31px;padding:6px 8px;font-size:10px}
+        .layout>.nav .tab .tico{width:16px;height:16px;flex-basis:16px}
+      }
     </style>`;
     output = output.replace("</head>", workspaceNav + "</head>");
   }
