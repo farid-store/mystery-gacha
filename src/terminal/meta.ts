@@ -25,9 +25,7 @@ export const MODULES: TerminalModule[] = [
     desc: "Ringkasan kondisi akun, performa utama, dan status koneksi MT5.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
     href: "/account-dashboard",
-    views: ["overview"],
   },
 ];
 
