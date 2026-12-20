@@ -277,8 +277,42 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       #view-qdom .qd-ctrls{gap:9px}
       #view-qdom .qd-cg{min-width:0}
       #view-qdom .qd-below{margin-top:12px}
-      /* Terminal chart: prioritize usable viewport instead of oversized fixed height. */
-      #view-terminal iframe#terminalFrame{height:calc(100vh - 170px)!important;min-height:680px!important}
+      /* Terminal Chart: focused workspace shell; chart runtime and iframe source remain untouched. */
+      #view-terminal{min-width:0}
+      #view-terminal>.hero{
+        display:flex;align-items:center;min-height:0!important;position:relative;overflow:hidden;
+        padding:17px 20px!important;margin:0 0 14px!important;border:1px solid rgba(196,164,103,.18);
+        border-radius:12px!important;background:linear-gradient(112deg,rgba(18,29,45,.98),rgba(12,19,30,.96) 62%,rgba(22,28,38,.96));
+        box-shadow:inset 3px 0 0 rgba(198,164,101,.72),0 8px 24px rgba(0,0,0,.14)
+      }
+      #view-terminal>.hero:after{content:"";position:absolute;right:7%;top:-72px;width:210px;height:210px;border:1px solid rgba(198,164,101,.09);border-radius:50%;box-shadow:0 0 0 26px rgba(198,164,101,.025),0 0 0 54px rgba(198,164,101,.018);pointer-events:none}
+      #view-terminal .hero-info{position:relative!important;z-index:1;max-width:850px!important}
+      #view-terminal .hero-info>b{display:block;color:#e4c98e!important;font:700 12px/1.4 "DM Sans",system-ui,sans-serif;letter-spacing:.13em}
+      #view-terminal .hero-info>span{display:block;margin-top:5px;color:#a9b6c8!important;font:400 11px/1.6 "DM Sans",system-ui,sans-serif}
+      #view-terminal .hero-info>em{display:inline-flex;margin-top:9px;padding:4px 8px;border:1px solid rgba(198,164,101,.2);border-radius:5px;color:#c9ad77;font:600 9px/1.2 "JetBrains Mono",monospace;letter-spacing:.09em}
+      #view-terminal>.card.panel{padding:0!important;overflow:hidden;border:1px solid rgba(148,163,184,.16);border-radius:13px;background:linear-gradient(180deg,rgba(16,25,38,.98),rgba(10,16,26,.98));box-shadow:0 12px 32px rgba(0,0,0,.2)}
+      #view-terminal>.card.panel>div:first-child{min-height:58px;padding:11px 15px!important;border-bottom:1px solid rgba(148,163,184,.12)}
+      #view-terminal>.card.panel>div:first-child b{font:700 11px/1.4 "DM Sans",system-ui,sans-serif;letter-spacing:.12em;color:#d7bd88!important}
+      #view-terminal>.card.panel>div:first-child div{font:400 10px/1.5 "DM Sans",system-ui,sans-serif;color:#8796aa!important}
+      #view-terminal #terminalReload{min-height:34px;padding:7px 11px;border:1px solid rgba(198,164,101,.25);border-radius:7px;background:rgba(198,164,101,.07);color:#ddc28e;font:600 10px/1.3 "DM Sans",system-ui,sans-serif;transition:background .15s,border-color .15s}
+      #view-terminal #terminalReload:hover{background:rgba(198,164,101,.14);border-color:rgba(198,164,101,.45)}
+      #view-terminal>.card.panel>div:nth-child(2){padding:0 10px 10px}
+      #view-terminal iframe#terminalFrame{height:calc(100vh - 190px)!important;min-height:700px!important;border:1px solid rgba(148,163,184,.15)!important;border-radius:9px!important;background:#0b111b!important}
+      #view-terminal #terminalOverlay{border:1px solid rgba(148,163,184,.12);font:600 10px/1.4 "DM Sans",system-ui,sans-serif;letter-spacing:.1em}
+      @media(max-width:760px){
+        #view-terminal>.hero{padding:13px 14px!important;margin-bottom:10px!important}
+        #view-terminal .hero-info>b{font-size:11px}
+        #view-terminal .hero-info>span{font-size:10px}
+        #view-terminal>.card.panel>div:first-child{align-items:flex-start!important;padding:10px 11px!important}
+        #view-terminal>.card.panel>div:first-child>div{max-width:calc(100% - 8px)}
+        #view-terminal>.card.panel>div:nth-child(2){padding:0 6px 6px}
+        #view-terminal iframe#terminalFrame{height:72vh!important;min-height:520px!important}
+      }
+      @media(max-width:420px){
+        #view-terminal>.card.panel>div:first-child{gap:8px!important}
+        #view-terminal #terminalReload{min-height:31px;padding:6px 8px;font-size:9px}
+        #view-terminal iframe#terminalFrame{height:70vh!important;min-height:480px!important}
+      }
       @media(max-width:1100px){
         .app>.layout{width:calc(100% - 28px)}
         #view-backtest .bt-main{grid-template-columns:minmax(0,1fr) 290px}
