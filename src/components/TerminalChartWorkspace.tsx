@@ -32,24 +32,68 @@ function TradingViewWidget({ script, config, height = 520 }: { script: string; c
   useEffect(() => {
     const node = host.current;
     if (!node) return;
-    node.replaceChildren();
-    const widget = document.createElement("div");
-    widget.className = "tradingview-widget-container__widget";
-    widget.style.width = "100%";
-    widget.style.height = "100%";
-    const scriptNode = document.createElement("script");
-    scriptNode.src = `https://s3.tradingview.com/external-embedding/${script}`;
-    scriptNode.async = true;
-    scriptNode.type = "text/javascript";
-    scriptNode.textContent = configText;
-    node.append(widget, scriptNode);
-    return () => node.replaceChildren();
+    let mounted = false;
+    const mountWidget = () => {
+      if (mounted) return;
+      mounted = true;
+      const widget = document.createElement("div");
+      widget.className = "tradingview-widget-container__widget";
+      widget.style.width = "100%";
+      widget.style.height = "100%";
+      const scriptNode = document.createElement("script");
+      scriptNode.src = `https://s3.tradingview.com/external-embedding/${script}`;
+      scriptNode.async = true;
+      scriptNode.type = "text/javascript";
+      scriptNode.textContent = configText;
+      node.replaceChildren(widget, scriptNode);
+    };
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        mountWidget();
+      }
+    }, { rootMargin: "240px" });
+    observer.observe(node);
+    return () => { observer.disconnect(); node.replaceChildren(); };
   }, [script, configText]);
   return <div ref={host} className="tradingview-widget-container tc-tv-widget" style={{ width: "100%", height }} />;
 }
 
+function TradingViewElement({ script, tag, attributes, height = 430 }: { script: string; tag: string; attributes: Record<string, string>; height?: number }) {
+  const host = useRef<HTMLDivElement>(null);
+  const attributesText = JSON.stringify(attributes);
+  useEffect(() => {
+    const node = host.current;
+    if (!node) return;
+    let mounted = false;
+    const mountWidget = () => {
+      if (mounted) return;
+      mounted = true;
+      const widget = document.createElement(tag);
+      Object.entries(JSON.parse(attributesText) as Record<string, string>).forEach(([key, value]) => widget.setAttribute(key, value));
+      widget.style.display = "block";
+      widget.style.width = "100%";
+      widget.style.height = "100%";
+      widget.textContent = "Loading live forex rates…";
+      const scriptNode = document.createElement("script");
+      scriptNode.type = "module";
+      scriptNode.src = `https://widgets.tradingview-widget.com/w/en/${script}`;
+      node.replaceChildren(scriptNode, widget);
+    };
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        mountWidget();
+      }
+    }, { rootMargin: "240px" });
+    observer.observe(node);
+    return () => { observer.disconnect(); node.replaceChildren(); };
+  }, [script, tag, attributesText]);
+  return <div ref={host} className="tc-tv-widget" style={{ width: "100%", height }} />;
+}
+
 function TradingViewSymbol({ symbol }: { symbol: string }) {
-  return <iframe title={symbol + " market quote"} loading="lazy" src={"https://www.tradingview.com/widgetembed/?symbol=" + encodeURIComponent(symbol) + "&theme=dark&style=3&locale=en"} />;
+  return <iframe title={symbol + " market quote"} loading="lazy" src={"https://s.tradingview.com/widgetembed/?symbol=" + encodeURIComponent(symbol) + "&theme=dark&style=3&locale=en"} />;
 }
 
 function SectionTitle({ index, title, sub }: { index: string; title: string; sub: string }) {
@@ -141,7 +185,7 @@ export default function TerminalChartWorkspace() {
 
       <header className="tc-hero">
         <div><span className="tc-eyebrow">Golden Break Capital / Market Workspace</span><h1>Terminal Chart</h1><p>Ruang kerja analisis pasar terpadu. Chart, macro context, heatmap, kalender, dan catatan trading dalam satu workspace.</p></div>
-        <div className="tc-live"><i/> MARKET WIDGETS CONNECTED <span style={{color:"var(--tc-muted)"}}>· {clock.toLocaleTimeString("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",second:"2-digit"})} WIB</span></div>
+        <div className="tc-live"><i/> EXTERNAL MARKET WIDGETS <span style={{color:"var(--tc-muted)"}}>· {clock.toLocaleTimeString("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",second:"2-digit"})} WIB</span></div>
       </header>
 
       <nav className="tc-nav" aria-label="Terminal Chart sections">
@@ -185,7 +229,7 @@ export default function TerminalChartWorkspace() {
 
       <section className="tc-section" id="tc-heatmap">
         <SectionTitle index="07" title="Market Heatmaps" sub="Bandingkan kekuatan pasar saham, crypto, dan mata uang."/>
-        <div className="tc-heat-grid"><div className="tc-panel"><div className="tc-panel-head">STOCK MARKET HEATMAP <small>Sector / market cap</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={430} config={{exchanges:[],dataSource:"SPX500",grouping:"sector",blockSize:"market_cap_basic",blockColor:"change",locale:"en",symbolUrl:"",colorTheme:"dark",hasTopBar:true,isDataSetEnabled:false,isZoomEnabled:true,hasSymbolTooltip:true,width:"100%",height:"100%"}}/></div><div className="tc-panel"><div className="tc-panel-head">CRYPTO MARKET HEATMAP <small>Market cap / change</small></div><TradingViewWidget script="embed-widget-crypto-coins-heatmap.js" height={430} config={{dataSource:"Crypto",blockSize:"market_cap_calc",blockColor:"change",locale:"en",colorTheme:"dark",hasTopBar:true,isDataSetEnabled:false,isZoomEnabled:true,hasSymbolTooltip:true,width:"100%",height:"100%"}}/></div><div className="tc-panel"><div className="tc-panel-head">FOREX HEATMAP <small>Currency strength</small></div><TradingViewWidget script="embed-widget-forex-heat-map.js" height={430} config={{colorTheme:"dark",isTransparent:false,locale:"en",currencies:["USD","EUR","JPY","GBP","CHF","AUD","CAD","NZD"],width:"100%",height:"100%"}}/></div><div className="tc-panel" style={{padding:16}}><b style={{fontSize:12}}>Cara membaca heatmap</b><p className="tc-muted">Warna hijau menunjukkan penguatan relatif dan merah menunjukkan pelemahan relatif pada periode widget. Gunakan heatmap sebagai konteks breadth/rotasi, bukan sinyal entry mandiri.</p><p className="tc-muted">Data dan simbol mengikuti cakupan provider TradingView.</p></div></div>
+        <div className="tc-heat-grid"><div className="tc-panel"><div className="tc-panel-head">STOCK MARKET HEATMAP <small>Sector / market cap</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={430} config={{exchanges:[],dataSource:"SPX500",grouping:"sector",blockSize:"market_cap_basic",blockColor:"change",locale:"en",symbolUrl:"",colorTheme:"dark",hasTopBar:true,isDataSetEnabled:false,isZoomEnabled:true,hasSymbolTooltip:true,width:"100%",height:"100%"}}/></div><div className="tc-panel"><div className="tc-panel-head">CRYPTO MARKET HEATMAP <small>Market cap / change</small></div><TradingViewWidget script="embed-widget-crypto-coins-heatmap.js" height={430} config={{dataSource:"Crypto",blockSize:"market_cap_calc",blockColor:"change",locale:"en",colorTheme:"dark",hasTopBar:true,isDataSetEnabled:false,isZoomEnabled:true,hasSymbolTooltip:true,width:"100%",height:"100%"}}/></div><div className="tc-panel"><div className="tc-panel-head">FOREX TABLE <small>Heatmap / cross rates</small></div><TradingViewElement script="tv-forex-table.js" tag="tv-forex-table" height={430} attributes={{currencies:"USD,EUR,JPY,GBP,CHF,AUD,CAD,NZD","display-mode":"heatmap","color-theme":"dark",locale:"en"}}/></div><div className="tc-panel" style={{padding:16}}><b style={{fontSize:12}}>Cara membaca heatmap</b><p className="tc-muted">Warna hijau menunjukkan penguatan relatif dan merah menunjukkan pelemahan relatif pada periode widget. Gunakan heatmap sebagai konteks breadth/rotasi, bukan sinyal entry mandiri.</p><p className="tc-muted">Data dan simbol mengikuti cakupan provider TradingView.</p></div></div>
       </section>
 
       <section className="tc-section" id="tc-history">
