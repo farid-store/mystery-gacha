@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mt5SourceDb } from "@/lib/firebase/mt5-source-admin";
-import { getVerifiedMt5AccountIds, verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
+import { getLinkedMt5AccountIds, verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export async function GET() {
       const snapshot = await db.collection("accounts").get();
       accounts = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
     } else {
-      const accountIds = await getVerifiedMt5AccountIds(access.uid);
+      const accountIds = await getLinkedMt5AccountIds(access.uid);
       const snapshots = await Promise.all(
         accountIds.map((accountId) => db.collection("accounts").doc(accountId).get())
       );
