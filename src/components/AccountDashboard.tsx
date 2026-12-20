@@ -53,11 +53,11 @@ function rowsFromSnapshot(snapshot: any): Row[] {
 }
 
 function dashboardCacheKey(kind: "history" | "curve" | "dailyPnl", accountId: string) {
-  return "gb_ad_v2_" + kind + "_" + accountId;
+  return "gb_ad_v3_" + kind + "_" + accountId;
 }
 
 function curveMetaCacheKey(accountId: string) {
-  return "gb_ad_v2_curve_meta_" + accountId;
+  return "gb_ad_v3_curve_meta_" + accountId;
 }
 
 function readCurveMetaCache(accountId: string) {
@@ -480,7 +480,10 @@ export default function AccountDashboard() {
         });
         if (!response.ok) throw new Error("MT5 history API returned " + response.status);
         const payload = await response.json();
-        const history = Array.isArray(payload.history) ? payload.history : [];
+        const incomingHistory = Array.isArray(payload.history) ? payload.history : [];
+        const history = useIncremental
+          ? mergeRows(cache.history, incomingHistory, "closeTime", "desc", Math.max(50000, cache.history.length + incomingHistory.length))
+          : incomingHistory;
         const incomingCurve = Array.isArray(payload.curve) ? payload.curve : [];
         const curve = useIncremental
           ? mergeRows(cache.curve, incomingCurve, "ts", "asc", 50000)
