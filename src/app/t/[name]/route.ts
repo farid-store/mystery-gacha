@@ -277,8 +277,42 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       #view-qdom .qd-ctrls{gap:9px}
       #view-qdom .qd-cg{min-width:0}
       #view-qdom .qd-below{margin-top:12px}
-      /* Terminal chart: prioritize usable viewport instead of oversized fixed height. */
-      #view-terminal iframe#terminalFrame{height:calc(100vh - 170px)!important;min-height:680px!important}
+      /* Terminal Chart: focused workspace shell; chart runtime and iframe source remain untouched. */
+      #view-terminal{min-width:0}
+      #view-terminal>.hero{
+        display:flex;align-items:center;min-height:0!important;position:relative;overflow:hidden;
+        padding:17px 20px!important;margin:0 0 14px!important;border:1px solid rgba(196,164,103,.18);
+        border-radius:12px!important;background:linear-gradient(112deg,rgba(18,29,45,.98),rgba(12,19,30,.96) 62%,rgba(22,28,38,.96));
+        box-shadow:inset 3px 0 0 rgba(198,164,101,.72),0 8px 24px rgba(0,0,0,.14)
+      }
+      #view-terminal>.hero:after{content:"";position:absolute;right:7%;top:-72px;width:210px;height:210px;border:1px solid rgba(198,164,101,.09);border-radius:50%;box-shadow:0 0 0 26px rgba(198,164,101,.025),0 0 0 54px rgba(198,164,101,.018);pointer-events:none}
+      #view-terminal .hero-info{position:relative!important;z-index:1;max-width:850px!important}
+      #view-terminal .hero-info>b{display:block;color:#e4c98e!important;font:700 12px/1.4 "DM Sans",system-ui,sans-serif;letter-spacing:.13em}
+      #view-terminal .hero-info>span{display:block;margin-top:5px;color:#a9b6c8!important;font:400 11px/1.6 "DM Sans",system-ui,sans-serif}
+      #view-terminal .hero-info>em{display:inline-flex;margin-top:9px;padding:4px 8px;border:1px solid rgba(198,164,101,.2);border-radius:5px;color:#c9ad77;font:600 9px/1.2 "JetBrains Mono",monospace;letter-spacing:.09em}
+      #view-terminal>.card.panel{padding:0!important;overflow:hidden;border:1px solid rgba(148,163,184,.16);border-radius:13px;background:linear-gradient(180deg,rgba(16,25,38,.98),rgba(10,16,26,.98));box-shadow:0 12px 32px rgba(0,0,0,.2)}
+      #view-terminal>.card.panel>div:first-child{min-height:58px;padding:11px 15px!important;border-bottom:1px solid rgba(148,163,184,.12)}
+      #view-terminal>.card.panel>div:first-child b{font:700 11px/1.4 "DM Sans",system-ui,sans-serif;letter-spacing:.12em;color:#d7bd88!important}
+      #view-terminal>.card.panel>div:first-child div{font:400 10px/1.5 "DM Sans",system-ui,sans-serif;color:#8796aa!important}
+      #view-terminal #terminalReload{min-height:34px;padding:7px 11px;border:1px solid rgba(198,164,101,.25);border-radius:7px;background:rgba(198,164,101,.07);color:#ddc28e;font:600 10px/1.3 "DM Sans",system-ui,sans-serif;transition:background .15s,border-color .15s}
+      #view-terminal #terminalReload:hover{background:rgba(198,164,101,.14);border-color:rgba(198,164,101,.45)}
+      #view-terminal>.card.panel>div:nth-child(2){padding:0 10px 10px}
+      #view-terminal iframe#terminalFrame{height:calc(100vh - 190px)!important;min-height:700px!important;border:1px solid rgba(148,163,184,.15)!important;border-radius:9px!important;background:#0b111b!important}
+      #view-terminal #terminalOverlay{border:1px solid rgba(148,163,184,.12);font:600 10px/1.4 "DM Sans",system-ui,sans-serif;letter-spacing:.1em}
+      @media(max-width:760px){
+        #view-terminal>.hero{padding:13px 14px!important;margin-bottom:10px!important}
+        #view-terminal .hero-info>b{font-size:11px}
+        #view-terminal .hero-info>span{font-size:10px}
+        #view-terminal>.card.panel>div:first-child{align-items:flex-start!important;padding:10px 11px!important}
+        #view-terminal>.card.panel>div:first-child>div{max-width:calc(100% - 8px)}
+        #view-terminal>.card.panel>div:nth-child(2){padding:0 6px 6px}
+        #view-terminal iframe#terminalFrame{height:72vh!important;min-height:520px!important}
+      }
+      @media(max-width:420px){
+        #view-terminal>.card.panel>div:first-child{gap:8px!important}
+        #view-terminal #terminalReload{min-height:31px;padding:6px 8px;font-size:9px}
+        #view-terminal iframe#terminalFrame{height:70vh!important;min-height:480px!important}
+      }
       @media(max-width:1100px){
         .app>.layout{width:calc(100% - 28px)}
         #view-backtest .bt-main{grid-template-columns:minmax(0,1fr) 290px}
@@ -573,7 +607,27 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     .app[data-gb-tool="signal-center"] .sig-tools{display:grid;gap:10px}
     .app[data-gb-tool="signal-center"] .sig-cards{min-width:0}
     .app[data-gb-tool="economic-news"] #view-overview #calBody{min-width:0}
-    .app[data-gb-tool="terminal"] #terminalFrame{height:min(78vh,920px)!important;min-height:620px!important;border-radius:9px!important}
+    /* Terminal Chart: editorial workspace shell around the existing embedded terminal. */
+    .app[data-gb-tool="terminal"] #view-terminal{display:block;min-width:0}
+    .app[data-gb-tool="terminal"] #view-terminal>.hero{display:flex;align-items:center;min-height:0!important;margin:0 0 14px!important;padding:18px 20px!important;border:1px solid rgba(148,163,184,.16)!important;border-left:2px solid #b99550!important;border-radius:12px!important;background:linear-gradient(110deg,#142238 0%,#101a2a 58%,#0d1725 100%)!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.hero .hero-info>b{font-size:14px!important;letter-spacing:.11em!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.hero .hero-info>span{max-width:850px;font-size:11px!important;line-height:1.65!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel{padding:0!important;overflow:hidden;border:1px solid rgba(148,163,184,.18)!important;border-radius:13px!important;background:#0b1421!important;box-shadow:0 14px 36px rgba(0,0,0,.2)!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child{min-height:58px;padding:11px 16px 10px!important;border-bottom:1px solid rgba(148,163,184,.12)}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child b{font:700 11px/1.3 "DM Sans",system-ui,sans-serif!important;letter-spacing:.13em!important;color:#e4c47e!important}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child div{font:400 10px/1.5 "DM Sans",system-ui,sans-serif!important;color:#8798ae!important}
+    .app[data-gb-tool="terminal"] #view-terminal #terminalReload{min-height:32px;padding:7px 11px;border:1px solid rgba(148,163,184,.2);border-radius:7px;background:rgba(148,163,184,.06);color:#c3cede;font:600 10px/1.2 "DM Sans",system-ui,sans-serif}
+    .app[data-gb-tool="terminal"] #view-terminal #terminalReload:hover{border-color:rgba(214,177,95,.4);color:#ead39d;background:rgba(214,177,95,.07)}
+    .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:nth-child(2){padding:10px!important;background:#080f19}
+    .app[data-gb-tool="terminal"] #terminalFrame{display:block;width:100%;height:min(78vh,940px)!important;min-height:680px!important;border:1px solid rgba(148,163,184,.13)!important;border-radius:9px!important;background:#080f19!important}
+    .app[data-gb-tool="terminal"] #terminalOverlay{font:600 10px/1.4 "DM Sans",system-ui,sans-serif!important;letter-spacing:.12em!important;color:#a9b6c8!important}
+    @media(max-width:760px){
+      .app[data-gb-tool="terminal"] #view-terminal>.hero{padding:13px 14px!important;margin-bottom:10px!important}
+      .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child{align-items:flex-start!important;padding:10px 11px!important}
+      .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:first-child>div{min-width:0;flex:1}
+      .app[data-gb-tool="terminal"] #view-terminal>.card.panel>div:nth-child(2){padding:6px!important}
+      .app[data-gb-tool="terminal"] #terminalFrame{height:74vh!important;min-height:560px!important;border-radius:7px!important}
+    }
     .app[data-gb-tool="backtest"] .bt-main{min-width:0;gap:12px}
     .app[data-gb-tool="backtest"] .bt-data,.app[data-gb-tool="backtest"] .btx-card{border-radius:11px}
     .app[data-gb-tool="backtest"] .bt-form{gap:9px}
@@ -607,6 +661,189 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     @media(max-width:420px){.app[data-gb-tool] .layout{width:calc(100% - 12px)}.app[data-gb-tool] .gbx-bar{padding-inline:7px;gap:5px}.app[data-gb-tool] .gbx-bar b{font-size:10px;max-width:44vw;overflow:hidden;text-overflow:ellipsis}.app[data-gb-tool] .gbx-bar a{padding:5px 7px;font-size:9px}.app[data-gb-tool] .section-head{gap:6px}.app[data-gb-tool] button.btn{min-height:30px;padding:6px 8px;font-size:9px}.app[data-gb-tool="terminal"] #terminalFrame{min-height:480px}}
   </style>`;
   output = output.replace("</head>", toolRedesign + "</head>");
+
+
+  // Global site navigation: mirrors the primary navigation used by the main website.
+  // This is presentation-only; the terminal HTML runtime, data requests and handlers stay untouched.
+  const globalSiteNav = `
+    <style id="gb-site-navigation">
+      .gb-site-header{position:sticky;top:0;z-index:120;width:100%;background:rgba(8,13,22,.96);border-bottom:1px solid rgba(148,163,184,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-family:"DM Sans",system-ui,sans-serif;color:#e9edf5}
+      .gb-site-header *,.gb-site-tabbar *{box-sizing:border-box}
+      .gb-site-header-inner{width:min(100% - 40px,1600px);height:66px;margin:0 auto;display:flex;align-items:center;gap:22px}
+      .gb-site-logo{display:flex;align-items:center;gap:10px;flex:0 0 auto;color:#edf1f7;text-decoration:none}
+      .gb-site-logo-mark{width:36px;height:36px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(145deg,#e7c36c,#a98237);color:#17130a;font-size:13px;font-weight:800;letter-spacing:.03em}
+      .gb-site-logo-copy{display:grid;gap:2px;line-height:1.05}
+      .gb-site-logo-copy strong{font-size:13px;font-weight:750;letter-spacing:.045em}
+      .gb-site-logo-copy small{font-size:10px;color:#8e9bb0;letter-spacing:.035em}
+      .gb-site-links{display:flex;align-items:center;gap:3px;min-width:0;flex:1}
+      .gb-site-links a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;border-radius:8px;color:#9aa8bc;text-decoration:none;font-size:12px;font-weight:600;white-space:nowrap;transition:color .16s,background .16s}
+      .gb-site-links a:hover{color:#edf1f7;background:rgba(148,163,184,.08)}
+      .gb-site-links a.on{color:#ead39d;background:rgba(214,177,95,.09);box-shadow:inset 0 -2px 0 #c8a45d}
+      .gb-site-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+      .gb-site-action{width:36px;height:36px;display:grid;place-items:center;border:1px solid rgba(148,163,184,.16);border-radius:9px;background:rgba(148,163,184,.045);color:#aab7c9;text-decoration:none}
+      .gb-site-action:hover{color:#ead39d;border-color:rgba(214,177,95,.35)}
+      .gb-site-action svg,.gb-site-tab svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+      .gb-site-tabbar{display:none}
+      /* Keep the workspace title bar and its sub-navigation directly below the site header. */
+      .app>.gbx-bar{top:66px!important}
+      .app>.layout>.nav{top:114px!important}
+      @media(max-width:900px){
+        .gb-site-header-inner{height:60px;width:calc(100% - 28px);gap:12px}
+        .gb-site-logo-mark{width:33px;height:33px}
+        .gb-site-logo-copy strong{font-size:12px}
+        .gb-site-links{display:none}
+        .gb-site-actions{gap:6px}
+        .gb-site-action{width:34px;height:34px}
+        .gb-site-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:125;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:6px 5px calc(6px + env(safe-area-inset-bottom));border-top:1px solid rgba(148,163,184,.16);background:rgba(8,13,22,.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-family:"DM Sans",system-ui,sans-serif}
+        .gb-site-tab{min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:8px;color:#8492a7;text-decoration:none;font-size:9px;font-weight:600;white-space:nowrap}
+        .gb-site-tab svg{width:19px;height:19px}
+        .gb-site-tab.on{color:#e3c477;background:rgba(214,177,95,.08)}
+        body{padding-bottom:calc(68px + env(safe-area-inset-bottom))!important}
+        .app>.gbx-bar{top:60px!important}
+        .app>.layout>.nav{top:102px!important}
+      }
+      @media(max-width:380px){
+        .gb-site-header-inner{width:calc(100% - 20px)}
+        .gb-site-logo-copy strong{font-size:11px}
+        .gb-site-logo-copy small{font-size:9px}
+        .gb-site-tab{font-size:8px}
+        .gb-site-tab svg{width:17px;height:17px}
+      }
+    </style>
+  `;
+  const globalSiteHeader = `
+    <header class="gb-site-header">
+      <div class="gb-site-header-inner">
+        <a class="gb-site-logo" href="/" aria-label="Golden Break Member Hub - Beranda">
+          <span class="gb-site-logo-mark" aria-hidden="true">GB</span>
+          <span class="gb-site-logo-copy"><strong>GOLDEN BREAK</strong><small>MEMBER HUB</small></span>
+        </a>
+        <nav class="gb-site-links" aria-label="Menu utama">
+          <a href="/">Beranda</a>
+          <a href="/terminal" class="on" aria-current="page">Alat Trading</a>
+          <a href="/partner">Partner</a>
+          <a href="/pdf-module">PDF Module</a>
+          <a href="/hiburan">Rewards</a>
+          <a href="/community">Community</a>
+          <a href="/support">Support</a>
+        </nav>
+        <div class="gb-site-actions">
+          <a class="gb-site-action" href="/notifications" aria-label="Notifikasi" title="Notifikasi">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          </a>
+          <a class="gb-site-action" href="/member" aria-label="Akun member" title="Akun member">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.2 3.1-5 7-5s6.3 1.8 7 5"/></svg>
+          </a>
+        </div>
+      </div>
+    </header>
+  `;
+  const globalSiteTabbar = `
+    <nav class="gb-site-tabbar" aria-label="Navigasi bawah">
+      <a class="gb-site-tab" href="/community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7" r="3.5"/><path d="M17 11a3.5 3.5 0 1 0-1-6.8M17 14h1a3 3 0 0 1 3 3v3"/></svg><span>Community</span></a>
+      <a class="gb-site-tab" href="/hiburan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 7v14"/><path d="M12 7H7.5a2.5 2.5 0 1 1 2.4-3.2C10.4 5.1 12 7 12 7Zm0 0h4.5a2.5 2.5 0 1 0-2.4-3.2C13.6 5.1 12 7 12 7Z"/></svg><span>Rewards</span></a>
+      <a class="gb-site-tab" href="/partner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2A5 5 0 0 0 12 4l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20l1.1-1.1"/></svg><span>Partner</span></a>
+      <a class="gb-site-tab" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+      <a class="gb-site-tab on" href="/terminal" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6m6 12V9m6 9V4m6 14v-7"/><path d="M1 18h22"/></svg><span>Alat</span></a>
+      <a class="gb-site-tab" href="/pdf-module"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span>E-Learning</span></a>
+      <a class="gb-site-tab" href="/member"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-3.3 3.1-5 7-5s6.3 1.7 7 5"/></svg><span>Akun</span></a>
+    </nav>
+  `;
+  output = output.replace("</head>", globalSiteNav + "</head>");
+  output = output.replace(/(<body\b[^>]*>)/i, "$1" + globalSiteHeader);
+  output = output.replace("</body>", globalSiteTabbar + "</body>");
+
+  // Terminal Chart inner workspace: inject presentation-only overrides into its
+  // same-origin srcdoc after each reload/theme refresh. No terminal logic or data
+  // integrations are modified.
+  if (mod.key === "terminal") {
+    const terminalInnerPolish = `<script id="gb-terminal-inner-polish">
+      (function(){
+        var frame=document.getElementById("terminalFrame");
+        if(!frame)return;
+        var css=\`
+          :root{--void:#0b111b!important;--surface-0:#101827!important;--surface-1:#141e2d!important;--surface-2:#182437!important;--surface-3:#202e42!important;--p-bright:#d8bd82!important;--p-mid:#c9ad77!important;--p-dim:#9b8357!important;--p-mute:#4b4437!important;--p-ghost:rgba(201,173,119,.10)!important;--amber:#d6ad68!important;--amber-ghost:rgba(214,173,104,.12)!important;--cyan:#82aebe!important;--cyan-ghost:rgba(130,174,190,.10)!important;--grid-bright:rgba(148,163,184,.18)!important;--grid-dim:rgba(148,163,184,.09)!important;--grid-mute:rgba(148,163,184,.045)!important;--txt-0:#e7edf5!important;--txt-1:#c2ccda!important;--txt-2:#91a0b4!important;--txt-3:#718096!important}
+          html,body{background:#0b111b!important;color:#e7edf5!important;font-family:Inter,"DM Sans",system-ui,sans-serif!important}
+          body{padding:0 0 18px!important}
+          body:before,body:after{display:none!important}
+          .terminal-header{position:sticky!important;top:0!important;z-index:80!important;background:rgba(13,20,32,.96)!important;border-bottom:1px solid rgba(148,163,184,.14)!important;box-shadow:0 8px 24px rgba(0,0,0,.16)!important;backdrop-filter:blur(14px)}
+          .header-bar{min-height:58px!important;padding:8px clamp(12px,2vw,24px)!important;gap:12px!important;display:flex!important;align-items:center!important;flex-wrap:wrap!important}
+          .header-cell{min-height:32px!important;gap:7px!important}
+          .header-cell:first-child{min-width:170px!important}
+          .ticker-wrap{border-top:1px solid rgba(148,163,184,.08)!important;background:rgba(9,15,25,.82)!important}
+          #mainGrid{width:min(100% - 36px,1600px)!important;max-width:1600px!important;margin:18px auto 26px!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(280px,340px)!important;gap:16px!important;align-items:start!important}
+          #contentCol{min-width:0!important}
+          #sidebar{min-width:0!important}
+          .sec-header{display:flex!important;align-items:center!important;gap:10px!important;margin:8px 0 13px!important;padding:0 1px!important}
+          .sec-id{color:#c8aa70!important;font:600 10px/1 "JetBrains Mono",monospace!important;letter-spacing:.1em!important}
+          .sec-title{color:#e3eaf3!important;font:650 13px/1.35 Inter,"DM Sans",sans-serif!important;letter-spacing:.015em!important}
+          .sec-line{height:1px!important;background:linear-gradient(90deg,rgba(148,163,184,.22),transparent)!important}
+          .panel,.chart-wrap,.asset-card{background:linear-gradient(180deg,#151f2e,#111a28)!important;border:1px solid rgba(148,163,184,.14)!important;border-radius:12px!important;box-shadow:0 8px 24px rgba(0,0,0,.14)!important}
+          .panel:before,.panel:after{display:none!important}
+          .panel-header{background:#182437!important;border-bottom:1px solid rgba(148,163,184,.12)!important}
+          .asset-card{overflow:hidden!important}
+          .asset-card-inner{padding:15px!important}
+          .status-bar{height:2px!important;opacity:.8!important}
+          .t-btn,.t-tab,.q-link{border-radius:7px!important;box-shadow:none!important}
+          .t-btn{background:rgba(148,163,184,.06)!important;border:1px solid rgba(148,163,184,.18)!important;color:#c6d0de!important;font:600 10px/1.3 Inter,"DM Sans",sans-serif!important;letter-spacing:.035em!important}
+          .t-btn:hover{background:rgba(214,177,104,.10)!important;border-color:rgba(214,177,104,.36)!important;color:#e5cd9b!important}
+          .t-tab.active{background:rgba(214,177,104,.10)!important;border-color:rgba(214,177,104,.30)!important;color:#e4c98f!important}
+          .t-input,.t-select,textarea{background:#0e1724!important;border:1px solid rgba(148,163,184,.2)!important;border-radius:7px!important;color:#e7edf5!important}
+          .t-input:focus,.t-select:focus,textarea:focus{outline:none!important;border-color:rgba(214,177,104,.55)!important;box-shadow:0 0 0 3px rgba(214,177,104,.08)!important}
+          .t-table thead tr,.t-table thead th{background:#182437!important;color:#aab7c8!important}
+          .t-table tbody tr{border-color:rgba(148,163,184,.10)!important}
+          .t-table tbody tr:hover{background:rgba(148,163,184,.055)!important}
+          .macro-cheatsheet{background:rgba(214,177,104,.055)!important;border:1px solid rgba(214,177,104,.2)!important;border-radius:8px!important}
+          .mobile-nav{background:rgba(13,20,32,.97)!important;border-top:1px solid rgba(148,163,184,.18)!important;backdrop-filter:blur(14px)}
+          .mobile-nav-btn{font:600 8px/1.2 Inter,"DM Sans",sans-serif!important;letter-spacing:.06em!important}
+          .mobile-nav-btn:hover,.mobile-nav-btn:active{color:#e4c98f!important}
+          .modern-chat-modal{border:1px solid rgba(148,163,184,.18)!important;border-radius:14px!important}
+          .modern-chat-fab{background:#c6a66b!important;color:#16130d!important}
+          .prompt-chip{border-radius:7px!important}
+          .tradingview-widget-container{border-radius:8px!important;overflow:hidden}
+          ::-webkit-scrollbar{width:7px;height:7px}
+          ::-webkit-scrollbar-track{background:transparent}
+          ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.24);border-radius:8px}
+          @media(max-width:1100px){#mainGrid{grid-template-columns:minmax(0,1fr) 290px!important;gap:12px!important;width:calc(100% - 28px)!important}}
+          @media(max-width:767px){
+            #mainGrid{display:flex!important;flex-direction:column!important;width:calc(100% - 20px)!important;margin:12px auto 18px!important;gap:14px!important}
+            #contentCol,#sidebar{width:100%!important;max-width:100%!important}
+            .header-bar{min-height:52px!important;padding:7px 10px!important;gap:7px!important}
+            .header-cell:first-child{min-width:125px!important}
+            .header-cell{gap:5px!important}
+            .asset-card-inner{padding:12px!important}
+            .sec-header{margin:5px 0 10px!important}
+            .mobile-nav{height:52px!important}
+            body{padding-bottom:58px!important}
+          }
+          @media(max-width:480px){
+            #mainGrid{width:calc(100% - 14px)!important;margin:9px auto 14px!important}
+            .header-bar{gap:5px!important}
+            .header-cell:first-child{min-width:110px!important}
+            .header-cell:first-child span:first-child{font-size:11px!important}
+            .sec-title{font-size:12px!important}
+            .panel,.chart-wrap,.asset-card{border-radius:10px!important}
+            .mobile-nav-btn{font-size:7px!important}
+          }
+        \`;
+        function apply(){
+          try{
+            var doc=frame.contentDocument;
+            if(!doc||!doc.head)return;
+            var old=doc.getElementById("gb-terminal-editorial-ui");
+            if(old)old.remove();
+            var style=doc.createElement("style");
+            style.id="gb-terminal-editorial-ui";
+            style.textContent=css;
+            doc.head.appendChild(style);
+          }catch(e){console.warn("Terminal UI layer:",e)}
+        }
+        frame.addEventListener("load",apply);
+        if(frame.contentDocument&&frame.contentDocument.readyState==="complete")apply();
+      })();
+    </script>`;
+    output = output.replace("</body>", terminalInnerPolish + "</body>");
+  }
 
   return new Response(output, {
     headers: {
