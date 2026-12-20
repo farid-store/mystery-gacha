@@ -274,38 +274,38 @@ function chartPoints(points: Row[], field: "balance" | "equity", min: number, ma
   }).filter(Boolean).join(" ");
 }
 
-function buildBalanceCurve(dailyPnl: Row[], currentBalance: number | null, startingBalance: number | null, now: number): Row[] {
-  const days = new Map<string, { pnl: number; trades: number }>();
-  dailyPnl.forEach((row) => {
-    const date = String(row.date ?? row.id ?? "");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-    const current = days.get(date) ?? { pnl: 0, trades: 0 };
-    current.pnl += numeric(row.pnl) ?? 0;
-    current.trades += numeric(row.trades) ?? 0;
-    days.set(date, current);
-  });
-  const sorted = [...days.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  if (!sorted.length) return [];
-  const totalPnl = sorted.reduce((sum, [, item]) => sum + item.pnl, 0);
-  const anchor = currentBalance !== null ? currentBalance - totalPnl : startingBalance;
+function buildBalanceCurve(history: Row[], currentBalance: number | null, startingBalance: number | null): Row[] {
+  const trades = history
+    .filter((row) => millis(row.closeTime) > 0 && numeric(row.netProfit) !== null)
+    .sort((a, b) => millis(a.closeTime) - millis(b.closeTime) || a.id.localeCompare(b.id));
+  if (!trades.length) return [];
+
+  const totalNetProfit = trades.reduce((sum, trade) => sum + (numeric(trade.netProfit) ?? 0), 0);
+  // Prefer the MT5 initial balance. If it is unavailable, infer the opening
+  // balance from the current balance and the complete recorded trade P/L.
+  const anchor = startingBalance ?? (currentBalance !== null ? currentBalance - totalNetProfit : null);
   if (anchor === null) return [];
-  const firstTs = Date.parse(sorted[0][0] + "T00:00:00.000Z");
-  const points: Row[] = [{ id: "balance-start", ts: firstTs - 1, balance: anchor, kind: "reconstructed-start" }];
+
   let running = anchor;
-  sorted.forEach(([date, item]) => {
-    running += item.pnl;
+  const points: Row[] = [{
+    id: "balance-start",
+    ts: millis(trades[0].closeTime) - 1,
+    balance: anchor,
+    kind: "transaction-start",
+  }];
+
+  for (const trade of trades) {
+    const pnl = numeric(trade.netProfit) ?? 0;
+    running += pnl;
     points.push({
-      id: "balance-" + date,
-      ts: Date.parse(date + "T23:59:59.000Z"),
+      id: "balance-trade-" + trade.id,
+      ts: millis(trade.closeTime),
       balance: running,
-      pnl: item.pnl,
-      trades: item.trades,
-      date,
-      kind: "daily-closed-trades",
+      pnl,
+      ticket: trade.ticket ?? trade.id,
+      symbol: trade.symbol ?? "",
+      kind: "closed-trade",
     });
-  });
-  if (currentBalance !== null) {
-    points.push({ id: "balance-current", ts: now, balance: currentBalance, kind: "current-balance-anchor" });
   }
   return points;
 }
@@ -562,7 +562,7 @@ export default function AccountDashboard() {
   const pendingOrders = listValue(account?.pendingOrders);
   const stats = calculateStats(data.history, account?.stats);
   const rangeMs = rangeDuration(curveRange);
-  const reconstructedBalanceCurve = buildBalanceCurve(data.dailyPnl, balance, numeric(account?.startingBalance), now);
+  const reconstructedBalanceCurve = buildBalanceCurve(data.history, balance, numeric(account?.startingBalance));
   const rangedCurve = rangeMs === null
     ? data.curve
     : data.curve.filter((point) => millis(point.ts) >= now - rangeMs);
@@ -738,10 +738,10 @@ export default function AccountDashboard() {
                 <div><span>PROFIT FACTOR</span><strong>{stats?.profitFactor === null || stats?.profitFactor === undefined ? "—" : stats.profitFactor === Number.POSITIVE_INFINITY ? "∞" : formatNumber(numeric(stats.profitFactor), 2)}</strong></div>
                 <div><span>CLOSED TRADES</span><strong>{formatNumber(numeric(stats?.trades ?? stats?.totalTrades), 0)}</strong></div>
               </div>
-              <span className={styles.sourceNote}>Balance curve direkonstruksi dari akumulasi net P/L closed trade harian dan disejajarkan ke balance terkini. Deposit, withdrawal, credit, atau koreksi saldo yang tidak tercatat sebagai closed trade dapat mengubah bentuk historis kurva.</span>
+              <span className={styles.sourceNote}>Balance curve dihitung ulang dari setiap closed trade, berurutan dari transaksi pertama sampai transaksi terakhir. Setiap net profit menaikkan kurva dan setiap net loss menurunkannya.</span>
               <span className={styles.sourceNote}>Equity curve memakai snapshot MT5 aktual untuk menampilkan perubahan floating P/L; keduanya memakai sumbu waktu yang sama.</span>
               {stats?._source === "history" ? (
-                <span className={styles.sourceNote}>Statistik closed trade dihitung dari maksimal 4.000 record terbaru; rekonstruksi kurva balance memakai agregat histori terpisah.</span>
+                <span className={styles.sourceNote}>Statistik dan balance curve menggunakan histori transaksi yang dimuat dari ledger akun.</span>
               ) : (
                 <span className={styles.sourceNote}>History kosong; statistik memakai snapshot account.stats jika tersedia.</span>
               )}
