@@ -6,7 +6,7 @@ const FRAMES = ["1", "5", "15", "30", "60", "240"];
 const FRAME_LABELS: Record<string, string> = { "1":"M1", "5":"M5", "15":"M15", "30":"M30", "60":"H1", "240":"H4" };
 const SECTIONS = [
   ["overview","Market Overview"],["chart","Multi-Timeframe Chart"],["multi","Multi-Pair"],
-  ["drawing","Drawing Tools"],["macro","Macro Radar"],["news","News & Calendar"],
+["macro","Macro Radar"],["news","News & Calendar"],
   ["heatmap","Market Heatmaps"],["history","Historical Gold"],["trend","Trend Log"],
   ["sessions","Market Sessions"],["ai","AI Assistant"],
 ] as const;
@@ -261,23 +261,18 @@ export default function TerminalChartWorkspace() {
         <div style={{marginTop:9,display:"flex",justifyContent:"flex-end"}}><button className="tc-btn" disabled={slots.length>=6} onClick={()=>setSlots(old=>[...old,"OANDA:XAUUSD"])}>+ Tambah chart ({slots.length}/6)</button></div>
       </section>
 
-      <section className="tc-section" id="tc-drawing">
-        <SectionTitle index="04" title="Drawing Tools" sub="Gunakan toolbar drawing pada chart utama untuk menandai struktur dan level harga."/>
-        <div className="tc-grid-2"><div className="tc-panel" style={{padding:15}}><b style={{fontSize:12}}>Toolkit analisis chart</b><p className="tc-muted">Drawing toolbar berada di sisi kiri chart utama. Simpan layout dan drawing melalui fitur akun TradingView Anda agar tetap tersedia lintas sesi.</p><div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:12}}>{["Trendline","Horizontal line","Fibonacci retracement","Rectangle / zone","Long position","Short position","Text & note"].map(x=><span key={x} className="tc-btn" style={{cursor:"default"}}>{x}</span>)}</div></div><div className="tc-panel" style={{padding:15}}><b style={{fontSize:12}}>Workflow analisis</b><p className="tc-muted">1. Pilih instrumen dan timeframe. 2. Tandai struktur harga dan area penting. 3. Bandingkan konteks timeframe lebih tinggi. 4. Simpan layout pada akun chart provider.</p><p className="tc-muted">Catatan: akses dan penyimpanan drawing mengikuti kemampuan akun TradingView yang digunakan.</p></div></div>
-      </section>
-
       <section className="tc-section" id="tc-macro">
-        <SectionTitle index="05" title="Macro Radar" sub="Pantau aset makro yang sering menjadi konteks pergerakan emas dan pasar global."/>
+        <SectionTitle index="04" title="Macro Radar" sub="Pantau aset makro yang sering menjadi konteks pergerakan emas dan pasar global."/>
         <div className="tc-macro-grid">{[["CAPITALCOM:DXY","DXY · US Dollar Index"],["OANDA:USB10YUSD","US 10Y Treasury Yield"],["OANDA:WTICOUSD","WTI Crude Oil"],["OANDA:SPX500USD","S&P 500"]].map(([s,label])=><div className="tc-panel tc-macro" key={s}><div className="tc-panel-head"><span>{label}</span><small>Daily · TradingView</small></div><TradingViewChart symbol={s} interval="D" compact/></div>)}</div>
       </section>
 
       <section className="tc-section" id="tc-news">
-        <SectionTitle index="06" title="News & Economic Calendar" sub="Berita pasar dan agenda ekonomi global dalam dua panel terpisah."/>
+        <SectionTitle index="05" title="News & Economic Calendar" sub="Berita pasar dan agenda ekonomi global dalam dua panel terpisah."/>
         <div className="tc-heat-grid"><div className="tc-panel"><div className="tc-panel-head">GLOBAL MARKET NEWS <small>TradingView · Market timeline</small></div><TradingViewWidget script="embed-widget-timeline.js" height={540} config={{feedMode:"all_symbols",isTransparent:true,displayMode:"adaptive",width:"100%",height:"100%",colorTheme:"dark",locale:"en",noSuggest:true,dateRange:"12m"}}/></div><div className="tc-panel"><div className="tc-panel-head">ECONOMIC CALENDAR <small>TradingView · Events</small></div><TradingViewWidget script="embed-widget-events.js" height={540} config={{colorTheme:"dark",isTransparent:true,locale:"en",countryFilter:"us,eu,id,jp,gb,cn",importanceFilter:"-1,0,1",width:"100%",height:"100%"}}/></div></div>
       </section>
 
       <section className="tc-section" id="tc-heatmap">
-        <SectionTitle index="07" title="Market Heatmaps" sub="Bandingkan kekuatan pasar saham, crypto, dan mata uang."/>
+        <SectionTitle index="06" title="Market Heatmaps" sub="Bandingkan kekuatan pasar saham, crypto, dan mata uang."/>
         <div className="tc-heat-grid">
           <div className="tc-panel"><div className="tc-panel-head">S&amp;P 500 · US EQUITIES <small>Market cap / sector</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={430} config={{dataSource:"SPX500",blockSize:"market_cap_basic",blockColor:"change",grouping:"sector",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
           <div className="tc-panel"><div className="tc-panel-head">CRYPTO ASSETS <small>Market cap / 24h change</small></div><TradingViewWidget script="embed-widget-crypto-coins-heatmap.js" height={430} config={{dataSource:"Crypto",blockSize:"market_cap_calc",blockColor:"24h_close_change|5",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
@@ -289,22 +284,22 @@ export default function TerminalChartWorkspace() {
       </section>
 
       <section className="tc-section" id="tc-history">
-        <SectionTitle index="08" title="Historical Gold Chart" sub="Telusuri riwayat XAUUSD dengan pilihan rentang waktu dan timeframe."/>
+        <SectionTitle index="07" title="Historical Gold Chart" sub="Telusuri riwayat XAUUSD dengan pilihan rentang waktu dan timeframe."/>
         <div className="tc-panel"><div className="tc-toolbar"><b style={{fontSize:11}}>XAUUSD · OANDA</b><select className="tc-select" value={historyRange} onChange={e=>setHistoryRange(e.target.value)}><option value="1M">1 Month</option><option value="3M">3 Months</option><option value="6M">6 Months</option><option value="12M">1 Year</option><option value="60M">5 Years</option><option value="ALL">All available</option></select><span className="tc-muted" style={{marginLeft:"auto"}}>Timeframe {FRAME_LABELS[frame]}</span></div><div className="tc-chart-wrap"><TradingViewChart symbol="OANDA:XAUUSD" interval={frame} range={historyRange}/></div></div>
       </section>
 
       <section className="tc-section" id="tc-trend">
-        <SectionTitle index="09" title="Trend Log" sub="Simpan konteks tren, level penting, dan skenario pasar secara pribadi pada perangkat ini."/>
+        <SectionTitle index="08" title="Trend Log" sub="Simpan konteks tren, level penting, dan skenario pasar secara pribadi pada perangkat ini."/>
         <div className="tc-panel" style={{padding:14}}><textarea className="tc-textarea" value={notes} onChange={e=>{setNotes(e.target.value);setSavedNotes("");}} placeholder="Contoh: XAUUSD H4 masih bullish di atas protected low. Perhatikan reaksi harga di area resistance..."/><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:9}}><span className="tc-muted">{savedNotes || "Catatan tersimpan secara lokal di browser ini."}</span><button className="tc-btn on" onClick={saveNotes}>Simpan Trend Log</button></div></div>
       </section>
 
       <section className="tc-section" id="tc-sessions">
-        <SectionTitle index="10" title="Market Session Clock" sub="Jam lokal dan indikator sesi berdasarkan zona waktu masing-masing pusat pasar."/>
+        <SectionTitle index="09" title="Market Session Clock" sub="Jam lokal dan indikator sesi berdasarkan zona waktu masing-masing pusat pasar."/>
         <div className="tc-session-grid">{sessionTimes.map(s=><div className="tc-session" key={s.name}><b>{s.name}</b><strong>{s.time}</strong><span className={"tc-status "+(s.open?"open":"")}>{s.open?"SESSION OPEN":"SESSION CLOSED"}</span></div>)}</div>
       </section>
 
       <section className="tc-section" id="tc-ai">
-        <SectionTitle index="11" title="AI Assistant" sub="Panel kesiapan integrasi asisten analisis pasar berbasis AI."/>
+        <SectionTitle index="10" title="AI Assistant" sub="Panel kesiapan integrasi asisten analisis pasar berbasis AI."/>
         <div className="tc-panel" style={{padding:16,display:"grid",gap:12}}><div className="tc-ai-state">AI ENGINE NOT CONNECTED</div><div className="tc-ai-line">Belum ada endpoint AI khusus yang terhubung ke Terminal Chart. Endpoint <code>/api/chat</code> yang tersedia di repository adalah fitur Live Chat dengan admin, bukan mesin AI. Karena itu, kolom prompt dinonaktifkan sementara agar tidak memberi kesan analisis AI sudah berjalan.</div><div className="tc-muted">Agar fitur ini aktif, diperlukan provider/model AI, konfigurasi API key di server, endpoint khusus dengan autentikasi dan batas penggunaan. API key tidak boleh ditanam di browser.</div></div>
       </section>
     </main>
