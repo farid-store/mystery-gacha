@@ -177,7 +177,7 @@ export async function GET(
     }
 
     const accountSnapshot = await accountRef.get();
-    const currentAccount = accountSnapshot.exists ? accountSnapshot.data() : {};
+    const currentAccount = (accountSnapshot.exists ? accountSnapshot.data() : {}) as Record<string, any>;
     const balanceMeta = {
       source: balanceSource,
       totalHistory,
