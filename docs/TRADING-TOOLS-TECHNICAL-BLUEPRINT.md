@@ -1752,3 +1752,59 @@ Source-visible Terminal Chart architecture, widget inventory, symbol/timeframe c
 - html2canvas availability, canvas taint/CORS, blob creation, image-input handoff and AI image analysis.
 - API base override values (default/self/custom), session route, CSP and iframe origin behavior.
 
+
+
+## 46. Cross-tool integration, routing, access and shared runtime audit
+
+### 46.1 Module registry and route map
+- `src/terminal/meta.ts` is the module registry consumed by the Terminal Hub and server-side terminal-page route. Registry keys include `terminal`, `backtest`, `qdom`, and account-tool aliases.
+- `src/terminal/pages.ts` maps the four HTML payloads: `terminal`, `backtest`, `qdom`, and `akun`. Account aliases resolve to the same `akun` HTML payload through `pageKey: "akun"`; they are not separate independently implemented HTML applications.
+- `src/app/terminal/page.tsx` renders the module catalogue and obtains the effective level/minimum levels from `/api/member/tool-access`. It requests a Firebase ID token, posts it to `/api/session` to set `gb_session`, then navigates to `getModuleHref(mod)`.
+- `src/app/t/[name]/page.tsx` validates the module slug and renders `TerminalFrame`. `src/components/TerminalFrame.tsx` embeds `/api/terminal-page/{name}` in an iframe.
+- `src/app/api/terminal-page/[name]/route.ts` is the server delivery boundary. It resolves the registry entry and HTML payload, validates session and module access, then applies presentation-only workspace CSS/injections and returns private no-store HTML.
+- The page route's module validation, registry mapping and HTML delivery are distinct from the separate membership page's catalogue display. Hiding a card in the hub is not the security boundary; the API route performs the actual access check.
+
+### 46.2 Membership and authorization flow
+- Hub access metadata is read from Firestore `siteSettings/tradingTools.minLevels`; invalid/missing configured levels fall back to each module's `meta.ts` `minLevel`.
+- The hub reads the user's effective level from `users/{uid}.level` and applies `levelExpiresAt` expiry. Its fallback to `/api/member/me` is for restoring the displayed level if tool-access configuration fails; the protected HTML route still independently verifies the session and current access.
+- `POST /api/session` verifies the Firebase ID token and creates an HttpOnly, Secure, SameSite=Lax `gb_session` cookie with a five-day max age. `DELETE` clears it.
+- The HTML route verifies `gb_session` with Firebase Admin, loads configured module minimum level, and independently checks effective membership. Super-admin bypass is conditional on the `gb_viewas` cookie when it is one of member/verified/vip; otherwise admin receives full access.
+- Owner-only Account Dashboard control view is additionally gated: Trade Management's `control` view is filtered out unless the requester is super-admin and not in member/verified/vip view-as mode. Do not treat the general verified-level tool access as permission to operate owner controls.
+- Runtime tests still required for expired/invalid session, expired membership, settings overrides, super-admin and view-as combinations, and owner-control denial.
+
+### 46.3 Shared Account Dashboard runtime and alias model
+- The Account Dashboard, Market Analysis, Trade Management, Performance, Risk & Compliance, Signal Center, Trading Journal, Account Manager, Command Intelligence, Share Center, and News registry entries point to the same `akun` payload.
+- The server route filters visible tabs/views based on each alias's `views` list and activates the first permitted view. This is a scoped presentation of one runtime, not separate data engines.
+- Existing DOM is intentionally retained when hiding views because shared listeners/runtime/data dependencies may refer to it. Future redesign must preserve the runtime's required DOM IDs, data attributes, events and initialization sequence unless a separately approved refactor maps those dependencies.
+- Shared runtime means one correction to the `akun` source can affect multiple aliases. Visual isolation is applied at delivery time; it does not imply independent state or database boundaries.
+- QDOM and Backtest have their own HTML payloads and are not Account Dashboard aliases. Terminal Chart is its own payload and additionally hosts its inner chart iframe.
+
+### 46.4 API base and cross-repository dependency
+- The terminal-page route defines the legacy API base `https://funded-journey-nu.vercel.app`. Optional `TERMINAL_API_BASE` replacement changes only the exact embedded fallback pattern `get('api') || '<legacy-base>'`; it does not rewrite every absolute URL or the relative `/api/gemini` route inside Terminal Chart.
+- Empty environment value preserves the legacy endpoint; `self` replaces the matching legacy base with an empty same-origin base; a custom URL replaces only matching occurrences.
+- This establishes a runtime dependency on the Funded Journey deployment for terminal API calls under the default configuration. The Funded Journey repository/deployment is a read-only dependency for this audit and must not be modified as part of the Mystery Gacha work.
+- Source inspection alone does not establish that the external endpoint is reachable, compatible, healthy, or currently serving the expected EA/webhook schema. Confirm with a later controlled integration test and sanitized response evidence.
+
+### 46.5 Theme, navigation and nested iframe boundaries
+- `TerminalFrame` is the outer site iframe. Terminal Chart contains an additional inner `terminalFrame` iframe and the server route injects a load listener to apply editorial CSS to its same-origin document.
+- The terminal page route injects shared workspace navigation/presentation CSS and tool-specific styling into the HTML response. These are delivery-layer presentation changes; do not mistake them for the underlying tool's original runtime logic.
+- Account aliases share the parent Account Dashboard HTML/runtime but hide the global HUD/strips and unselected views through CSS scoping. QDOM, Backtest and Terminal Chart receive separate focused-tool polish.
+- Theme synchronization and nested-frame reload behavior must be tested after all documentation is finished, especially whether child iframe state, chart embeds and AI chat survive theme changes/reloads.
+
+### 46.6 Data ownership and dependency boundaries
+- Account aliases consume the Account Dashboard's existing account/Firestore/EA runtime; they do not create separate account stores per alias.
+- QDOM has its own market-data and local configuration/runtime; it can reference account context for planning but remains a separate market-analysis engine.
+- Backtest Lab uses its own imported/historical market data and local simulation state; do not equate its simulated trades with MT5 account history or live account writes.
+- Terminal Chart combines third-party TradingView embeds, local historical chart data, and optional parent `__FXAI` account context. Its external widget/feed data is not the same source as QDOM's Binance stream or the Account Dashboard's MT5/Firestore account state.
+- Share/recap surfaces may consume Account Dashboard history/analytics, but generated share artifacts are presentation/export outputs, not authoritative MT5 records.
+- These boundaries must be preserved during redesign: shared navigation and visual language do not imply shared data source, identical freshness, or interchangeable calculation semantics.
+
+### 46.7 Static integration audit completion and deferred verification
+The source-visible module registry, page mapping, hub access metadata, session-cookie creation, server-side module authorization, view filtering, shared Account Dashboard alias model, legacy API-base replacement and nested iframe presentation layer are documented. The following remain unverified until final testing:
+- End-to-end sign-in, session creation, refresh, expiry and sign-out across hub and iframe route.
+- All role/minimum-level permutations including admin View As and owner-only control gating.
+- Actual deployment value of `TERMINAL_API_BASE`, endpoint reachability and response compatibility with EA/webhook data.
+- Cross-tool account selection/data freshness consistency and whether any tool unintentionally writes to account records.
+- Parent/child iframe navigation, CSP, same-origin behavior, theme propagation, reload and mobile layout.
+- Real provider availability (Binance, TradingView, Gemini, Firebase, external API) and rate-limit/failure handling.
+- No runtime, browser, database, or live-provider tests are claimed by this static audit.
