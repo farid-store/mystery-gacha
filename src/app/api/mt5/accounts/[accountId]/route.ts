@@ -44,36 +44,55 @@ export async function GET(
       accountRef.collection("commands").orderBy("createdAt", "desc").limit(15).get(),
     ]);
 
-    // Read the account's equity history from its earliest stored point, not
-    // only the latest 1,000 points. Keep the response chart-friendly by
-    // downsampling after reading, while exposing whether the scan was complete.
-    const EQUITY_PAGE_SIZE = 1000;
-    const EQUITY_SCAN_LIMIT = 50000;
-    const allCurvePoints: Array<Record<string, any>> = [];
-    let curveCursor: any = null;
-    let curveComplete = true;
+    const equityRef = accountRef.collection("equityCurve");
+    const part = requestUrl.searchParams.get("part");
 
-    while (allCurvePoints.length < EQUITY_SCAN_LIMIT) {
-      let query = accountRef.collection("equityCurve").orderBy("ts", "asc").limit(
-        Math.min(EQUITY_PAGE_SIZE, EQUITY_SCAN_LIMIT - allCurvePoints.length)
+    // Routine refreshes only fetch the newest points. The client merges these
+    // into its cached lifetime series, avoiding a full-history scan every poll.
+    if (part === "incremental") {
+      const recentCurve = await equityRef.orderBy("ts", "asc").limitToLast(1000).get();
+      return NextResponse.json(
+        {
+          history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
+          curve: recentCurve.docs.map((item) => ({ id: item.id, ...item.data() })),
+          curveMeta: { incremental: true },
+          commands: commands.docs.map((item) => ({ id: item.id, ...item.data() })),
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
       );
-      if (curveCursor) query = query.startAfter(curveCursor);
-      const page = await query.get();
-      if (page.empty) break;
-
-      page.docs.forEach((item) => allCurvePoints.push({ id: item.id, ...item.data() }));
-      curveCursor = page.docs[page.docs.length - 1];
-
-      if (page.size < EQUITY_PAGE_SIZE) break;
     }
 
-    if (allCurvePoints.length >= EQUITY_SCAN_LIMIT && curveCursor) {
-      const nextPage = await accountRef.collection("equityCurve")
-        .orderBy("ts", "asc")
-        .startAfter(curveCursor)
-        .limit(1)
-        .get();
-      curveComplete = nextPage.empty;
+    // Initial lifetime scan: read all points up to 50k. For exceptionally
+    // long histories, retain the true first point and newest 49,999 points.
+    const EQUITY_PAGE_SIZE = 1000;
+    const EQUITY_SCAN_LIMIT = 50000;
+    const totalCountSnapshot = await equityRef.count().get();
+    const totalCount = Number(totalCountSnapshot.data().count || 0);
+    let allCurvePoints: Array<Record<string, any>> = [];
+    let curveComplete = totalCount <= EQUITY_SCAN_LIMIT;
+
+    if (totalCount > EQUITY_SCAN_LIMIT) {
+      const [firstPoint, latestPoints] = await Promise.all([
+        equityRef.orderBy("ts", "asc").limit(1).get(),
+        equityRef.orderBy("ts", "desc").limit(EQUITY_SCAN_LIMIT - 1).get(),
+      ]);
+      const unique = new Map<string, Record<string, any>>();
+      firstPoint.docs.forEach((item) => unique.set(item.id, { id: item.id, ...item.data() }));
+      latestPoints.docs.forEach((item) => unique.set(item.id, { id: item.id, ...item.data() }));
+      allCurvePoints = [...unique.values()].sort((a, b) => Number(a.ts) - Number(b.ts));
+    } else {
+      let curveCursor: any = null;
+      while (allCurvePoints.length < totalCount) {
+        let query = equityRef.orderBy("ts", "asc").limit(
+          Math.min(EQUITY_PAGE_SIZE, totalCount - allCurvePoints.length)
+        );
+        if (curveCursor) query = query.startAfter(curveCursor);
+        const page = await query.get();
+        if (page.empty) break;
+        page.docs.forEach((item) => allCurvePoints.push({ id: item.id, ...item.data() }));
+        curveCursor = page.docs[page.docs.length - 1];
+        if (page.size < EQUITY_PAGE_SIZE) break;
+      }
     }
 
     const MAX_CHART_POINTS = 1200;
@@ -89,7 +108,7 @@ export async function GET(
         history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
         curve,
         curveMeta: {
-          totalPointsScanned: allCurvePoints.length,
+          totalPointsScanned: totalCount,
           chartPoints: curve.length,
           complete: curveComplete,
           firstTs: allCurvePoints.length ? allCurvePoints[0].ts : null,
