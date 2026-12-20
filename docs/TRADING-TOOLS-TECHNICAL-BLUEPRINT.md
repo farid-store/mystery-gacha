@@ -752,3 +752,87 @@ Walaupun semua submenu sudah terdaftar dan sebagian besar alur utamanya sudah di
 - route API AI yang dipanggil client ditemukan atau dipastikan memang tidak ada di branch;
 - seluruh Firestore security rules/indexes dan runtime states diuji read-only;
 - acceptance tests disusun untuk semua modul dan submenu, desktop/mobile, akses member/verified/VIP/admin, data kosong/stale/offline dan permission denied.
+
+
+## 29. Backtest Lab — formula lanjutan yang diverifikasi
+
+### 29.1 Mark-to-market dan margin
+- Floating P/L per posisi = arah × (mark − entry) × lots × contract. Mark BUY menggunakan close candle; SELL menggunakan close + spread.
+- Equity = balance + jumlah floating P/L.
+- Used margin = jumlah marginPerLot(mark) × lots pada seluruh posisi.
+- Margin limit = (equity atau balance sesuai `marginBase`) × `marginPct` / 100.
+- Formula rinci `marginPerLot()` memanggil helper instrumen dan leverage; perlu validasi per instrumen karena contract/leverage berbeda. Jangan menyederhanakan seluruh simbol menjadi satu ukuran contract.
+- P/L close gross = arah × (exit − entry) × lots × contract; commission dikurangi sebagai `comm × lots`; net ditambahkan ke balance.
+- R multiple = net P/L / (|entry − SL awal| × lots × contract). Jika tidak ada SL awal, R adalah null.
+- MFE/MAE dicatat sebagai jarak harga dari entry, belum dikalikan lot/contract.
+
+### 29.2 Eksekusi dan bracket
+- Market BUY masuk pada close + spread; market SELL pada close.
+- Pending classification membedakan limit/stop relatif terhadap bid/ask dan `band() = max(spread × 1.2, 2 ticks)`; order yang terlalu dekat market ditolak.
+- Auto SL distance = input Auto SL bila positif, selain itu ATR(14), minimum 5 ticks.
+- RR preset menghitung TP = entry ± |entry − SL| × RR. Jika custom, TP tidak dihitung otomatis oleh helper RR.
+- Pending order yang fill tetap diperiksa margin. Fill dan SL/TP pada candle yang sama menggunakan urutan konservatif: SL lebih dahulu; TP pada limit perlu candle close melewati TP.
+- Posisi yang telah terbuka sebelum candle berjalan: bila SL dan TP sama-sama tersentuh, SL menang. Gap open diperhitungkan dengan harga exit konservatif melalui min/max antara level dan open.
+- Reversal posisi, drag level, manual close, cancel pending, and close-all mengubah state lokal simulasi dan disimpan ke IndexedDB, bukan dikirim ke broker.
+
+### 29.3 Max Floating Loss
+- Risiko posisi = |entry − SL| × lots × contract.
+- Batas efektif = initial balance (atau cfg.balance fallback) × (Max FL% − buffer%) / 100.
+- Order dengan SL yang risikonya melebihi batas ditolak; posisi tanpa SL boleh dibuka tetapi diberi grace timer (default 30 detik; konfigurasi dibatasi 5–600 detik), kemudian ditutup otomatis jika SL belum dipasang.
+- Ketika tab background menyebabkan timer tick gap lebih dari 2.5 detik, gap tersebut ditambahkan ke timer agar grace period tidak habis saat tab tidak aktif.
+- SL yang digeser ke sisi profit/BE lolos batas risiko; SL yang memperbesar risiko diperiksa kembali.
+
+### 29.4 Drawdown dan prop rules
+- Peak equity diperbarui dari equity mark-to-market; max DD = peak equity − current equity; max DD% = DD / peak × 100.
+- Balance peak dicatat terpisah.
+- Daily loss = dayStartEq − current equity. Pergantian hari mengikuti tanggal UTC dari timestamp candle.
+- Overall allowance = initial × overall%. Static floor = initial − allowance. Trailing floor = selected peak (equity peak atau balance peak) − allowance.
+- Jika breach dan stop-on-breach aktif, semua posisi ditutup pada mark, pending dihapus, breach disimpan dan replay dijeda.
+- Rule breach dideduplikasi per tipe dan tanggal UTC.
+
+### 29.5 Replay dan persistence
+- Replay multi-timeframe mengagregasi candle base ke timeframe terpilih. Candle berjalan hanya dihitung sampai cursor aktif, mencegah look-ahead dari candle base berikutnya.
+- Step dan play memproses candle berurutan; rewind memulihkan checkpoint transaksi/equity/rules hingga batas 1200 checkpoint.
+- Local IndexedDB `ffx_bt` object store `kv` menyimpan sesi terakhir key `last` dengan version 1; debounce write 1500 ms. Auto cloud save dijalankan tidak otomatis dari persist path (pemanggilan scheduleCloudSave dikomentari).
+- Cloud snapshot v2 adalah fitur save/restore terpisah; jangan menganggap semua perubahan lokal otomatis tersinkron cloud.
+
+## 30. Quantum DOM — feed lifecycle dan key inventory
+
+### 30.1 Feed lifecycle dan fallback cadence
+- Kline initial load: mobile-lite 600; Futures 1500; Spot 1000.
+- Depth initial/refresh: mobile-lite 500 level; lainnya 1000. Refresh dijalankan oleh heartbeat utama bila umur depth >4 detik mobile-lite atau >2.5 detik desktop.
+- Heartbeat utama berjalan tiap 1 detik. Jika WebSocket tidak ada atau pesan terakhir >20 detik, dan percobaan WS sebelumnya >6 detik, koneksi dibuka ulang.
+- Bila aggTrade WS tidak diterima selama >5 detik, REST aggTrades dipanggil dengan jeda minimal 2 detik. Bila kline WS tidak diterima selama >6 detik, REST klines limit 2 dipanggil dengan jeda minimal 3 detik.
+- HTF klines dimuat ulang bila sudah >120 detik. Setiap HTF yang aktif meminta maksimal 500 candle.
+- Kline analisis diproses ulang jika candle baru/close terdeteksi atau pada setiap tick heartbeat ketiga. Analisis zona memakai candle terakhir yang sudah close.
+- Liquidity Map refresh minimal 60 detik saat fitur aktif. Calendar/news memiliki tick terpisah.
+- WebSocket combined stream memakai kline + aggTrade. Duplicate aggTrade ID diabaikan; flow disimpan rolling 5 menit.
+- Pergantian symbol/host menutup WS lama dan token request mencegah respons lama menimpa simbol baru.
+
+### 30.2 Storage keys yang ditemukan
+Key literal yang ditemukan pada QDOM runtime (sebagian berupa setting umum dan subpanel):
+`qd_log`, `qd_tf`, `qd_mode`, `qd_alon`, `qd_alsnd`, `qd_alntf`, `qd_aldist`, `qd_n`, `qd_lot`, `qd_lots`, `qd_thm`, `qd_frmode`, `qd_src`, `qd_om`, `qd_ov`, `qd_ou`, `qd_view`, `qd_sym`, `qd_syms`, `qd_fav`, `qd_plbal`, `qd_plentry`, `qd_nwimp`, `qd_nwccy`, `qd_nwdamp`, `qd_pdf`, `qd_crint`, `qd_crsrc`, `qd_crcount`, `qd_brkalert`, `qd_lqopen`, `qd_lqwin`, `qd_lqrng`, `qd_lqcon`, `qd_whbasis`, `qd_presaved`, `qd_scalp`, `qd_scalpprev`, `qd_anaacc`.
+- Feature layer flags: `qd_fxliq`, `qd_fxcvd`, `qd_fxpd`, `qd_fxheat`, `qd_fxplan`, `qd_fxnews`.
+- Advanced signal panel separately uses `qs_min`, `qs_notif`, `qs_snd`, `qs_lay`, `qs_preset`, `qs_fv`, `qs_ev`.
+- Some keys may be read through key maps/helpers rather than literal direct calls; this list is source-scan inventory, not a guarantee no dynamically composed key exists.
+
+### 30.3 Confirmed formula fragments
+- ATR(14) uses true range max(high-low, |high-prevClose|, |low-prevClose|), initial simple average then Wilder smoothing.
+- Supply/demand detector rejects source candles with range >1.5 ATR; impulse is measured by the next three closes relative to source body and classified against configured ATR thresholds. Zone width is clamped to 0.2–1.3 ATR.
+- Liquidity pools cluster up to last 60 swing highs/lows within `eqTol × ATR`; cluster requires at least two touches. First subsequent breach is classified sweep if close returns through level, otherwise broken/tembus. Sweep reaction is measured over next five bars in ATR units.
+- CVD = cumulative sum of (2 × taker-buy-volume − total-volume). Divergence compares last two swing highs/lows and requires price extension >0.05 ATR with opposite CVD direction.
+- Absorption scan considers recent bars with range ≤1.2 ATR and volume ratio above configured threshold, then tests imbalance/price response.
+- Buyer strength combines DOM bid/ask quantity inside radius max(1.5 ATR, 0.05% price) at 40%, taker-buy share over last 20 candles at 30%, and aggTrade buy share over rolling five minutes at 30%. Missing component weights are renormalized; default neutral 50 if none.
+- Trend direction switches only after buyer strength reaches ≥55 or ≤45 and a 20-second hold has elapsed; EMA and HH/LL structure modes use their own direction rule.
+- Liquidity Map constructs long/short liquidation estimates from OI changes, leverage tiers, taker-buy ratio and price bins. If OI feed unavailable, synthetic OI proxy uses recurrence `max(0, previous × 0.996 + 0.08 × candle quote volume)`; this must be labeled proxy, never exchange OI.
+- FVG/structure scanner uses pivot lengths 2 and 5, sweep when wick breaks pivot and same candle closes back across it, and three-candle gap threshold `minFvg × ATR`. It scores/filters setups with trend, breakout, equal-level and other configured filters.
+
+### 30.4 Remaining formula limits
+- Full parameter defaults and formula branches for scanner scoring, whale distribution, wave/tape aggregation, heatmap walls, plan risk/margin, news damping, and Monte Carlo auxiliary module remain to be documented separately. Do not represent all QDOM analytics as complete from the formula fragments above.
+
+## 31. API and security inventory — Trading Tools scope
+
+- Repository tree audit menemukan `src/app/api/terminal-page/[name]/route.ts`, `src/app/api/member/vip-indicator/route.ts`, `src/app/api/admin/trading-tools/route.ts`, dan `src/app/api/webhooks/mt5-signal/route.ts` sebagai route yang berhubungan langsung dengan akses/terminal/integrasi trading.
+- Client Terminal Chart memanggil `/api/gemini`, tetapi route dengan path tersebut tidak ditemukan pada tree `src/app/api` branch main yang diperiksa. Bisa jadi endpoint berasal dari rewrite/deployment eksternal atau memang tidak tersedia; harus diverifikasi lewat config/deployment sebelum UI mengandalkan endpoint tersebut.
+- Tidak ditemukan file `firestore.rules` atau `firestore.indexes.json` pada tree root yang diperiksa. Rules/indexes mungkin dikelola di Firebase Console atau repo lain. Tidak boleh diasumsikan rules default.
+- File `funded-journey` tetap hanya referensi baca. Tidak ada perubahan pada repository tersebut.
