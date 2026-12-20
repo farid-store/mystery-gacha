@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { mt5SourceDb } from "@/lib/firebase/mt5-source-admin";
-import { verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
+import { getVerifiedMt5AccountIds, verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ accountId: string }> }
 ) {
   const access = await verifyMt5ApiAccess();
@@ -14,14 +14,21 @@ export async function GET(
   }
 
   const { accountId } = await context.params;
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(accountId)) {
+  if (!/^[A-Za-z0-9._-]{1,128}$/.test(accountId)) {
     return NextResponse.json({ error: "invalid_account_id" }, { status: 400 });
   }
 
   try {
+    if (!access.isAdmin) {
+      const allowedIds = await getVerifiedMt5AccountIds(access.uid);
+      if (!allowedIds.includes(accountId)) {
+        return NextResponse.json({ error: "forbidden" }, { status: 403 });
+      }
+    }
+
     const db = mt5SourceDb();
     const accountRef = db.collection("accounts").doc(accountId);
-    const requestUrl = new URL(_request.url);
+    const requestUrl = new URL(request.url);
     const part = requestUrl.searchParams.get("part");
 
     if (part === "snapshot") {
