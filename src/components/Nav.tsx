@@ -27,7 +27,7 @@ const TABS: { href: string; label: string; icon: IconName; match: (p: string) =>
   { href: "/hiburan", label: "Rewards", icon: "gift", match: (p) => REWARD_PATHS.some((x) => p.startsWith(x)) },
   { href: "/partner", label: "Partner", icon: "link", match: (p) => p.startsWith("/partner") },
   { href: "/", label: "Home", icon: "home", match: (p) => p === "/" },
-  { href: "/terminal", label: "Alat", icon: "candles", match: (p) => p.startsWith("/terminal") || p.startsWith("/t/") },
+  { href: "/terminal", label: "Alat", icon: "candles", match: (p) => p.startsWith("/terminal") || p.startsWith("/t/") || p.startsWith("/account-dashboard") },
   { href: "/pdf-module", label: "E-Learning", icon: "book", match: (p) => p.startsWith("/pdf-module") },
   { href: "/member", label: "Akun", icon: "user", match: (p) => ACCOUNT_PATHS.some((x) => p.startsWith(x)) },
 ];
