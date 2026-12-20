@@ -608,6 +608,97 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   </style>`;
   output = output.replace("</head>", toolRedesign + "</head>");
 
+
+  // Global site navigation: mirrors the primary navigation used by the main website.
+  // This is presentation-only; the terminal HTML runtime, data requests and handlers stay untouched.
+  const globalSiteNav = `
+    <style id="gb-site-navigation">
+      .gb-site-header{position:sticky;top:0;z-index:120;width:100%;background:rgba(8,13,22,.96);border-bottom:1px solid rgba(148,163,184,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-family:"DM Sans",system-ui,sans-serif;color:#e9edf5}
+      .gb-site-header *,.gb-site-tabbar *{box-sizing:border-box}
+      .gb-site-header-inner{width:min(100% - 40px,1600px);height:66px;margin:0 auto;display:flex;align-items:center;gap:22px}
+      .gb-site-logo{display:flex;align-items:center;gap:10px;flex:0 0 auto;color:#edf1f7;text-decoration:none}
+      .gb-site-logo-mark{width:36px;height:36px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(145deg,#e7c36c,#a98237);color:#17130a;font-size:13px;font-weight:800;letter-spacing:.03em}
+      .gb-site-logo-copy{display:grid;gap:2px;line-height:1.05}
+      .gb-site-logo-copy strong{font-size:13px;font-weight:750;letter-spacing:.045em}
+      .gb-site-logo-copy small{font-size:10px;color:#8e9bb0;letter-spacing:.035em}
+      .gb-site-links{display:flex;align-items:center;gap:3px;min-width:0;flex:1}
+      .gb-site-links a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;border-radius:8px;color:#9aa8bc;text-decoration:none;font-size:12px;font-weight:600;white-space:nowrap;transition:color .16s,background .16s}
+      .gb-site-links a:hover{color:#edf1f7;background:rgba(148,163,184,.08)}
+      .gb-site-links a.on{color:#ead39d;background:rgba(214,177,95,.09);box-shadow:inset 0 -2px 0 #c8a45d}
+      .gb-site-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+      .gb-site-action{width:36px;height:36px;display:grid;place-items:center;border:1px solid rgba(148,163,184,.16);border-radius:9px;background:rgba(148,163,184,.045);color:#aab7c9;text-decoration:none}
+      .gb-site-action:hover{color:#ead39d;border-color:rgba(214,177,95,.35)}
+      .gb-site-action svg,.gb-site-tab svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+      .gb-site-tabbar{display:none}
+      /* Keep the workspace title bar and its sub-navigation directly below the site header. */
+      .app>.gbx-bar{top:66px!important}
+      .app>.layout>.nav{top:114px!important}
+      @media(max-width:900px){
+        .gb-site-header-inner{height:60px;width:calc(100% - 28px);gap:12px}
+        .gb-site-logo-mark{width:33px;height:33px}
+        .gb-site-logo-copy strong{font-size:12px}
+        .gb-site-links{display:none}
+        .gb-site-actions{gap:6px}
+        .gb-site-action{width:34px;height:34px}
+        .gb-site-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:125;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:6px 5px calc(6px + env(safe-area-inset-bottom));border-top:1px solid rgba(148,163,184,.16);background:rgba(8,13,22,.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-family:"DM Sans",system-ui,sans-serif}
+        .gb-site-tab{min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:8px;color:#8492a7;text-decoration:none;font-size:9px;font-weight:600;white-space:nowrap}
+        .gb-site-tab svg{width:19px;height:19px}
+        .gb-site-tab.on{color:#e3c477;background:rgba(214,177,95,.08)}
+        body{padding-bottom:calc(68px + env(safe-area-inset-bottom))!important}
+        .app>.gbx-bar{top:60px!important}
+        .app>.layout>.nav{top:102px!important}
+      }
+      @media(max-width:380px){
+        .gb-site-header-inner{width:calc(100% - 20px)}
+        .gb-site-logo-copy strong{font-size:11px}
+        .gb-site-logo-copy small{font-size:9px}
+        .gb-site-tab{font-size:8px}
+        .gb-site-tab svg{width:17px;height:17px}
+      }
+    </style>
+  `;
+  const globalSiteHeader = `
+    <header class="gb-site-header">
+      <div class="gb-site-header-inner">
+        <a class="gb-site-logo" href="/" aria-label="Golden Break Member Hub - Beranda">
+          <span class="gb-site-logo-mark" aria-hidden="true">GB</span>
+          <span class="gb-site-logo-copy"><strong>GOLDEN BREAK</strong><small>MEMBER HUB</small></span>
+        </a>
+        <nav class="gb-site-links" aria-label="Menu utama">
+          <a href="/">Beranda</a>
+          <a href="/terminal" class="on" aria-current="page">Alat Trading</a>
+          <a href="/partner">Partner</a>
+          <a href="/pdf-module">PDF Module</a>
+          <a href="/hiburan">Rewards</a>
+          <a href="/community">Community</a>
+          <a href="/support">Support</a>
+        </nav>
+        <div class="gb-site-actions">
+          <a class="gb-site-action" href="/notifications" aria-label="Notifikasi" title="Notifikasi">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          </a>
+          <a class="gb-site-action" href="/member" aria-label="Akun member" title="Akun member">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.2 3.1-5 7-5s6.3 1.8 7 5"/></svg>
+          </a>
+        </div>
+      </div>
+    </header>
+  `;
+  const globalSiteTabbar = `
+    <nav class="gb-site-tabbar" aria-label="Navigasi bawah">
+      <a class="gb-site-tab" href="/community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7" r="3.5"/><path d="M17 11a3.5 3.5 0 1 0-1-6.8M17 14h1a3 3 0 0 1 3 3v3"/></svg><span>Community</span></a>
+      <a class="gb-site-tab" href="/hiburan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 7v14"/><path d="M12 7H7.5a2.5 2.5 0 1 1 2.4-3.2C10.4 5.1 12 7 12 7Zm0 0h4.5a2.5 2.5 0 1 0-2.4-3.2C13.6 5.1 12 7 12 7Z"/></svg><span>Rewards</span></a>
+      <a class="gb-site-tab" href="/partner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2A5 5 0 0 0 12 4l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20l1.1-1.1"/></svg><span>Partner</span></a>
+      <a class="gb-site-tab" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+      <a class="gb-site-tab on" href="/terminal" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6m6 12V9m6 9V4m6 14v-7"/><path d="M1 18h22"/></svg><span>Alat</span></a>
+      <a class="gb-site-tab" href="/pdf-module"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span>E-Learning</span></a>
+      <a class="gb-site-tab" href="/member"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-3.3 3.1-5 7-5s6.3 1.7 7 5"/></svg><span>Akun</span></a>
+    </nav>
+  `;
+  output = output.replace("</head>", globalSiteNav + "</head>");
+  output = output.replace(/(<body\\b[^>]*>)/i, "$1" + globalSiteHeader);
+  output = output.replace("</body>", globalSiteTabbar + "</body>");
+
   return new Response(output, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
