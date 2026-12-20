@@ -8,7 +8,7 @@ import { LEVEL_RANK, type LevelKey } from "@/lib/brand";
 import { MODULES } from "@/terminal/meta";
 
 export type Mt5ApiAccess =
-  | { ok: true; uid: string }
+  | { ok: true; uid: string; isAdmin: boolean }
   | { ok: false; status: 401 | 403; error: string };
 
 export async function verifyMt5ApiAccess(): Promise<Mt5ApiAccess> {
@@ -39,7 +39,7 @@ export async function verifyMt5ApiAccess(): Promise<Mt5ApiAccess> {
         return { ok: false, status: 403, error: "forbidden" };
       }
     }
-    return { ok: true, uid: decoded.uid };
+    return { ok: true, uid: decoded.uid, isAdmin: true };
   }
 
   const member = await adminDb().collection("users").doc(decoded.uid).get();
@@ -47,5 +47,23 @@ export async function verifyMt5ApiAccess(): Promise<Mt5ApiAccess> {
     return { ok: false, status: 403, error: "forbidden" };
   }
 
-  return { ok: true, uid: decoded.uid };
+  return { ok: true, uid: decoded.uid, isAdmin: false };
+}
+
+/**
+ * The MT5 webhook writes accounts/{login}; the approved partner-verification
+ * record stores that same login in accountNo. Never infer ownership from a
+ * client-supplied account ID.
+ */
+export async function getVerifiedMt5AccountIds(uid: string): Promise<string[]> {
+  const snapshot = await adminDb()
+    .collection("ibSubmissions")
+    .where("userId", "==", uid)
+    .where("status", "==", "approved")
+    .limit(100)
+    .get();
+
+  return [...new Set(snapshot.docs
+    .map((doc) => String(doc.data().accountNo ?? "").trim())
+    .filter((accountNo) => /^[A-Za-z0-9._-]{4,32}$/.test(accountNo)))];
 }
