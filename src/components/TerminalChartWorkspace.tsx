@@ -11,6 +11,43 @@ const SECTIONS = [
   ["sessions","Market Sessions"],["ai","AI Assistant"],
 ] as const;
 
+function TradingViewAdvancedChart({ symbol, interval }: { symbol: string; interval: string }) {
+  const host = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = host.current;
+    if (!node) return;
+
+    const scriptSrc = "https://widgets.tradingview-widget.com/w/en/tv-advanced-chart.js";
+    if (!document.querySelector('script[data-tv-advanced-chart-module="true"]')) {
+      const moduleScript = document.createElement("script");
+      moduleScript.type = "module";
+      moduleScript.src = scriptSrc;
+      moduleScript.dataset.tvAdvancedChartModule = "true";
+      document.head.appendChild(moduleScript);
+    }
+
+    const chart = document.createElement("tv-advanced-chart");
+    chart.setAttribute("symbol", symbol);
+    chart.setAttribute("interval", interval);
+    chart.setAttribute("timezone", "Asia/Jakarta");
+    chart.setAttribute("theme", "dark");
+    chart.setAttribute("hide-volume", "");
+    chart.setAttribute("allow-symbol-change", "");
+    chart.setAttribute("show-drawing-toolbar", "");
+    chart.setAttribute("show-date-ranges", "");
+    chart.className = "tc-tv-advanced";
+    chart.style.width = "100%";
+    chart.style.height = "100%";
+    chart.style.display = "block";
+
+    node.replaceChildren(chart);
+    return () => { node.replaceChildren(); };
+  }, [symbol, interval]);
+
+  return <div ref={host} className="tc-tv-widget tc-tv-advanced-host" style={{ width: "100%", height: "100%" }} />;
+}
+
 function TradingViewChart({ symbol, interval, compact = false, range }: { symbol: string; interval: string; compact?: boolean; range?: string }) {
   return <TradingViewWidget
     key={symbol + ":" + interval + ":" + (compact ? "compact" : "full") + ":" + (range ?? "default")}
@@ -171,7 +208,7 @@ export default function TerminalChartWorkspace() {
         .tc-mtf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px}
         .tc-mtf-slot{height:300px;min-width:0}.tc-mtf-slot .tc-tv-widget{height:260px!important}
         .tc-provider-label{margin-left:auto}
-        .tc-chart-wrap{height:clamp(500px,68vh,680px);background:#0b111b;min-width:0}.tc-tv{display:block;width:100%;height:100%;border:0}.tc-tv-widget{display:block;overflow:hidden;min-width:0}.tc-tv-widget iframe{width:100%!important;max-width:100%!important;height:100%!important;border:0!important}
+        .tc-chart-wrap{height:clamp(500px,68vh,680px);background:#0b111b;min-width:0}.tc-tv-advanced-host{width:100%;height:100%;min-height:0}.tc-tv-advanced{display:block;width:100%;height:100%;min-height:0}.tc-tv{display:block;width:100%;height:100%;border:0}.tc-tv-widget{display:block;overflow:hidden;min-width:0}.tc-tv-widget iframe{width:100%!important;max-width:100%!important;height:100%!important;border:0!important}
         .tc-slot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
         .tc-slot{height:390px;min-width:0}.tc-slot select{max-width:min(240px,55%);min-width:0}
         .tc-macro-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tc-macro{height:260px}.tc-macro .tc-tv-widget{height:220px!important}
@@ -212,7 +249,7 @@ export default function TerminalChartWorkspace() {
             <span className="tc-muted tc-provider-label">TradingView · {chartMode==="multi"?"6 fixed timeframes":FRAME_LABELS[frame]}</span>
           </div>
           {chartMode==="single"
-            ? <div className="tc-chart-wrap"><TradingViewChart symbol={symbol} interval={frame}/></div>
+            ? <div className="tc-chart-wrap"><TradingViewAdvancedChart symbol={symbol} interval={frame}/></div>
             : <div className="tc-mtf-grid">{FRAMES.map(f=><div className="tc-panel tc-mtf-slot" key={f}><div className="tc-panel-head"><span>{symbol} · {FRAME_LABELS[f]}</span><small>Multi-timeframe</small></div><TradingViewChart symbol={symbol} interval={f} compact/></div>)}</div>}
         </div>
       </section>
