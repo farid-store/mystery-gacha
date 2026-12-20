@@ -1934,3 +1934,65 @@ The source-visible environment contract, Firebase initialization, push prerequis
 
 ### 48.8 Inventory completion status
 The route families, major data domains, shared server libraries, UI service components and high-impact security/economy invariants are now documented at source-inventory level. This section does not claim every route's full field-by-field schema has been transcribed. Routes unrelated to the four trading tools (community, gacha, PDF, support and admin operations) are included as application-level dependencies, not as instructions to redesign those systems in the current trading-tools phase. Runtime testing remains deferred.
+
+
+## 49. Detailed shared contracts: authentication, member, economy, gacha and notification
+
+### 49.1 Authentication contract
+- `requireUser(req)` accepts a Firebase ID token only from the `Authorization: Bearer <token>` header and verifies it through Firebase Admin Auth. Missing/invalid token returns 401.
+- `requireAdmin(req)` builds on `requireUser`; admin access requires verified email and membership in comma-separated `ADMIN_EMAILS`. Failure returns 403.
+- `requireSupportStaff(req)` permits super-admin or a user whose `users/{uid}.role` equals `moderator`. This is a separate role contract.
+- `handleError` passes through thrown Response objects; unexpected errors are logged server-side and returned as generic 500.
+- `apiFetch(user,path,init)` obtains a fresh client ID token and adds Bearer authorization. For body requests it sets JSON content type. UI redesign must preserve this auth header convention.
+- `/api/session` is a distinct session-cookie exchange used by terminal HTML; do not assume every API accepts the `gb_session` cookie as a substitute for Bearer token.
+
+### 49.2 Validation contract
+- `readJson` accepts only a non-null, non-array JSON object.
+- `str` trims and enforces type/required/max length; `oneOf` enforces a literal enum; `int` enforces integer bounds; `isoDate` normalizes parseable date strings to ISO.
+- `internalLink` accepts only a local absolute path beginning with one slash, rejects protocol-relative paths, backslashes and values longer than 200 characters. `httpsUrl` requires HTTPS and max 500 characters.
+- Shared enums include event/challenge statuses, verification modes, reward types and notification categories. Front-end forms should use these exact allowed values, not invent alternate labels as stored values.
+
+### 49.3 Member document and level contract
+- Canonical member document: `users/{uid}`. `touchMember` initializes missing `credits` to 100, `createdAt`, and `level=member`; updates normalized email and display name when supplied.
+- Effective level reads `level` and optional ISO `levelExpiresAt`; expired or unknown levels fall back to `member`. Access decisions should use effective level, not raw level alone.
+- `INITIAL_CREDITS=100`. The helper `creditsOf` returns stored numeric credits or that default if absent; avoid rendering missing credit values as zero.
+- `apiFetch` returns parsed JSON and throws an Error containing response text for non-2xx responses. UI should handle error states rather than assuming every response is JSON success.
+
+### 49.4 Gacha contract and transaction lifecycle
+- Rarity enum: `common | rare | epic | legendary`; rank order 0–3. Package statuses: `draft | active | archived`.
+- `POST /api/gacha/pull` requires `packageId` (string max100, no slash), `requestId` (8–64 chars, alphanumeric/underscore/hyphen), optional `count` restricted to 1 or 10.
+- Session ID is deterministic: `{uid}_{requestId}`. Existing session returns the same result, preventing a repeated request from drawing again.
+- Pull runs in a Firestore transaction: reads session/user/package; resumes an existing pending session when present; enforces 1.5s per-user cooldown; checks package active/start/end, credits and stock; performs weighted crypto-random selection; applies optional pity; decrements finite pool stock; deducts credits; writes pending session and user pendingSessionId.
+- Pity counter is per package in `users/{uid}.pity`; when configured, reaching the threshold attempts a reward at or above configured rarity and resets the counter after a qualifying win. If no eligible pity reward is available, normal weighted selection is attempted.
+- Session persists `poolVersion`, `poolSnapshot` and `pitySnapshot` for audit. Reward payload exposed to the client is card metadata (id/title/rarity), not secret reward payload.
+- `POST /api/gacha/open` requires `sessionId`, verifies session ownership, marks pending session opened and clears matching user pendingSessionId. Calling it again for an already-opened session succeeds idempotently.
+- Important UX constraint: reveal animation completion triggers open; closing/reloading during pending state must recover/resume the pending session rather than issuing a fresh draw.
+- `GET /api/gacha/history` and `GET /api/gacha/me` are authenticated user-scoped views. `GET /api/gacha/packages` is a public package catalogue.
+- `ownedCounts` derives card ownership from opened sessions, with a maximum query limit of 2000 sessions. Collection progress is therefore derived from session history, not a separately authoritative inventory ledger.
+
+### 49.5 Credit, check-in, promo and referral contracts
+- Daily check-in uses WIB day key (UTC+7), seven-day reward cycle `[5,5,10,10,15,15,50]`; multipliers are member 1x, verified 1.5x, VIP 2x. GET returns claimedToday, streak, multiplier, rewards and nextReward; POST transactionally credits once per WIB date.
+- Promo redemption POST requires `code` (3–32 uppercase alphanumeric/underscore/hyphen). Transaction checks prior redemption, active/expiry/quota and daily failed-attempt cap (8); increments promo used count and credits user in the same transaction. Per-user redemption ID is `{uid}_{code}`.
+- Referral GET creates/returns a seven-character referral code and reports count/canApply/bonus/windowDays/max. POST accepts code, rejects self-referral, repeat use and accounts outside the seven-day window; both parties receive 20 credits and inviter count increments. Maximum referrals per inviter is 50.
+- Referral codes are generated using cryptographic random selection. Applying a code updates both user documents and creates a notification record in one Firestore transaction.
+- These are virtual credits in the app economy, not cash balances. Keep copy and UI labels explicit so they cannot be mistaken for withdrawable funds.
+
+### 49.6 Reward secret and redemption contract
+- `rewardSecrets/{rewardId}` stores secret reward payloads. Shared mode tracks `stock` and `claimed`; unique mode advances `nextIndex` and marks individual item documents claimedBy/claimedAt.
+- Reward delivery uses a two-stage transaction helper: read secret and selected item first, then apply stock/index updates. Keep all transaction reads before writes.
+- `creditAmount` converts a credits-type reward payload to a non-negative integer; non-credit reward types do not add credits.
+- Redemption eligibility can depend on owned card count for a particular package/card or ownership across a package pool. This is calculated from opened gacha sessions, not client-supplied counts.
+
+### 49.7 Notification delivery contract
+- `notifyUser` first checks `notificationSettings/global.categories[category]`; optional community preference keys are checked against `communityProfiles/{uid}`.
+- Inbox documents are stored in `notifications` with audience=user, userId, title/body (100/500 character caps), category, safe internal deepLink and createdAt. A supplied notificationId uses document create semantics; an existing ID avoids duplicate inbox creation.
+- Push sends only when `users/{uid}.pushEnabled === true` and non-empty `fcmTokens` exist; tokens are deduplicated and sent in batches of up to 500.
+- `notifyAllUsers` creates one audience=all inbox record and pages push-enabled users in groups of 500; it does not create a per-user inbox record for every recipient.
+- Safe deep links must start with a single slash and reject protocol-relative paths/backslashes; invalid paths fall back to `/notifications`.
+- Delivery helper catches and logs errors, returning null/void rather than throwing to the caller. A successful API response therefore does not necessarily prove push delivery succeeded.
+- The inspected helper does not itself remove invalid FCM tokens from failed multicast responses. Do not document or assume dead-token cleanup until a separate verified implementation is found.
+
+### 49.8 Remaining contract gaps
+- This section transcribes shared helper and high-impact economy/gacha contracts. Full field-by-field schemas for all admin, PDF, support, community and storage routes remain outside this pass.
+- Firestore indexes/rules and production values remain external configuration, not inferred from source.
+- Idempotency, concurrent stock contention, failed push handling, and access-denial paths still require the final runtime/negative-case test stage.
