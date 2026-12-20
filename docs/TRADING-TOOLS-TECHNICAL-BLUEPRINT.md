@@ -1808,3 +1808,70 @@ The source-visible module registry, page mapping, hub access metadata, session-c
 - Parent/child iframe navigation, CSP, same-origin behavior, theme propagation, reload and mobile layout.
 - Real provider availability (Binance, TradingView, Gemini, Firebase, external API) and rate-limit/failure handling.
 - No runtime, browser, database, or live-provider tests are claimed by this static audit.
+
+
+## 47. External dependencies, environment contract and deployment evidence audit
+
+### 47.1 Runtime package and framework baseline
+- `package.json` declares Next.js 15.5.7, React 19.1.2, Firebase client 12, Firebase Admin 13, TypeScript 5.6, Three.js / React Three Fiber, AWS S3 SDK, pdf-lib and qrcode.
+- Declared scripts are only `dev`, `build`, and `start`. No test, lint, typecheck, emulator, or deployment verification script is declared in this manifest.
+- `next.config.mjs` enables React strict mode only. No repository-level image host, CSP, redirect, rewrite, or security-header configuration is declared there.
+- This audit records declared dependencies; it does not claim installed lockfile resolution, production build success, or runtime compatibility.
+
+### 47.2 Environment variable contract
+The committed `.env.example` declares:
+- Public Firebase client: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `NEXT_PUBLIC_FIREBASE_VAPID_KEY`.
+- Firebase Admin: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`.
+- Authorization and scheduled endpoints: `ADMIN_EMAILS`, `CRON_SECRET`, `MT5_SIGNAL_WEBHOOK_SECRET`.
+- Private PDF storage: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`.
+- Source also reads `TERMINAL_API_BASE` in the terminal-page HTML delivery route, but this variable is absent from `.env.example`.
+- Source also contains a relative `/api/gemini` dependency in the Terminal Chart path; its server route/configuration and required secret must be inventoried separately before claiming the AI path is deployable.
+- An example file documents variable names only. It does not prove that Vercel Production/Preview/Development has the variables configured or that values match the intended Firebase/R2 projects. Never record secret values in this blueprint.
+
+### 47.3 Firebase client, Admin and push dependencies
+- `src/lib/firebase/client.ts` initializes the client app from the six public Firebase variables and obtains Firebase Auth.
+- VIP push token registration requires browser Notification and Service Worker support, user permission, a supported Firebase Messaging environment, and `NEXT_PUBLIC_FIREBASE_VAPID_KEY`. iOS requires Safari Home Screen standalone mode.
+- The service worker is `public/firebase-messaging-sw.js`; it receives Firebase config through its registration query string. The worker and browser permission flow require browser/device testing.
+- `src/lib/firebase/admin.ts` initializes Admin SDK from `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY`; escaped newline sequences are normalized. Missing variables throw at runtime.
+- Firebase Admin Auth and Firestore are used server-side for session cookies, membership, terminal module access, notifications and other protected APIs.
+- No `firebase.json`, `firestore.rules`, or `firestore.indexes.json` is present at the repository root on the inspected main branch. Consequently Firestore Rules, index deployment, emulator configuration and project alias mapping cannot be verified from this repository snapshot. Absence from this repo does not prove those configurations do not exist in Firebase Console or another deployment repository.
+
+### 47.4 Funded Journey Firestore dependency used by VIP signal processing
+- `src/lib/vipSignalEngine.ts` contains a fixed Firestore REST project target for project ID `funded-journey`, with a Firebase Web API key embedded in source, and reads account/history/marketBars documents through the Firestore REST API.
+- The key is a client-style Firebase API key, not a substitute for Firestore authorization. Actual access still depends on the target project's Firestore Rules and document visibility.
+- The signal webhook and VIP cron call this engine. The webhook validates `MT5_SIGNAL_WEBHOOK_SECRET`, validates accountId, reads the requested account, and rejects snapshots that are not LIVE before dispatching events.
+- The scheduled VIP sync reads a selected realtime account when no accountId is passed; the webhook path is explicit-account scoped. Retry-only webhook requests process the push retry queue without rescanning the account.
+- This creates a cross-project dependency on the Funded Journey Firestore database and its Rules/schema. The external repository/project is read-only for this task; no change is authorized or performed there.
+- Verify exact target project, collection schema, Rules, freshness and sanitized REST responses during final integration testing. Source inspection alone cannot prove current database accessibility or correctness.
+
+### 47.5 Binance and scheduled price alert dependency
+- `src/app/api/cron/price-alerts/route.ts` reads `notificationSettings/global.priceAlerts`, checks category enablement, and requests Binance USDⓈ-M Futures `exchangeInfo` and 1-minute klines for BTCUSDT, XAUUSDT and QQQUSDT.
+- Alert direction/threshold and cooldown are persisted through `priceAlertState/{symbol_direction}`; generated alert records are written to `notifications`; FCM tokens are read from user profiles and sent in batches.
+- The route requires exact `Authorization: Bearer <CRON_SECRET>`. `src/app/api/cron/sync-vip-signals` uses the same secret; `/api/webhooks/mt5-signal` uses the distinct `MT5_SIGNAL_WEBHOOK_SECRET`.
+- Both cron route handlers exist in source, but no `vercel.json` is present at the inspected repository root and no schedule definition is evidenced here. A route existing does not establish that it is scheduled or invoked by an external scheduler.
+- The user's earlier preference to avoid cron for the notification feature is a product constraint to revisit before enabling or adding any scheduler. This audit only documents existing route code and does not create or activate a cron schedule.
+- Binance availability, symbol listing, QQQUSDT contract existence, API limits, FCM delivery and dead-token cleanup need live verification. The handler skips unavailable/non-TRADING symbols but fails the request if exchangeInfo or a requested symbol's kline call returns a non-OK response.
+
+### 47.6 R2 and document/export dependencies
+- `.env.example` documents Cloudflare R2 credentials for private PDF storage; package manifest includes AWS S3-compatible SDK.
+- Presence of credentials in the environment, bucket existence, access policy, upload/download signing behavior and CORS are not visible from source declarations alone and require deployment-side evidence.
+- PDF, QR and share-card libraries are declared dependencies; actual production artifact delivery depends on their route implementation, storage configuration and browser/download testing.
+
+### 47.7 Deployment configuration gaps and evidence register
+Source-visible findings:
+- `TERMINAL_API_BASE` is used but omitted from `.env.example`.
+- `firebase.json`, root Firestore Rules/index files and `vercel.json` are absent from the inspected main-branch root.
+- Cron route handlers exist, but schedule configuration is not evidenced in this repository snapshot.
+- Firebase Admin, Firebase Messaging, R2, Gemini and cross-project Firestore availability cannot be inferred from environment variable declarations.
+- Package scripts do not define automated test/lint/typecheck commands.
+Required external evidence for final test stage:
+1. Vercel project/branch and deployment environment variable names (values must remain secret), including `TERMINAL_API_BASE`, Firebase Admin, Firebase client, VAPID, R2 and webhook/cron secrets.
+2. Firebase project identity, Auth configuration, Firestore Rules, indexes, service-account permissions and intended cross-project access for Funded Journey.
+3. Whether and how existing cron endpoints are invoked; do not enable a new scheduler without explicit product approval.
+4. Gemini endpoint configuration and quota/error behavior.
+5. R2 bucket, CORS, object access and private PDF delivery behavior.
+6. Live provider reachability and representative sanitized responses for Binance, TradingView, FCM and Funded Journey Firestore.
+7. Build/typecheck and browser tests, including login, module access, nested iframes, notification permissions and API failure cases.
+
+### 47.8 Audit status
+The source-visible environment contract, Firebase initialization, push prerequisites, cross-project VIP signal reads, Binance price-alert route, secret-gated endpoints, R2 dependency and deployment-evidence gaps are documented. No environment secret was read or changed, no deployment setting was changed, no external Firebase/Cloudflare/Vercel project was modified, and no runtime test is claimed. Final integration tests remain deferred as requested.
