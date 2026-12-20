@@ -342,3 +342,106 @@ The static audit is now deeper, but the following are still not marked complete:
 - Current Vercel environment variable names/values are intentionally not recorded. Secrets and keys must never be copied into this document.
 
 Do not approve a submenu for UI replacement while its relevant gap remains open.
+
+
+## 13. Backtest Lab persistence and data contract
+
+Source: `src/terminal/pages/backtest.ts`.
+
+### 13.1 Historical market data
+- Timeframes mapped to seconds: M1, M5, M15, M30, H1, H4, D1.
+- Binance Spot kline REST is requested with symbol, interval, requested limit and optional endTime; the code retries supported host endpoints and rejects non-OK HTTP responses.
+- The loaded OHLC series is represented internally as timestamp/open/high/low/close arrays; the simulation consumes this candle series and its current replay index.
+- The data source, symbol, interval, range and candle array are part of the active backtest state and must survive UI extraction.
+
+### 13.2 Local persistence keys
+- `ffx_bt_cfg`: serialized Backtest configuration.
+- `ffx_marginrule`: legacy margin configuration fallback used only when no current Backtest config exists.
+- `ffx_bt_ind`: indicator visibility/configuration.
+- `ffx_bt_cloud_redirect_migration`: temporary raw snapshot payload plus source UID during Firebase redirect login migration.
+- IndexedDB is also used for the latest local backtest data (including the `last` record) and must be inventoried with its database/store schema before any persistence rewrite.
+
+Default configuration currently includes balance, contract size, leverage, spread, commission, prop-firm toggle, margin percentage/base/buffer, max floating loss and grace period, daily/overall loss limits, overall-loss mode, drawdown basis, target, consistency, trade blocking/stopping, risk percentage, auto break-even, auto SL, and magnet behavior. Defaults are not a license to replace a user's saved values.
+
+### 13.3 Snapshot format and cloud backup
+Cloud snapshot version is `v:2`. The serialized snapshot currently includes:
+`name`, `baseSec`, `dec`, `n`, candle arrays `B.t/o/h/l/c`, replay index `i`, `start`, open positions `pos`, pending orders `pend`, closed trades `closed`, `balance`, `initial`, `nextId`, equity series `eq`, `eqStride`, `peak`, `balancePeak`, `maxDD`, `maxDDpct`, `drawings`, `dayKey`, `dayStartEq`, `breach`, `violations`, `vioKeys`, `targetHit`, `tf`, `view`, `ind`, `cfg`, and `savedAt`.
+
+Cloud path:
+- `users/{uid}/backtestSnapshots/latest` metadata: `v`, `name`, `savedAtMs`, `chunkCount`, `bytes`, `n`, `i`, `drawingsCount`, optional `migratedFrom`.
+- `users/{uid}/backtestSnapshots/latest/chunks/{zero-padded-index}`: `i`, `data`.
+- Raw JSON is split into chunks (current save path: 350,000 characters each). A migration writer path uses 700,000 characters each. The reader checks `chunkCount`, sequential indices and string payloads before reassembling/parsing.
+- Save replaces old chunk documents before writing the new set. This is destructive replacement of the user's latest snapshot and must retain the current confirmation and completeness checks.
+- Firebase Auth supports anonymous local/cloud continuity and linking/sign-in by Google or email. Redirect migration stores temporary raw data in the local key above and must be preserved.
+
+### 13.4 Export and simulation
+- CSV export columns currently include id, side, lots, open_time, entry, close_time, exit, SL, TP, reason, R, commission, PnL.
+- PNG export uses the shared certificate engine/theme where available.
+- The simulator has in-memory rewind checkpoints (up to 1200) restoring positions, pending orders, closed trades, equity and rule state; replay position alone is insufficient.
+- **Needs formula-level audit:** order fill/slippage/spread/commission, position sizing, SL grace, margin checks, prop-firm rules, daily/overall drawdown, consistency, BE/auto-SL, trade close rules, and every metric/report formula.
+
+## 14. Quantum DOM data and persistence contract
+
+Source: `src/terminal/pages/qdom.ts`.
+
+### 14.1 Main market feeds
+- REST OHLC: Binance Spot `/api/v3/klines` and Futures `/fapi/v1/klines`.
+- REST depth: selected host `depth` endpoint, 500 levels in mobile-lite mode and 1000 otherwise.
+- WebSocket combined stream: selected host's `{symbol}@kline_{tf}/{symbol}@aggTrade`.
+- On REST fetch errors from Spot, the client retries via `data-api.binance.vision`.
+- Initial candle request: 600 mobile-lite; otherwise 1500 Futures or 1000 Spot.
+- Spot/Futures host fallback is attempted when the selected host does not return a valid kline array.
+- REST fallback polls aggregate trades and klines when WebSocket is blocked or stale. The code also has separate depth refresh, HTF context fetch, and market scan fetch paths.
+- WebSocket is closed/replaced on reconnect/symbol/host changes; the UI must preserve stale detection and subscription teardown.
+
+### 14.2 QDOM local storage
+The main QDOM state is persisted under the `qd_` prefix. Keys observed include:
+`qd_sym`, `qd_tf`, `qd_n`, `qd_lot`, `qd_dom`, `qd_mid`, `qd_sess`, `qd_fxliq`, `qd_fxcvd`, `qd_fxpd`, `qd_fxheat`, `qd_fxplan`, `qd_fxnews`, `qd_eqtol`, `qd_pdn`, `qd_pdf`, `qd_absvol`, `qd_plrisk`, `qd_plbuf`, `qd_plentry`, `qd_plrr`, `qd_plbal`, `qd_nwpre`, `qd_nwpost`, `qd_nwimp`, `qd_nwccy`, `qd_nwdamp`, `qd_wimp`, `qd_wfr`, `qd_wvol`, `qd_wdom`, `qd_wflow`, `qd_frmode`, `qd_gap`, `qd_stale`, `qd_fav`, `qd_syms`, `qd_lots`, `qd_vp`, `qd_emal`, `qd_pin`, `qd_near`, `qd_vol`, `qd_volth`, `qd_tab`, `qd_view`, `qd_z`, `qd_wall`, `qd_alon`, `qd_alsnd`, `qd_alntf`, `qd_aldist`, `qd_ths`, `qd_thm`, `qd_hold`, `qd_maxz`, `qd_ema`, `qd_swl`, `qd_src`, `qd_htf`, `qd_med`, `qd_brk`, `qd_mode`, `qd_om`, `qd_ov`, `qd_ou`, `qd_wimp`, `qd_wfr`, `qd_wvol`, `qd_wdom`, `qd_wflow`, and other related state keys referenced by the same prefix helper.
+- The Monte Carlo / advanced planning area uses a separate prefixed storage helper and persists configuration values, custom levels, tracking snapshots and reaction history. Exact full key list and all schema fields remain to be completed.
+- The main state includes symbol/timeframe, candle buffer, order book bids/asks, trade tape/flow, liquidity/zone state, alerts, news, session context, HTF data and UI controls.
+
+### 14.3 Advanced analytics and scan
+- Advanced mode includes liquidity pools/sweeps, absorption, CVD, premium/discount, volume profile/heatmap, HTF structure, FVG/plan logic, alert rules, zone tracking and market replay-like snapshots.
+- Monte Carlo area uses separate historical kline loads for 15m and 1h; scan refresh is throttled to a five-minute cache window and retried after failures.
+- Some scan and analytics loops are conditional on the QDOM view being active and document visibility. Preserve this lifecycle to avoid unnecessary market-data calls.
+- **Needs formula-level audit:** score weights, level detection, zone ranking, FVG conditions, calibration, probability estimates, Monte Carlo assumptions, risk sizing and signal grade rules.
+
+## 15. Terminal Chart runtime
+
+Source: `src/terminal/pages/terminal.ts`.
+- The outer document hosts a separate chart document in an iframe via `srcdoc`.
+- Theme variables are passed into the chart document and TradingView widget theme/background/grid are derived from the host theme.
+- The inner document includes TradingView Advanced Chart widgets, multi-timeframe/multi-symbol chart mode, chart capture and AI assistant UI.
+- The host observes theme changes and reloads the inner document when the Terminal view is active; the initial chart is loaded through the existing reload control.
+- The terminal chart has independent iframe lifecycle and state. A UI redesign must not replace it with a static chart, remove widget script injection, change TradingView symbol identifiers, or break theme synchronization.
+- **Needs completion:** inspect the entire embedded `terminalDocument` string and enumerate TradingView widget parameters, supported symbol defaults, chart persistence (if any), AI request endpoint/provider and attachment/capture flow. This is not complete in this audit pass.
+
+## 16. Webhook writer and command service — read-only integration reference
+
+Reference files inspected in `farid-store/funded-journey`:
+- `api/webhook.js`: MT5 snapshot ingestion, history normalization, OHLC bars, daily PnL, equity curve, signals, calendar and account document writes.
+- `api/commands.js`: EA command polling, command acknowledgement, dashboard command validation, and payout wallet configuration.
+
+This repository is a separate service. No files there were changed.
+
+### 16.1 Webhook ingestion outline
+1. Authenticate the incoming EA request using the service's configured token.
+2. Resolve account document ID from `account.login`.
+3. Optionally update `accounts/{id}/meta/calendar` (limited to 200 events and throttled to six hours).
+4. Read current account snapshot and compare positions to identify newly opened/changed positions.
+5. Normalize and idempotently upsert closed history by ticket; only check a bounded recent history window except migration.
+6. Conditionally write OHLC market bars in configured mode. The observed trade-only mode filters bars around active positions/recent closed trades; the UI cannot assume continuous complete OHLC coverage.
+7. Recompute daily PnL for affected dates from history.
+8. Update signal event/outcome documents using IDs and payload hashes.
+9. Append equity curve points only when changed and subject to throttle/hourly fallback.
+10. Merge the main account document with latest EA state and timestamps.
+11. Return acknowledgements including market bar write information.
+
+### 16.2 Key data integrity implications
+- History document IDs are ticket-based and writes are idempotent; preserve ticket identity.
+- `serverDay` comes from EA account payload when valid, otherwise server UTC date fallback. Daily PnL and day-start baseline must not be re-derived from the browser's local date.
+- Market bars may be intentionally sparse due to trade-only mode. A missing OHLC segment is not proof of zero market movement or a broken chart.
+- Daily PnL is recomputed from history, not incremented blindly.
+- Equity curve is a throttled sample, not necessarily one point per webhook update.
+- Signals are keyed by EA-provided IDs and can be updated as their stage/outcome changes.
+- Main account snapshot uses merge:false after sanitization; UI must treat the current producer schema as the source of truth.
