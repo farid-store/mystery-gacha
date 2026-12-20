@@ -23,21 +23,13 @@ type ReadMode = "eco" | "ultra" | "realtime";
 type DashboardData = {
   history: Row[];
   curve: Row[];
-  signals: Row[];
-  daily: Row[];
   commands: Row[];
-  news: Row[];
-  bars: Row[];
 };
 
 const EMPTY_DATA: DashboardData = {
   history: [],
   curve: [],
-  signals: [],
-  daily: [],
   commands: [],
-  news: [],
-  bars: [],
 };
 
 const db = getFirestore(app);
@@ -246,7 +238,7 @@ export default function AccountDashboard() {
     return () => window.clearInterval(clock);
   }, []);
 
-  const selectedAccount = useMemo(() => chooseAccount(accounts, mode), [accounts, mode, now]);
+  const selectedAccount = useMemo(() => chooseAccount(accounts, mode), [accounts, mode]);
   useEffect(() => {
     if (!selectedAccount) {
       setAccountId("");
@@ -329,11 +321,12 @@ export default function AccountDashboard() {
     let slowTimer: ReturnType<typeof setTimeout> | undefined;
     let accountBusy = false;
     let slowBusy = false;
-    let cache: DashboardData = { history: [], curve: [], signals: [], daily: [], commands: [], news: [], bars: [] };
+    let cache: DashboardData = { history: [], curve: [], commands: [] };
     const accountRef = doc(db, "accounts", accountId);
     const intervals = pollingIntervals(mode);
     setDataLoading(true);
     setError("");
+    setAccount(null);
     setData(EMPTY_DATA);
 
     const refreshAccount = async () => {
@@ -362,7 +355,7 @@ export default function AccountDashboard() {
         const barsRef = collection(db, "accounts", accountId, "marketBars");
 
         const readIncremental = async (
-          key: "history" | "curve" | "signals",
+          key: "history" | "curve",
           ref: any,
           field: string,
           direction: "asc" | "desc",
@@ -392,26 +385,16 @@ export default function AccountDashboard() {
           return merged;
         };
 
-        const [history, curve, signals, dailySnapshot, commandSnapshot, newsSnapshot, barsSnapshot] = await Promise.all([
+        const [history, curve, commandSnapshot] = await Promise.all([
           readIncremental("history", historyRef, "closeTime", "desc", 4000, 5000, 500),
           readIncremental("curve", curveRef, "ts", "asc", 1000, 1000, 500),
-          readIncremental("signals", signalsRef, "ts", "desc", 300, 300, 300),
-          getDocs(cache.daily.length
-            ? query(dailyRef, orderBy("date", "desc"), limit(8))
-            : query(dailyRef, orderBy("date", "asc"))),
           getDocs(query(commandRef, orderBy("createdAt", "desc"), limit(15))),
-          getDocs(query(newsRef, orderBy("time", "desc"), limit(60))),
-          getDocs(query(barsRef, orderBy("time", "desc"), limit(60))),
         ]);
 
-        const dailyIncoming = rowsFromSnapshot(dailySnapshot);
-        const daily = mergeRows(cache.daily, dailyIncoming, "date", "asc", 10000);
-        const news = rowsFromSnapshot(newsSnapshot).reverse();
-        const bars = rowsFromSnapshot(barsSnapshot);
         const commands = rowsFromSnapshot(commandSnapshot);
-        cache = { ...cache, daily, news, bars, commands };
+        cache = { ...cache, commands };
         if (!stopped) {
-          setData({ history, curve, signals, daily, commands, news, bars });
+          setData({ history, curve, commands });
           setDataLoading(false);
         }
       } catch {
@@ -425,7 +408,7 @@ export default function AccountDashboard() {
     };
 
     if (mode === "realtime") {
-      let remaining = 8;
+      let remaining = 4;
       const ready = () => {
         remaining -= 1;
         if (remaining <= 0 && !stopped) setDataLoading(false);
@@ -446,26 +429,10 @@ export default function AccountDashboard() {
           if (!stopped) setData((current) => ({ ...current, curve: rowsFromSnapshot(snapshot) }));
           ready();
         }, () => { if (!stopped) setError("Equity curve gagal dimuat."); ready(); }),
-        onSnapshot(query(collection(db, "accounts", accountId, "signals"), orderBy("ts", "desc"), limit(600)), (snapshot) => {
-          if (!stopped) setData((current) => ({ ...current, signals: rowsFromSnapshot(snapshot) }));
-          ready();
-        }, () => { if (!stopped) setError("Signal log gagal dimuat."); ready(); }),
-        onSnapshot(query(collection(db, "accounts", accountId, "dailyPnl"), orderBy("date", "asc")), (snapshot) => {
-          if (!stopped) setData((current) => ({ ...current, daily: rowsFromSnapshot(snapshot) }));
-          ready();
-        }, () => { if (!stopped) setError("Daily P/L gagal dimuat."); ready(); }),
         onSnapshot(query(collection(db, "accounts", accountId, "commands"), orderBy("createdAt", "desc"), limit(15)), (snapshot) => {
           if (!stopped) setData((current) => ({ ...current, commands: rowsFromSnapshot(snapshot) }));
           ready();
         }, () => { if (!stopped) setError("Riwayat command gagal dimuat."); ready(); }),
-        onSnapshot(query(collection(db, "accounts", accountId, "newsEvents"), orderBy("time", "asc")), (snapshot) => {
-          if (!stopped) setData((current) => ({ ...current, news: rowsFromSnapshot(snapshot) }));
-          ready();
-        }, () => { if (!stopped) setError("News events gagal dimuat."); ready(); }),
-        onSnapshot(query(collection(db, "accounts", accountId, "marketBars"), orderBy("time", "desc"), limit(60)), (snapshot) => {
-          if (!stopped) setData((current) => ({ ...current, bars: rowsFromSnapshot(snapshot) }));
-          ready();
-        }, () => { if (!stopped) setError("OHLC market context gagal dimuat."); ready(); }),
       ];
       return () => {
         stopped = true;
