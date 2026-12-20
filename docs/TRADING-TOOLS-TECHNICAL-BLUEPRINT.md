@@ -507,3 +507,102 @@ Dokumen ini masih merupakan audit bertahap, bukan sertifikasi bahwa seluruh peri
 7. Audit semua file source pembentuk runtime agar tidak ada view/alias atau API yang terlewat.
 
 Tidak ada perubahan pada kode aplikasi dalam pembaruan dokumentasi ini. Repo `funded-journey` tetap hanya referensi baca.
+
+
+## 20. Registry lengkap modul dan submenu
+
+Sumber: `src/terminal/meta.ts`, `src/terminal/pages.ts`, dan `src/app/api/terminal-page/[name]/route.ts`.
+
+### 20.1 Modul mandiri
+| Modul | Runtime / route | Level default | Catatan |
+|---|---|---:|---|
+| Terminal Chart | `/t/terminal` → `terminal.ts` | member | iframe chart + AI |
+| Backtest Lab | `/t/backtest` → `backtest.ts` | member | simulator lokal + snapshot cloud |
+| Quantum DOM | `/t/qdom` → `qdom.ts` | vip | order-flow/market feed |
+| Golden Zone Confluence | `/vip-indicator` | vip | halaman request akses TradingView; indikator berjalan di TradingView, bukan runtime HTML akun |
+
+### 20.2 Modul akun dan view ID
+Semua modul di bawah memakai runtime tunggal `akun.ts`; registry hanya membatasi view yang terlihat. Karena itu, jangan menduplikasi runtime atau mengubah ID DOM saat redesain.
+
+| Modul | View yang diaktifkan |
+|---|---|
+| Account Dashboard | `overview` |
+| Market Analysis | `mtf`, `liq`, `kl` |
+| Trade Management | `control`, `positions`, `orders`, `history` |
+| Performance | `analytics`, `calendar`, `portfolio`, `edge` |
+| Risk & Compliance | `risk`, `compliance`, `challenge` |
+| Signal Center | `sig` |
+| Trading Journal | `journal` |
+| Account Manager | `accounts` |
+| Command Intelligence | `intel` |
+| Share Center | `share` |
+| News | `overview`, `news` |
+
+View ID yang benar-benar ada di dokumen akun: `overview, control, positions, orders, history, analytics, calendar, portfolio, risk, news, accounts, mtf, sig, edge, journal, challenge, compliance, share, kl, liq, intel`.
+
+### 20.3 Pemetaan renderer akun yang ditemukan
+Runtime melakukan render terpusat melalui `renderAllNow()`. Fungsi yang teridentifikasi:
+- Account / live state: `renderEaStrip`, `renderOverview`, `renderPositions`, `renderOrders`, `renderHistoryTab`, `renderAccountInfo`, `renderAccountsTable`, `setStatus`.
+- Kinerja dan kalender: `renderAnalytics`, `renderCalendar`, `renderPortfolio`, `renderRisk`, `renderMarginGuard`, `renderAlerts`.
+- News: `renderNews`, `renderManualCalendarUI`.
+- Market analysis: `renderMTF`, `renderLevels`, `renderSig`; view `liq` dan `kl` juga ada di DOM.
+- Signal/edge: `renderSigLog`, `renderCalib`, `renderEdge`.
+- Journal/challenge/compliance: `renderJ`, `renderCh`, `renderCp`.
+- Intel/share: `renderIntel`, `renderKpis`, `renderFlow`, `renderInsights`, `renderDonut`, `renderPerK`, `renderTimeline`, `renderStatus`, `renderPayback`, `renderWdLog`, `renderFirmTable`, `renderLedger`, `renderRoiPng`, `renderAdv`, `renderModalTradeList`.
+- Control actions: `renderCommands` beserta command dispatcher yang mengantrekan aksi ke koleksi commands.
+
+Catatan penting: `renderAllNow()` merender banyak panel secara bersama, tidak hanya panel yang sedang terlihat. Scope view pada server terutama menyembunyikan tab/section; itu bukan jaminan bahwa data loader, listener, atau kalkulasi runtime ikut diisolasi per submenu. Redesain harus mempertahankan perilaku listener bersama sampai ada audit/perubahan arsitektur terpisah yang disetujui.
+
+### 20.4 Hak akses khusus
+- Level default semua alat akun pada registry adalah `verified`, dapat dioverride lewat `siteSettings/tradingTools.minLevels`.
+- View `control` berisi kontrol owner-only. Route menyaring view tersebut untuk akun biasa / mode lihat-sebagai.
+- `terminal-page` memvalidasi nama modul, status ready, session cookie, level efektif, dan konfigurasi minimum level sebelum mengirim HTML.
+- Alias submenu bukan endpoint data baru; alias mengarah ke `akun` yang sama.
+
+## 21. Golden Zone Confluence — batas sistem yang terverifikasi
+
+### 21.1 Halaman dan request akses
+- Halaman `/vip-indicator` memakai `VipIndicatorPanel`.
+- Panel mengecek user dan level efektif VIP. Non-VIP melihat penjelasan upgrade, bukan form request.
+- GET `/api/member/vip-indicator`: memvalidasi user, menghitung akses berdasarkan `siteSettings/tradingTools.minLevels["golden-zone-vip"]` atau default registry `vip`, lalu membaca `vipIndicatorRequests/{uid}`.
+- GET mengembalikan `status`, `tvUsername`, `reviewReason`, `requestId`, `featureType`, dan `scriptUrl` hanya jika status approved.
+- POST endpoint menerima `tvUsername`, trim dan menghapus awalan @, memvalidasi panjang 2–60 serta karakter alfanumerik, titik, dash, underscore.
+- POST melakukan merge ke `vipIndicatorRequests/{uid}` dengan field `source`, `type`, `featureType`, `requestId`, `scriptSlug`, `scriptTitle`, `tvUsername`, `userId`, `userEmail`, `status=pending`, `reviewReason`, `updatedAt`, `createdAt`. Existing createdAt dipertahankan.
+- Request baru mengirim notifikasi admin kategori `membership_vip` ke deep link `/dashboard/submissions`.
+- Link script TradingView dikembalikan hanya setelah approved. URL script adalah konstanta di server.
+- Batas: source aplikasi hanya mengelola permintaan dan status akses. Kode Pine/indikator privat tidak berada di repository ini; formula internal yang benar-benar dieksekusi TradingView tidak dapat didokumentasikan dari source ini. Preview SVG dan deskripsi fitur bukan bukti implementasi formula indikator.
+
+## 22. Batas audit route AI
+Dalam tree branch `main` yang diperiksa, file `src/app/api/gemini/route.ts` tidak ditemukan. Client Terminal Chart memanggil `/api/gemini`, tetapi handler endpoint tidak teridentifikasi di tree tersebut. Karena itu autentikasi server, validasi payload, provider credential, pembatasan ukuran gambar, rate limit, dan error mapping endpoint tidak boleh diasumsikan. Ini adalah gap integrasi yang perlu dituntaskan sebelum dokumentasi dapat disebut lengkap.
+
+## 23. Checklist per submenu — status pemetaan source
+
+| Submenu / modul | Runtime teridentifikasi | Data & kalkulasi terpetakan | Write / aksi terpetakan | Runtime test |
+|---|---|---|---|---|
+| Account Dashboard | Ya | Sebagian | Sebagian | Belum |
+| Market Analysis / MTF | Ya | Sebagian | N/A / sebagian | Belum |
+| Liquidity | Ya | Belum lengkap | N/A | Belum |
+| Key Levels | Ya | Sebagian | Sebagian | Belum |
+| Trade Management / Control | Ya | Sebagian | Ya, command queue | Belum |
+| Positions | Ya | Sebagian | Aksi command | Belum |
+| Orders | Ya | Sebagian | Aksi command | Belum |
+| History | Ya | Sebagian | N/A | Belum |
+| Analytics | Ya | Sebagian | N/A | Belum |
+| Calendar | Ya | Sebagian | N/A | Belum |
+| Portfolio | Ya | Sebagian | N/A | Belum |
+| Risk | Ya | Sebagian | Sebagian | Belum |
+| News | Ya | Ya untuk manual newsEvents | Add/delete | Belum |
+| Accounts | Ya | Sebagian | Pemilihan akun lokal | Belum |
+| Signal Center | Ya | Sebagian | Sebagian | Belum |
+| Edge Lab | Ya | Sebagian | Sebagian | Belum |
+| Journal | Ya | Belum lengkap | Belum lengkap | Belum |
+| Challenge | Ya | Sebagian | Belum lengkap | Belum |
+| Compliance | Ya | Sebagian | Belum lengkap | Belum |
+| Share Center | Ya | OHLC/recap sebagian | Export/share | Belum |
+| Command Intelligence | Ya | Belum lengkap | Sebagian | Belum |
+| Terminal Chart | Ya | Sebagian | AI request | Belum |
+| Backtest Lab | Ya | Sebagian | Snapshot/export/import | Belum |
+| Quantum DOM | Ya | Sebagian | State/alerts sebagian | Belum |
+| Golden Zone Confluence | Ya (halaman request) | Formula indikator eksternal tidak tersedia | Request akses | Belum |
+
+Status “sebagian” berarti view/runtime sudah ditemukan, tetapi belum seluruh field input, transformasi/formula, state persistence, dan cabang error ditelusuri. Tabel ini sengaja tidak menyatakan selesai. 
