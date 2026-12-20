@@ -137,6 +137,7 @@ function SectionTitle({ index, title, sub }: { index: string; title: string; sub
 
 export default function TerminalChartWorkspace() {
   const [symbol, setSymbol] = useState("OANDA:XAUUSD");
+  const [symbolSearch, setSymbolSearch] = useState("OANDA:XAUUSD");
   const [frame, setFrame] = useState("15");
   const [chartMode, setChartMode] = useState<"single" | "multi">("single");
   const [slots, setSlots] = useState(["OANDA:XAUUSD","BINANCE:BTCUSDT","IDX:COMPOSITE","CAPITALCOM:DXY","OANDA:EURUSD","OANDA:USDJPY"]);
@@ -235,15 +236,15 @@ export default function TerminalChartWorkspace() {
       </section>
 
       <section className="tc-section" id="tc-history">
-        <SectionTitle index="03" title="Historical Gold Chart" sub="Telusuri riwayat XAUUSD dengan pilihan rentang waktu dan timeframe."/>
-        <div className="tc-panel"><div className="tc-toolbar"><b style={{fontSize:11}}>XAUUSD · OANDA</b><select className="tc-select" value={historyRange} onChange={e=>setHistoryRange(e.target.value)}><option value="1M">1 Month</option><option value="3M">3 Months</option><option value="6M">6 Months</option><option value="12M">1 Year</option><option value="60M">5 Years</option><option value="ALL">All available</option></select><span className="tc-muted" style={{marginLeft:"auto"}}>Drawing tersedia dari toolbar chart</span></div><div className="tc-chart-wrap"><TradingViewChart symbol="OANDA:XAUUSD" interval="D" range={historyRange} cleanMode/></div></div>
+        <SectionTitle index="03" title="Historical Gold Chart" sub="Chart historis XAUUSD untuk analisis struktur dan drawing, tanpa volume maupun indikator tambahan."/>
+        <div className="tc-panel"><div className="tc-toolbar"><b style={{fontSize:11}}>XAUUSD · OANDA</b><select className="tc-select" value={historyRange} onChange={e=>setHistoryRange(e.target.value)}><option value="1M">1 Month</option><option value="3M">3 Months</option><option value="6M">6 Months</option><option value="12M">1 Year</option><option value="60M">5 Years</option><option value="ALL">All available</option></select><span className="tc-muted" style={{marginLeft:"auto"}}>Drawing tersedia dari toolbar chart</span></div><div className="tc-chart-wrap"><TradingViewChart symbol="OANDA:XAUUSD" interval={frame} range={historyRange} cleanMode/></div></div>
       </section>
 
       <section className="tc-section" id="tc-chart">
         <SectionTitle index="04" title="Multi-Timeframe Chart" sub="Chart utama dengan pergantian timeframe dan fasilitas drawing dari TradingView."/>
         <div className="tc-panel">
           <div className="tc-toolbar">
-            <input className="tc-select tc-symbol-search" list="tc-symbol-suggestions" value={symbol} onChange={e=>setSymbol(e.target.value.toUpperCase())} onBlur={()=>setSymbol(s=>s.trim() || "OANDA:XAUUSD")} aria-label="Cari simbol TradingView" placeholder="Cari pair / simbol (contoh: OANDA:XAUUSD)"/><datalist id="tc-symbol-suggestions">{["OANDA:XAUUSD","OANDA:EURUSD","OANDA:GBPUSD","OANDA:USDJPY","BINANCE:BTCUSDT","BITSTAMP:BTCUSD","NASDAQ:QQQ","CAPITALCOM:DXY","IDX:COMPOSITE"].map(s=><option key={s} value={s}/>)}</datalist>
+            <input className="tc-select tc-symbol-search" list="tc-symbol-suggestions" value={symbolSearch} aria-label="Cari simbol TradingView" placeholder="Cari pair / simbol (contoh: OANDA:XAUUSD)" onChange={e=>setSymbolSearch(e.target.value.toUpperCase())} onKeyDown={e=>{if(e.key==="Enter" && symbolSearch.trim())setSymbol(symbolSearch.trim().toUpperCase());}}/><datalist id="tc-symbol-suggestions">{["OANDA:XAUUSD","OANDA:EURUSD","OANDA:GBPUSD","OANDA:USDJPY","BINANCE:BTCUSDT","BITSTAMP:BTCUSD","NASDAQ:QQQ","CAPITALCOM:DXY","IDX:COMPOSITE"].map(s=><option key={s} value={s}/>)}</datalist>
             <div className="tc-control-group"><button className={"tc-btn "+(chartMode==="single"?"on":"")} onClick={()=>setChartMode("single")}>Single Chart</button><button className={"tc-btn "+(chartMode==="multi"?"on":"")} onClick={()=>setChartMode("multi")}>Multi-Timeframe</button></div>
             {chartMode==="single" && <div className="tc-control-group">{FRAMES.map(f=><button key={f} className={"tc-btn "+(frame===f?"on":"")} onClick={()=>setFrame(f)}>{FRAME_LABELS[f]}</button>)}</div>}
             <span className="tc-muted tc-provider-label">TradingView · {chartMode==="multi"?"6 fixed timeframes":FRAME_LABELS[frame]}</span>
