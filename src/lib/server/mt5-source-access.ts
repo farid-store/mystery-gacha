@@ -59,11 +59,10 @@ export async function getVerifiedMt5AccountIds(uid: string): Promise<string[]> {
   const snapshot = await adminDb()
     .collection("ibSubmissions")
     .where("userId", "==", uid)
-    .where("status", "==", "approved")
-    .limit(100)
     .get();
 
   return [...new Set(snapshot.docs
+    .filter((doc) => doc.data().status === "approved")
     .map((doc) => String(doc.data().accountNo ?? "").trim())
     .filter((accountNo) => /^[A-Za-z0-9._-]{4,32}$/.test(accountNo)))];
 }
