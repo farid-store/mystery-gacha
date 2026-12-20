@@ -10,12 +10,15 @@ type ReadMode = "eco" | "ultra" | "realtime";
 type DashboardData = {
   history: Row[];
   curve: Row[];
+  curveMeta?: { totalPointsScanned?: number; chartPoints?: number; complete?: boolean; firstTs?: any; lastTs?: any };
   commands: Row[];
 };
+type CurveRange = "7d" | "30d" | "90d" | "1y" | "all";
 
 const EMPTY_DATA: DashboardData = {
   history: [],
   curve: [],
+  curveMeta: undefined,
   commands: [],
 };
 
@@ -232,17 +235,35 @@ function mergeRows(existing: Row[], incoming: Row[], field: string, direction: "
     .slice(direction === "asc" ? -cap : 0, direction === "asc" ? undefined : cap);
 }
 
-function chartPoints(points: Row[]) {
-  const values = points.map((point) => numeric(point.equity) ?? numeric(point.balance)).filter((value): value is number => value !== null);
-  if (values.length < 2) return "";
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+function chartPoints(points: Row[], field: "balance" | "equity", min: number, max: number) {
+  const values = points.map((point) => numeric(point[field]));
+  if (values.filter((value) => value !== null).length < 2) return "";
   const range = max - min || 1;
   return values.map((value, index) => {
-    const x = (index / (values.length - 1)) * 1000;
+    if (value === null) return null;
+    const x = (index / Math.max(1, values.length - 1)) * 1000;
     const y = 135 - ((value - min) / range) * 110;
     return x.toFixed(1) + "," + y.toFixed(1);
-  }).join(" ");
+  }).filter(Boolean).join(" ");
+}
+
+function rangeDuration(range: CurveRange) {
+  if (range === "7d") return 7 * 86400000;
+  if (range === "30d") return 30 * 86400000;
+  if (range === "90d") return 90 * 86400000;
+  if (range === "1y") return 365 * 86400000;
+  return null;
+}
+
+function formatAccountAge(createdAt: any, now: number) {
+  const started = millis(createdAt);
+  if (!started) return "—";
+  const days = Math.max(0, Math.floor((now - started) / 86400000));
+  if (days < 1) return "Hari pertama";
+  if (days < 30) return days + " hari";
+  const months = Math.floor(days / 30);
+  const years = Math.floor(months / 12);
+  return years > 0 ? years + " thn " + (months % 12) + " bln" : months + " bulan";
 }
 
 
@@ -257,6 +278,7 @@ export default function AccountDashboard() {
   const [dataLoading, setDataLoading] = useState(true);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [curveRange, setCurveRange] = useState<CurveRange>("all");
 
   useEffect(() => {
     setMode(readMode());
@@ -394,7 +416,8 @@ export default function AccountDashboard() {
         const history = Array.isArray(payload.history) ? payload.history : [];
         const curve = Array.isArray(payload.curve) ? payload.curve : [];
         const commands = Array.isArray(payload.commands) ? payload.commands : [];
-        cache = { history, curve, commands };
+        const curveMeta = payload.curveMeta && typeof payload.curveMeta === "object" ? payload.curveMeta : undefined;
+        cache = { history, curve, curveMeta, commands };
         writeDashboardCache("history", accountId, history);
         writeDashboardCache("curve", accountId, curve);
         if (!stopped) {
@@ -453,7 +476,23 @@ export default function AccountDashboard() {
   const positions = listValue(account?.positions);
   const pendingOrders = listValue(account?.pendingOrders);
   const stats = calculateStats(data.history, account?.stats);
-  const curve = chartPoints(data.curve);
+  const rangeMs = rangeDuration(curveRange);
+  const rangedCurve = rangeMs === null
+    ? data.curve
+    : data.curve.filter((point) => millis(point.ts) >= now - rangeMs);
+  const chartValues = rangedCurve.flatMap((point) => [numeric(point.balance), numeric(point.equity)])
+    .filter((value): value is number => value !== null);
+  const chartMin = chartValues.length ? Math.min(...chartValues) : 0;
+  const chartMax = chartValues.length ? Math.max(...chartValues) : 1;
+  const balanceCurve = chartPoints(rangedCurve, "balance", chartMin, chartMax);
+  const equityCurve = chartPoints(rangedCurve, "equity", chartMin, chartMax);
+  const curve = equityCurve || balanceCurve;
+  const initialBalance = numeric(account?.startingBalance);
+  const balanceChange = initialBalance !== null && balance !== null ? balance - initialBalance : null;
+  const balanceChangePct = initialBalance !== null && initialBalance > 0 && balanceChange !== null
+    ? (balanceChange / initialBalance) * 100
+    : null;
+  const accountAge = formatAccountAge(account?.createdAt, now);
   const recentTrades = data.history.slice(0, 6);
   const recentCommands = data.commands.slice(0, 4);
   const selected = accounts.find((item) => item.id === accountId) ?? selectedAccount;
@@ -556,32 +595,53 @@ export default function AccountDashboard() {
               <div className={styles.panelHeader}>
                 <div>
                   <span className={styles.label}>ACCOUNT PERFORMANCE</span>
-                  <h2>Equity development</h2>
+                  <h2>Lifetime balance & equity</h2>
                 </div>
-                <span className={styles.panelMeta}>Last {data.curve.length.toLocaleString("id-ID")} points</span>
+                <span className={styles.panelMeta}>{rangedCurve.length.toLocaleString("id-ID")} titik · {curveRange === "all" ? "Lifetime" : curveRange.toUpperCase()}</span>
+              </div>
+              <div className={styles.lifetimeMetrics}>
+                <div><span>INITIAL BALANCE</span><strong>{formatMoney(initialBalance, currency)}</strong></div>
+                <div><span>CURRENT BALANCE</span><strong>{formatMoney(balance, currency)}</strong></div>
+                <div><span>BALANCE CHANGE</span><strong className={balanceChange !== null && balanceChange < 0 ? styles.negative : styles.positive}>{formatMoney(balanceChange, currency)}{balanceChangePct === null ? "" : " (" + formatNumber(balanceChangePct, 2) + "%)"}</strong></div>
+                <div><span>ACCOUNT AGE</span><strong>{accountAge}</strong></div>
+              </div>
+              <div className={styles.chartToolbar}>
+                <div className={styles.chartLegend}><span className={styles.legendBalance} /> Balance <span className={styles.legendEquity} /> Equity</div>
+                <div className={styles.rangeButtons}>
+                  {(["7d", "30d", "90d", "1y", "all"] as CurveRange[]).map((range) => (
+                    <button key={range} type="button" className={curveRange === range ? styles.rangeActive : ""} onClick={() => setCurveRange(range)}>
+                      {range === "all" ? "ALL" : range.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
               </div>
               {curve ? (
                 <div className={styles.chartWrap}>
-                  <svg viewBox="0 0 1000 150" role="img" aria-label="Grafik equity curve">
+                  <svg viewBox="0 0 1000 150" role="img" aria-label="Grafik perjalanan balance dan equity sejak akun dibuat">
                     <defs>
                       <linearGradient id="gbEquityLine" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stopColor="#d8b76e" stopOpacity=".24" />
+                        <stop offset="0%" stopColor="#d8b76e" stopOpacity=".20" />
                         <stop offset="100%" stopColor="#d8b76e" stopOpacity="0" />
                       </linearGradient>
                     </defs>
-                    <polygon points={"0,150 " + curve + " 1000,150"} fill="url(#gbEquityLine)" />
-                    <polyline points={curve} fill="none" stroke="#d8b76e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                    {equityCurve ? <polygon points={"0,150 " + equityCurve + " 1000,150"} fill="url(#gbEquityLine)" /> : null}
+                    {balanceCurve ? <polyline points={balanceCurve} fill="none" stroke="#91a5bf" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /> : null}
+                    {equityCurve ? <polyline points={equityCurve} fill="none" stroke="#d8b76e" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" /> : null}
                   </svg>
                 </div>
               ) : (
-                <div className={styles.chartEmpty}>Equity curve belum memiliki cukup titik data.</div>
+                <div className={styles.chartEmpty}>Belum cukup titik equity curve pada rentang waktu ini.</div>
               )}
+              {data.curveMeta?.complete === false ? (
+                <span className={styles.sourceNote}>Riwayat sangat panjang: pemindaian dibatasi 50.000 titik. Grafik belum mencakup seluruh histori akun.</span>
+              ) : null}
               <div className={styles.performanceStats}>
                 <div><span>NET PROFIT</span><strong>{formatMoney(numeric(stats?.netProfit), currency)}</strong></div>
                 <div><span>WIN RATE</span><strong>{stats?.winRate === null || stats?.winRate === undefined ? "—" : formatNumber(numeric(stats.winRate), 1) + "%"}</strong></div>
                 <div><span>PROFIT FACTOR</span><strong>{stats?.profitFactor === null || stats?.profitFactor === undefined ? "—" : stats.profitFactor === Number.POSITIVE_INFINITY ? "∞" : formatNumber(numeric(stats.profitFactor), 2)}</strong></div>
                 <div><span>CLOSED TRADES</span><strong>{formatNumber(numeric(stats?.trades ?? stats?.totalTrades), 0)}</strong></div>
               </div>
+              <span className={styles.sourceNote}>Balance change membandingkan saldo saat ini dengan starting balance yang dicatat EA; perubahan deposit/withdrawal juga dapat memengaruhi angka ini.</span>
               {stats?._source === "history" ? (
                 <span className={styles.sourceNote}>Dihitung dari closed history yang berhasil dimuat (maks. 4.000 record).</span>
               ) : (
