@@ -33,7 +33,6 @@ function TradingViewAdvancedChart({ symbol, interval }: { symbol: string; interv
     chart.setAttribute("theme", "dark");
     chart.setAttribute("hide-volume", "");
     chart.setAttribute("allow-symbol-change", "");
-    chart.setAttribute("show-drawing-toolbar", "");
     chart.setAttribute("show-date-ranges", "");
     chart.className = "tc-tv-advanced";
     chart.style.width = "100%";
@@ -138,7 +137,7 @@ function SectionTitle({ index, title, sub }: { index: string; title: string; sub
 export default function TerminalChartWorkspace() {
   const [symbol, setSymbol] = useState("FPMARKETS:US100");
   const [symbolSearch, setSymbolSearch] = useState("FPMARKETS:US100");
-  const [frame, setFrame] = useState("15");
+  const [frame, setFrame] = useState("5");
   const [chartMode, setChartMode] = useState<"single" | "multi">("single");
   const [slots, setSlots] = useState(["OANDA:XAUUSD","BINANCE:BTCUSDT","IDX:COMPOSITE","CAPITALCOM:DXY","OANDA:EURUSD","OANDA:USDJPY"]);
   const [historyRange, setHistoryRange] = useState("12M");
@@ -204,7 +203,7 @@ export default function TerminalChartWorkspace() {
         .tc-slot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
         .tc-slot{height:360px;min-width:0}.tc-slot .tc-tv-widget{height:310px!important}.tc-slot select{max-width:min(240px,55%);min-width:0}
         .tc-macro-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tc-macro{height:260px}.tc-macro .tc-tv-widget{height:220px!important}
-        .tc-heat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.tc-news-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.tc-news-panel{min-height:720px}.tc-news-panel .tc-tv-widget{height:660px!important}.tc-heat{height:620px}
+        .tc-heat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.tc-heat{height:560px;min-width:0}.tc-heat .tc-tv-widget{height:510px!important}.tc-news-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.tc-news-panel{min-height:720px}.tc-news-panel .tc-tv-widget{height:660px!important}.tc-heat{height:620px}
                 .tc-muted{color:var(--tc-muted);font-size:11px;line-height:1.6}
         .tc-session-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
         .tc-session{padding:18px;background:var(--tc-panel);border:1px solid var(--tc-line);border-radius:10px;min-height:126px}.tc-session b{display:block;font-size:12px}.tc-session strong{display:block;font:600 21px ui-monospace,monospace;margin:9px 0}.tc-session small{font-size:10px;color:var(--tc-muted)}
@@ -212,7 +211,7 @@ export default function TerminalChartWorkspace() {
         .tc-ai-line{padding:14px;border-radius:8px;background:var(--tc-panel2);font-size:11px;line-height:1.7}.tc-ai-state{display:flex;align-items:center;gap:8px;color:#d9c59f;font-size:11px;font-weight:700}.tc-ai-state:before{content:"";width:7px;height:7px;border-radius:50%;background:#c6a66b}
         @media(max-width:1100px){.tc-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:950px){.tc-grid-4,.tc-macro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-grid-2{grid-template-columns:1fr}.tc-heat{height:540px}.tc-mtf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-        @media(max-width:620px){.tc-root{padding:10px}.tc-hero{align-items:flex-start;flex-direction:column;padding:17px 0}.tc-live{font-size:10px}.tc-nav{top:54px;margin:0 -10px;padding:9px 10px}.tc-section{padding-top:20px;scroll-margin-top:105px}.tc-slot-grid,.tc-heat-grid,.tc-news-grid{grid-template-columns:1fr}.tc-mtf-grid{grid-template-columns:1fr}.tc-mtf-slot{height:340px}.tc-mtf-slot .tc-tv-widget{height:300px!important}.tc-slot{height:360px}.tc-slot .tc-tv-widget{height:300px!important}.tc-chart-wrap{height:500px}.tc-grid-4,.tc-macro-grid,.tc-session-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-quote{padding:8px;min-height:180px}.tc-quote .tc-tv-widget{height:164px!important}.tc-macro{height:245px}.tc-macro .tc-tv-widget{height:205px!important}.tc-heat{height:500px}.tc-ai-form{flex-direction:column}.tc-ai-form button{width:100%}}
+        @media(max-width:620px){.tc-root{padding:10px}.tc-hero{align-items:flex-start;flex-direction:column;padding:17px 0}.tc-live{font-size:10px}.tc-nav{top:54px;margin:0 -10px;padding:9px 10px}.tc-section{padding-top:20px;scroll-margin-top:105px}.tc-slot-grid,.tc-heat-grid,.tc-news-grid{grid-template-columns:1fr}.tc-mtf-grid{grid-template-columns:1fr}.tc-mtf-slot{height:430px}.tc-mtf-slot .tc-tv-advanced-host{height:378px!important}.tc-slot{height:360px}.tc-slot .tc-tv-widget{height:300px!important}.tc-chart-wrap{height:500px}.tc-grid-4,.tc-macro-grid,.tc-session-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-quote{padding:8px;min-height:180px}.tc-quote .tc-tv-widget{height:164px!important}.tc-macro{height:245px}.tc-macro .tc-tv-widget{height:205px!important}.tc-heat{height:500px}.tc-ai-form{flex-direction:column}.tc-ai-form button{width:100%}}
         @media(max-width:390px){.tc-grid-4,.tc-session-grid{grid-template-columns:1fr}.tc-chart-wrap{height:430px}.tc-slot{height:340px}.tc-panel-head{align-items:flex-start;flex-wrap:wrap}}
       `}</style>
 
@@ -275,11 +274,11 @@ export default function TerminalChartWorkspace() {
       <section className="tc-section" id="tc-heatmap">
         <SectionTitle index="08" title="Market Heatmaps" sub="Bandingkan kekuatan pasar saham, crypto, dan mata uang."/>
         <div className="tc-heat-grid">
-          <div className="tc-panel"><div className="tc-panel-head">S&amp;P 500 · US EQUITIES <small>Market cap / sector</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={430} config={{dataSource:"SPX500",blockSize:"market_cap_basic",blockColor:"change",grouping:"sector",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
-          <div className="tc-panel"><div className="tc-panel-head">CRYPTO ASSETS <small>Market cap / 24h change</small></div><TradingViewWidget script="embed-widget-crypto-coins-heatmap.js" height={430} config={{dataSource:"Crypto",blockSize:"market_cap_calc",blockColor:"24h_close_change|5",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
-          <div className="tc-panel"><div className="tc-panel-head">IHSG · INDONESIA EQUITIES <small>IDX market</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={430} config={{dataSource:"AllID",blockSize:"market_cap_basic",blockColor:"change",grouping:"sector",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
-          <div className="tc-panel"><div className="tc-panel-head">GLOBAL FOREX HEATMAP <small>Currency strength</small></div><TradingViewWidget script="embed-widget-forex-heat-map.js" height={430} config={{colorTheme:"dark",isTransparent:true,locale:"en",currencies:["EUR","USD","JPY","GBP","CHF","AUD","CAD","NZD","CNY","IDR"],backgroundColor:"transparent",width:"100%",height:"100%"}}/></div>
-          <div className="tc-panel"><div className="tc-panel-head">FOREX CROSS RATES <small>Major pairs</small></div><TradingViewWidget script="embed-widget-forex-cross-rates.js" height={430} config={{width:"100%",height:"100%",colorTheme:"dark",isTransparent:true,locale:"en",currencies:["USD","EUR","JPY","GBP","CHF","AUD","CAD","NZD"],backgroundColor:"transparent"}}/></div>
+          <div className="tc-panel tc-heat"><div className="tc-panel-head">S&amp;P 500 · US EQUITIES <small>Market cap / sector</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={510} config={{dataSource:"SPX500",blockSize:"market_cap_basic",blockColor:"change",grouping:"sector",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
+          <div className="tc-panel tc-heat"><div className="tc-panel-head">CRYPTO ASSETS <small>Market cap / 24h change</small></div><TradingViewWidget script="embed-widget-crypto-coins-heatmap.js" height={430} config={{dataSource:"Crypto",blockSize:"market_cap_calc",blockColor:"24h_close_change|5",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
+          <div className="tc-panel tc-heat"><div className="tc-panel-head">IHSG · INDONESIA EQUITIES <small>IDX market</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={430} config={{dataSource:"AllID",blockSize:"market_cap_basic",blockColor:"change",grouping:"sector",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
+          <div className="tc-panel tc-heat"><div className="tc-panel-head">GLOBAL FOREX HEATMAP <small>Currency strength</small></div><TradingViewWidget script="embed-widget-forex-heat-map.js" height={430} config={{colorTheme:"dark",isTransparent:true,locale:"en",currencies:["EUR","USD","JPY","GBP","CHF","AUD","CAD","NZD","CNY","IDR"],backgroundColor:"transparent",width:"100%",height:"100%"}}/></div>
+          <div className="tc-panel tc-heat"><div className="tc-panel-head">FOREX CROSS RATES <small>Major pairs</small></div><TradingViewWidget script="embed-widget-forex-cross-rates.js" height={430} config={{width:"100%",height:"100%",colorTheme:"dark",isTransparent:true,locale:"en",currencies:["USD","EUR","JPY","GBP","CHF","AUD","CAD","NZD"],backgroundColor:"transparent"}}/></div>
           <div className="tc-panel" style={{padding:16}}><b style={{fontSize:12}}>Cara membaca heatmap</b><p className="tc-muted">Warna hijau menunjukkan penguatan relatif dan merah menunjukkan pelemahan relatif pada periode widget. Gunakan heatmap sebagai konteks breadth/rotasi, bukan sinyal entry mandiri.</p><p className="tc-muted">Data dan simbol mengikuti cakupan provider TradingView.</p></div>
         </div>
       </section>
