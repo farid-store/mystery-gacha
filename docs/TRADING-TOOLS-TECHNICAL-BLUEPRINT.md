@@ -1593,3 +1593,97 @@ Standard mode memilih zona aktif terdekat yang sedang disentuh atau ≤3 ATR, de
 ### 43.6 QDOM static-audit completion boundary
 Source-visible QDOM engine behavior is now documented across sections 36–37 and 42–43: zone detector/lifecycle, scoring, flow, MTF, liquidity map, whale estimate, heatmap, tape/wave, breakout, FVG/iFVG, planner, margin guard, news, Monte Carlo, scanner, calibration and reaction tracker. Remaining external dependency is the live data provider behavior (Binance responses/availability/rate limits) and `CFG` bridge values supplied by the host app. Runtime tests—including fallback, stale state, mobile performance, probability repeatability and data-empty scenarios—remain intentionally scheduled for the final testing stage.
 
+
+
+## 44. Backtest Lab — audit lanjutan data pipeline, engine, rules dan persistensi
+
+Audit statis terhadap `src/terminal/pages/backtest.ts`. Tidak mengubah source aplikasi dan tidak menjalankan simulasi runtime.
+
+### 44.1 Data source dan timeframe
+- Timeframe internal: M1 60s, M5 300s, M15 900s, M30 1800s, H1 3600s, H4 14400s, D1 86400s.
+- Binance source memakai Spot REST `/api/v3/klines`, host utama `api.binance.com`, fallback `data-api.binance.vision`. Bukan Futures kline endpoint.
+- Fetch paginasi per maksimal 1,000 candle, mundur memakai `endTime=firstOpenTime−1`; batas total berasal input bars. Jika kedua host gagal, tampilkan error dan sarankan CSV.
+- Binance candle response dipetakan ke timestamp open time (ms→s), OHLC; volume dan taker data tidak dimasukkan ke model.
+- Dataset CSV mengidentifikasi delimiter dari tab/semicolon/comma dan mendukung header date/time/OHLC atau positional format. Timestamp numeric 9–13 digit, ISO-like YYYY-MM-DD / DD-MM-YYYY dan Date.parse fallback; semua date string dibaca/ditulis sebagai UTC.
+- CSV parser memakai split sederhana per delimiter dan bukan RFC4180 quote-aware parser. Field berisi delimiter dalam quoted string tidak didukung.
+- Validasi candle: OHLC positif, high ≥ low, high/low dikoreksi agar mencakup open/close. Timestamp disortir ascending; duplikat timestamp dibuang dengan mempertahankan row pertama. Minimal 50 unique valid candles untuk dataset final.
+- Multi-file import membaca file satu per satu; tiap file boleh lolos minimal1 row, lalu semua digabung, sort, dedupe dan finalisasi minimal50. File gagal dilewati dan dirangkum; file valid lainnya tetap dipakai.
+- Base timeframe inferred dari sekitar 400 timestamp difference pertama, memakai nilai sekitar persentil30; decimals inferred dari maksimal80 close awal, dibatasi 0–5. Untuk Binance baseSec dipaksa sesuai timeframe pilihan.
+- Instrument guess berdasarkan nama: XAU/GOLD/PAXG contract100, spread default0.3 bila falsy; BTC/ETH/SOL/BNB contract1, spread BTC10/ETH1/others0.1. Ini heuristic defaulting, bukan broker symbol specification; perhatikan spread nol bisa diganti ke default saat guess.
+- Higher timeframe dibentuk dari base candles dengan agregasi OHLC. Current aggregate candle dihitung hanya sampai replay cursor; candle berikutnya tidak dibaca untuk current view. Cache per timeframe dibersihkan saat dataset diganti.
+
+### 44.2 Replay engine and no-lookahead behavior
+- Replay start index = max(min(60,n−1), floor(25% × n)); session begins with initial balance, empty positions/pending/closed and initial equity point.
+- Play uses requestAnimationFrame accumulator and configurable speed; each frame processes up to500 base candles. Step processes N candles; Step Bar advances to end of current aggregated timeframe bar or next timeframe bar if current is complete.
+- Rewind stores pre-candle snapshots in memory, max1,200 checkpoints. Snapshot includes positions, pending, closed length, balance, IDs, equity length/last point, peak/DD, day state, breach and violations. Rewind only works for candles processed since current page/session; it is not a persistent historical undo log.
+- Current aggregated candle OHLC is truncated to replay cursor, avoiding future candles in chart/indicator calculation. Indicator computation uses data up to visible cursor.
+- Equity sampling stride is max(1,ceil(n/4000)); manual action on same timestamp updates existing point rather than duplicate. Max DD is peak-to-equity; separate balancePeak is used for balance-based trailing DD.
+
+### 44.3 Order pricing, spread and execution sequence
+- Tick = 10^-decimals; pending proximity band = max(1.2×spread, 2 ticks). Pending price inside the band around bid/ask is rejected as too close; type is inferred by side and price.
+- BUY market enters at close/current base price + spread; SELL market enters at current base price. Floating mark BUY=close; SELL=close+spread.
+- BUY limit fill when candle low + spread ≤ limit; fill price min(limit, open+spread). BUY stop when high+spread ≥ stop; fill max(stop, open+spread). SELL limit when high ≥ limit; fill max(limit, open). SELL stop when low ≤ stop; fill min(stop, open).
+- Pending fills are processed before existing-position exits. Margin is rechecked on fill; a triggered order is canceled if used margin exceeds equity or enabled prop margin limit.
+- A newly filled order is checked for SL/TP on its fill candle. SL takes priority if both touch. TP for LIMIT is counted only if candle close also passes TP (to avoid assuming whether TP occurred after fill); STOP pending TP can use intrabar touch. Existing position SL/TP both touched same candle also gives SL priority.
+- Existing BUY SL gap exit uses min(SL,open); BUY TP uses max(TP,open). SELL applies spread to stop/target comparisons and open fill. This is a deterministic conservative candle model, not tick-by-tick path reconstruction.
+- Newly opened market positions are not evaluated by the existing-position loop on their opening candle; pending positions have a separate fill-candle SL/TP check.
+- Manual close uses current cursor price (SELL includes spread), close all cancels pending. Reverse closes old side and opens opposite at market without carrying SL/TP; user must reapply brackets.
+- Commission = configured commission × lots at close. No swap, overnight financing, variable commission tiers or separate exchange fees found. Spread is a constant configured input; no historical spread series or dynamic slippage model.
+- Candle model cannot determine actual intrabar order of high/low; SL-first policy is conservative but can differ from real execution.
+
+### 44.4 P/L, risk and performance formulas
+- Margin per lot = contract × current price / max(1, leverage). Used margin = sum(marginPerLot × lots). Equity = balance + floating P/L. Margin limit = (balance or equity per config) × marginPct/100.
+- Floating P/L = signed(mark−entry) × lots × contract. BUY mark=close; SELL mark=close+spread.
+- Closed gross P/L = signed(exit−entry) × lots × contract; commission = comm × lots; net P/L = gross−commission; balance updated by net.
+- Trade R = net P/L / (abs(entry−initial SL) × lots × contract); null without valid initial SL. MFE/MAE are favorable/adverse price distances, not money. The closed trade stores initial/current SL and TP, timestamps, indices, commission, reason, R, MFE and MAE.
+- Risk lot formula = floor((balance × risk%)/(abs(entry−SL) × contract) ×100)/100; then UI may enforce minimum0.01, which can exceed requested risk. Formula does not include commission, slippage, gap risk or min-lot risk warning in computed budget.
+- Default SL distance is max(manual autoSL input or ATR14, 5 ticks). ATR14 is simple mean true range over up to14 prior closed aggregate bars, not Wilder smoothing. RR presets derive TP = entry ± distance×RR; default bracket fallback RR1.5.
+- Stats use closed trades only: wins pnl>0, losses pnl<0, zero excluded from win/loss; win rate wins/all closed; PF gross positive / abs gross negative (Infinity when positive gross and no loss); expectancy net/closed count; average win/loss; average R only among trades with valid R; max consecutive losses; best/worst trade. Return uses balance−initial, not equity−initial. Net statistic sums closed pnl and excludes floating P/L.
+- Max DD uses peak equity sampled by engine; DD% = max dollar DD / peak equity at each sampled point. Equity curve can be downsampled to ~4,000 points, while peak/DD still updates every processed candle.
+- Consistency = largest positive closed-trade day / total closed net profit ×100, grouped by UTC close date; evaluated only after target hit. This is a configured simulator rule, not universal prop firm rule.
+
+### 44.5 Prop rules and Max Floating Loss
+- Defaults: initial balance10,000; contract100; leverage100; spread0.3; commission0; prop mode on; margin limit80% balance; buffer10%; Max FL1%; Max FL buffer0.5%; no-SL grace30s; daily loss5%; overall loss10%; static DD; equity basis; target8%; consistency40%; block margin on; stop on breach; risk1%; auto bracket off; autoSL0; magnet off.
+- Config keys: `ffx_bt_cfg`; legacy migration source `ffx_marginrule`; indicator visibility `ffx_bt_ind`.
+- Daily loss reference resets at UTC date boundary and uses dayStartEq. Overall static floor = initial−initial×overall%; trailing floor = selected peak balance/equity−initial×overall%. Peak balance and peak equity are tracked separately.
+- Rule evaluation order: daily loss, overall DD, then margin rule if positions remain. Target is tracked independently. Violation key dedupes same type per UTC day.
+- If stop-on-breach enabled, positions are closed at current candle mark (SELL includes spread), pending orders cleared, breach state stored and replay paused. If stop disabled, violation is recorded but simulation continues.
+- Margin order check first prevents used margin > equity; prop block additionally rejects new/filled order over margin limit. Max lot helper returns safe and max lots rounded down to0.01, with safe limit applying buffer.
+- Max FL order risk = abs(entry−SL)×lots×contract; allowed money = initial balance × max(0,maxFL−clamped buffer)/100. SL may be omitted at entry but grace timer then forces close at current price if SL remains absent. Grace timer pauses background-tab elapsed time by adding large interval gap to due time.
+- SL cannot be moved to a loss risk exceeding effective Max FL; break-even/profit-side SL allowed. Max FL is a local simulator rule, not a broker/EA enforcement.
+- Prop rule parameters are configurable and must not be presented as identical to any named firm's actual policy without independent rule source.
+
+### 44.6 Indicators, chart drawings and analysis
+- Built-in overlays: EMA20, EMA50, EMA200, SMA50 and Bollinger20,2. EMA alpha=2/(n+1), SMA rolling mean, Bollinger population standard deviation (divide by n). Indicator arrays start only after warmup; EMA warmup up to5×period.
+- Indicator state visibility persisted under `ffx_bt_ind`; indicator calculations only use bars up to replay cursor. No evidence of RSI/MACD/volume indicators in this overlay definition.
+- Chart supports selectable timeframe aggregation, chart drawings, magnet snap, drawing drag/edit, trade position/pending overlays, SL/TP/entry lines, chart context menu and order placement from drawing/menu. Drawings persist in session snapshot.
+- Drawing-based order placement is routed through same validation/order functions; chart interaction does not bypass margin, side, SL/TP or Max FL checks.
+- Equity curve, account rule panels and result table update from simulator state. Closed trade table shows last200 trades, UI initially limits visible rows to20 with show-more control.
+
+### 44.7 Local and Cloud persistence
+- IndexedDB database `ffx_bt`, version1, object store `kv`, key `last`. Local save debounced1,500ms and stores full dataset arrays, cursor, positions, pending, closed, balance, equity, draw, DD, breach, violations, target and timeframe. Restore is offered as “resume last session”.
+- Local config and indicator preferences use localStorage keys `ffx_bt_cfg`, `ffx_marginrule` migration and `ffx_bt_ind`. Cloud redirect migration marker `ffx_bt_cloud_redirect_migration`.
+- Firestore path `users/{uid}/backtestSnapshots/latest` plus `chunks/{zero-padded-index}`. Snapshot v2 includes candle arrays, session trade state, equity/DD, drawings, day state, breach/violations, target, timeframe/view, indicators and config.
+- Normal cloud save splits serialized snapshot into 350,000-character chunks, writes metadata, deletes old chunks in batches up to450 and writes chunks sequentially. Explicit auth/user required. Restore validates metadata chunk count, candle field presence and equal OHLC/time lengths, then rehydrates typed arrays.
+- Cloud restore requires user confirmation and replaces currently open session. It does not merge two backtest sessions.
+- Local `persist()` does not schedule cloud save: the `scheduleCloudSave()` call is explicitly disabled to avoid Firestore quota usage. Cloud backup is a separate explicit action / auth migration path, not continuous autosync.
+- Anonymous-to-auth migration helper reads source cloud backup, asks before replacing existing target backup, writes larger 700,000-character chunks in batches of five, then metadata. Auth/redirect path may call cloud save/migration.
+- Cloud security rules, actual project quota and deployed behavior are outside this file; verify at final integration stage.
+
+### 44.8 Import/export and instrument assumptions
+- CSV export includes id,side,lots,open_time,entry,close_time,exit,sl,tp,reason,R,commission,pnl. It exports closed trades only; no pending/open positions, candle data, equity curve or config.
+- PNG report uses 1200×675 landscape and displays net, return, trades, win rate, PF, expectancy, max DD and avg R plus equity curve; label says historical simulation, not guaranteed results. Theme from `GBC_CERT_ENGINE.getTheme('BACKTEST')` with fallback palette.
+- Dataset name drives instrument guess; this can silently set contract/spread assumptions. User must verify contract, leverage, spread and commission before interpreting results. Contract100 default is not universal across XAUUSD, crypto, indices, FX or CFD brokers.
+- Binance source is Spot OHLC only. It is not equivalent to XAUUSD/FX broker candles, nor does symbol price imply matching broker contract, session, timezone or spread.
+- Data source, instrument, timeframe, timezone and cost assumptions should be included in any exported report or displayed adjacent to results.
+
+### 44.9 Static audit completeness and final test boundary
+Source-visible Backtest Lab now documented across sections 13, 29, 38 and 44: data import/fetch, timeframe aggregation, replay/no-lookahead, order types, execution assumptions, P/L, margin, prop rules, Max FL, indicators, drawing, stats, exports, local IndexedDB, cloud snapshot and auth migration. Runtime testing remains deferred:
+- CSV variants, malformed headers, timestamp zones, duplicate timestamps, merged files and minimum candle counts.
+- Binance primary/fallback, pagination, rate limits, unavailable symbol and Spot-vs-broker data differences.
+- BUY/SELL market and all pending types, gap fills, same-candle SL/TP, spread, commission and margin rejection.
+- Daily reset UTC, static/trailing DD, balance/equity basis, Max FL grace, no-SL auto-close, consistency and breach stop.
+- Indicator no-lookahead, HTF aggregation, replay speed, rewind and large dataset performance.
+- IndexedDB resume, Firebase auth, cloud chunk integrity, restore replacement, permission-denied and quota errors.
+- CSV/PNG accuracy and mobile chart interaction.
+
