@@ -143,7 +143,7 @@ export default function TerminalChartWorkspace() {
   const [slots, setSlots] = useState(["OANDA:XAUUSD","BINANCE:BTCUSDT","IDX:COMPOSITE","CAPITALCOM:DXY","OANDA:EURUSD","OANDA:USDJPY"]);
   const [historyRange, setHistoryRange] = useState("12M");
   const [clock, setClock] = useState(new Date());
-  const [activeSection, setActiveSection] = useState("overview");
+  const [activeSection, setActiveSection] = useState("sessions");
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
