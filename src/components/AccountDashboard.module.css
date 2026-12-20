@@ -13,7 +13,7 @@
   color: var(--dash-text);
   padding: 4px 0 28px;
 }
-:global(.gb-main:has(.dashboard)) {
+:global(.gb-main):has(.dashboard) {
   width: 100%;
   max-width: 1540px;
   padding: 26px clamp(16px, 2.2vw, 32px) 48px;
