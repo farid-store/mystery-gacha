@@ -29,7 +29,9 @@ function TradingViewChart({ symbol, interval, compact = false, range }: { symbol
       allow_symbol_change: !compact,
       hide_top_toolbar: compact,
       hide_legend: compact,
-      hide_side_toolbar: compact,
+      // Match the original interactive Advanced Chart: keep TradingView's native
+      // drawing toolbar on the full chart; hide it only in compact preview charts.
+      ...(compact ? { hide_side_toolbar: true } : {}),
       hide_volume: compact,
       save_image: !compact,
       withdateranges: !compact,
