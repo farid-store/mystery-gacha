@@ -95,12 +95,19 @@ export async function GET(
     }
 
     const MAX_CHART_POINTS = 1200;
-    const curve = allCurvePoints.length <= MAX_CHART_POINTS
-      ? allCurvePoints
-      : Array.from({ length: MAX_CHART_POINTS }, (_, index) => {
-          const sourceIndex = Math.round(index * (allCurvePoints.length - 1) / (MAX_CHART_POINTS - 1));
-          return allCurvePoints[sourceIndex];
-        });
+    let curve = allCurvePoints;
+    if (allCurvePoints.length > MAX_CHART_POINTS) {
+      const sampled = Array.from({ length: MAX_CHART_POINTS }, (_, index) => {
+        const sourceIndex = Math.round(index * (allCurvePoints.length - 1) / (MAX_CHART_POINTS - 1));
+        return allCurvePoints[sourceIndex];
+      });
+      // Preserve high resolution near the present so short-range filters
+      // (7D / 30D) remain useful even on accounts with years of history.
+      const combined = new Map<string, Record<string, any>>();
+      sampled.forEach((point) => combined.set(String(point.id), point));
+      allCurvePoints.slice(-1000).forEach((point) => combined.set(String(point.id), point));
+      curve = [...combined.values()].sort((a, b) => Number(a.ts) - Number(b.ts));
+    }
 
     return NextResponse.json(
       {
