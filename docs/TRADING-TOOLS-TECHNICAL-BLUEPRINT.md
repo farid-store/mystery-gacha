@@ -836,3 +836,76 @@ Key literal yang ditemukan pada QDOM runtime (sebagian berupa setting umum dan s
 - Client Terminal Chart memanggil `/api/gemini`, tetapi route dengan path tersebut tidak ditemukan pada tree `src/app/api` branch main yang diperiksa. Bisa jadi endpoint berasal dari rewrite/deployment eksternal atau memang tidak tersedia; harus diverifikasi lewat config/deployment sebelum UI mengandalkan endpoint tersebut.
 - Tidak ditemukan file `firestore.rules` atau `firestore.indexes.json` pada tree root yang diperiksa. Rules/indexes mungkin dikelola di Firebase Console atau repo lain. Tidak boleh diasumsikan rules default.
 - File `funded-journey` tetap hanya referensi baca. Tidak ada perubahan pada repository tersebut.
+
+
+## 32. Kontrak webhook MT5 — schema history dan alur persistensi (referensi read-only)
+
+Sumber implementasi producer: `farid-store/funded-journey/api/webhook.js`. Repository producer tidak diubah.
+
+### 32.1 Autentikasi dan request
+- Handler POST membaca JSON body dan memeriksa `body.token` terhadap secret server `EA_WEBHOOK_SECRET`; jika tidak tersedia/tidak cocok, respons 401.
+- `body.account.login` wajib ada; dipakai sebagai document ID `accounts/{login}`.
+- Payload utama: `token`, `account`, `positions[]`, `pendingOrders[]`, `exposure[]`, `history[]`, `bars`, `sig[]`, `lv[]`, `mtf[]`, `fibo[]`, `stats`, `calendar[]`, `chartBars[]`, `marketBars[]`, `sigEv[]`, `sigOut[]`, `reason`.
+- Batas jumlah pada webhook: sig 8, lv 40, mtf 8, fibo 12, calendar 200, incoming history candidates 500, signal events/outcomes masing-masing 60; bars MTF menyimpan paling banyak 60 candle per timeframe.
+
+### 32.2 History normalized contract
+- History doc ID adalah string `ticket`, path `accounts/{login}/history/{ticket}`.
+- `cleanObj(t)` mempertahankan field scalar/objek yang lolos sanitasi; numeric keys berikut dipaksa menjadi angka:
+  `volume`, `openPrice`, `closePrice`, `openTime`, `closeTime`, `durationSec`, `profit`, `swap`, `commission`, `netProfit`, `sl`, `tp`, `avgClosePrice`, `initialSl`, `initialTp`, `initialRiskMoney`, `rMultiple`, `rNet`, `mae`, `mfe`, `maePct`.
+- `ticket`, `symbol`, `type` dipaksa string. `day` dipertahankan bila format YYYY-MM-DD valid; selain itu diturunkan dari `closeTime` menggunakan tanggal UTC.
+- Karena `cleanObj` mempertahankan field tambahan yang valid, schema ini tidak sepenuhnya closed; field lain seperti `exitReason` dan metadata tambahan dapat ikut tersimpan jika dikirim.
+- Trade dianggap sama hanya bila day sama, seluruh daftar numerik pembanding yang ada di kode sama dalam toleransi 1e-6, dan `exitReason` sama. Perubahan trade lama memicu recompute dailyPnl untuk hari lama dan baru.
+- Candidate dipilih jika migration atau closeTime >= lastHistorySync − 600 detik; maksimal 500 kandidat terbaru per request. History V saat ini 3. Migration lama memaksa initial synchronization.
+
+### 32.3 Account snapshot nested payload
+- `positions`, `pendingOrders`, `exposure` diterima sebagai array tanpa normalisasi field lengkap di webhook; bentuk detail tiap object berasal dari EA, bukan didefinisikan penuh di handler ini.
+- `sig` array maksimal 8, `lv` 40, `mtf` 8, `fibo` 12, `stats` object yang disanitasi.
+- `bars` menerima object keyed M15/M30/H1/H4 (case-insensitive). Candle dapat array [time,open,high,low,close,volume] atau object alias t/time/ts, o/open, h/high, l/low, c/close, v/volume/tick_volume. Timestamp millisecond dikonversi ke second; OHLC invalid ditolak; hanya 60 candle terakhir per TF.
+- `account` object menjadi dasar dokumen utama, kemudian field server-owned ditambahkan: login, accountLabel, marginLevel, risk limits, startingBalance/dayStartBalance/serverDay, sync hashes/timestamps, positions, pendingOrders, exposure, bars, mtf, fibo, sig, lv, stats, reason and source.
+- Karena handler memakai `merge:false` untuk snapshot akun, field top-level yang tidak masuk payload saat write dapat hilang; UI jangan mengandalkan field legacy yang tidak lagi dikirim EA.
+
+### 32.4 Derived collections and write rules
+- `history`: upsert idempotent per ticket.
+- `dailyPnl/{YYYY-MM-DD}`: recompute hanya untuk affected days setelah trade baru/berubah; aggregate netProfit, trade count, wins, losses, volume.
+- `equityCurve`: add point ketika interval default 15 menit terlampaui dan balance/equity berubah, atau minimal satu jam terlewati.
+- `marketBars`: default mode `trade_only`; dibatasi konteks posisi aktif dan trade yang tutup dalam jendela default 60 menit. Trade lama dapat di-ACK tanpa marketBars read/write. `bars` nested di account tetap disimpan untuk Quantum DOM.
+- `signals`: event/outcome di-upsert dengan diff/hash agar mengurangi read/write; outcome menyimpan res/r/mfe/mae/dur/exit/tEnd.
+- `meta/calendar`: maksimal 200 event, write throttle default enam jam.
+- `signalMessages`: metadata Telegram per ticket; notifikasi open/modify/close dan alert risk dikirim bila environment Telegram tersedia.
+- Idle periodic snapshot dapat di-skip jika digest sama dan belum melewati idle window default 300 detik.
+- Semua angka interval di atas adalah default dari source dan dapat dioverride environment server; tidak mencatat nilai secret.
+
+### 32.5 Contract gaps yang tidak boleh ditebak
+- Nested schema lengkap `positions[]`, `pendingOrders[]`, `exposure[]`, `sig[]`, `lv[]`, `mtf[]`, `fibo[]`, `stats` tidak didefinisikan penuh di webhook. Untuk menutupnya diperlukan source EA `AccountMonitor_WebhookEA` yang menghasilkan payload atau contoh payload terverifikasi yang telah disanitasi.
+- Repository funded-journey yang tersedia tidak memuat source MQ5/MQH EA. Dengan demikian field EA-specific tidak boleh dipresentasikan sebagai schema lengkap.
+
+## 33. Trading API, route access dan security boundaries
+
+### 33.1 Terminal page server route
+- Route `/api/terminal-page/[name]` mengembalikan HTML runtime hanya setelah slug ditemukan di registry, module ready, session cookie valid, level efektif memenuhi minimum module, dan view yang diminta termasuk allowed views.
+- Route tidak menjadi proxy data MT5; browser runtime membaca Firebase/Firestore dan endpoint lain sesuai source masing-masing.
+
+### 33.2 Golden Zone request route
+- `GET /api/member/vip-indicator` dan `POST /api/member/vip-indicator` adalah endpoint status/request akses, bukan endpoint data sinyal/indikator.
+- Endpoint membutuhkan authenticated member; akses script hanya diberikan pada status approved dan level yang sesuai.
+- POST validasi username TradingView dan merge request per UID. Admin review berada pada alur submissions/admin.
+
+### 33.3 MT5 signal webhook route di mystery-gacha
+- Route `/api/webhooks/mt5-signal` terpisah dari producer webhook di funded-journey. Keberadaan route tidak membuktikan bahwa EA memanggilnya; integrasi harus diperiksa dari caller/EA dan deployment config.
+- Tidak boleh menggabungkan kedua route atau mengganti endpoint dalam redesain UI.
+
+### 33.4 API inventory scope decision
+- API admin trading tools mengatur konfigurasi/akses alat dan bukan sumber harga atau data akun MT5.
+- Endpoint `/api/gemini` masih belum ditemukan di source tree; tidak ada bukti handler lokal pada branch yang diperiksa.
+- Tidak ada Firestore rules/index file yang terdeteksi di root repo. Security rules harus diperoleh dari Firebase project/deployment source sebelum audit keamanan dianggap selesai.
+
+## 34. Status dokumentasi — sumber EA eksternal masih diperlukan
+
+Dokumentasi telah menutup lebih banyak detail untuk formula Backtest, feed/analitik QDOM, history normalization, webhook persistence, serta route akses. Namun status “lengkap seluruh struktur” belum dapat diberikan karena artefak yang menjadi otoritas untuk beberapa field belum tersedia:
+1. Source EA MQ5/MQH atau payload contoh terverifikasi untuk nested account arrays dan account fields.
+2. Firebase rules/indexes yang benar-benar dipakai oleh project.
+3. Deployment config/rewrite yang dapat memastikan lokasi handler `/api/gemini`.
+4. Full source Pine/TradingView Golden Zone indicator; repository hanya memuat request/access panel.
+5. Runtime test untuk akses, polling/reconnect, writes, error branches dan rendering semua view.
+
+Semua butir tersebut adalah dependency evidence, bukan pekerjaan yang dapat diisi dengan asumsi dari tampilan UI.
