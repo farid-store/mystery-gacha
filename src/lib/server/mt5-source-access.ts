@@ -56,18 +56,17 @@ export async function verifyMt5ApiAccess(): Promise<Mt5ApiAccess> {
 }
 
 /**
- * The MT5 webhook writes accounts/{login}; the approved partner-verification
- * record stores that same login in accountNo. Never infer ownership from a
- * client-supplied account ID.
+ * Account ownership is resolved from the account number linked to this UID.
+ * Submission status is intentionally ignored: feature access is controlled
+ * only by the user's level, not by an IB approval workflow.
  */
-export async function getVerifiedMt5AccountIds(uid: string): Promise<string[]> {
+export async function getLinkedMt5AccountIds(uid: string): Promise<string[]> {
   const snapshot = await adminDb()
     .collection("ibSubmissions")
     .where("userId", "==", uid)
     .get();
 
   return [...new Set(snapshot.docs
-    .filter((doc) => doc.data().status === "approved")
     .map((doc) => String(doc.data().accountNo ?? "").trim())
     .filter((accountNo) => /^[A-Za-z0-9._-]{4,32}$/.test(accountNo)))];
 }
