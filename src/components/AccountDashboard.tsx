@@ -12,6 +12,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  Timestamp,
   where,
 } from "firebase/firestore";
 import { app } from "@/lib/firebase/client";
@@ -57,6 +58,35 @@ function millis(value: any): number {
 
 function rowsFromSnapshot(snapshot: any): Row[] {
   return snapshot.docs.map((item: any) => ({ id: item.id, ...item.data() }));
+}
+
+function dashboardCacheKey(kind: "history" | "curve", accountId: string) {
+  return "gb_ad_v1_" + kind + "_" + accountId;
+}
+
+function restoreTimestamp(value: any) {
+  if (value && typeof value.seconds === "number") {
+    return Timestamp.fromMillis(value.seconds * 1000 + (Number(value.nanoseconds ?? 0) / 1000000));
+  }
+  return value;
+}
+
+function readDashboardCache(kind: "history" | "curve", accountId: string, timeField: string): Row[] {
+  try {
+    const raw = window.localStorage.getItem(dashboardCacheKey(kind, accountId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (parsed?.version !== 1 || !Array.isArray(parsed.rows)) return [];
+    return parsed.rows.map((row: Row) => ({ ...row, [timeField]: restoreTimestamp(row[timeField]) }));
+  } catch {
+    return [];
+  }
+}
+
+function writeDashboardCache(kind: "history" | "curve", accountId: string, rows: Row[]) {
+  try {
+    window.localStorage.setItem(dashboardCacheKey(kind, accountId), JSON.stringify({ version: 1, rows }));
+  } catch {}
 }
 
 function readMode(): ReadMode {
@@ -321,7 +351,14 @@ export default function AccountDashboard() {
     let slowTimer: ReturnType<typeof setTimeout> | undefined;
     let accountBusy = false;
     let slowBusy = false;
-    let cache: DashboardData = { history: [], curve: [], commands: [] };
+    let cache: DashboardData = {
+      history: readDashboardCache("history", accountId, "closeTime"),
+      curve: readDashboardCache("curve", accountId, "ts"),
+      commands: [],
+    };
+    if (cache.history.length || cache.curve.length) {
+      setData({ history: cache.history, curve: cache.curve, commands: [] });
+    }
     const accountRef = doc(db, "accounts", accountId);
     const intervals = pollingIntervals(mode);
     setDataLoading(true);
@@ -369,7 +406,7 @@ export default function AccountDashboard() {
           } else {
             const newest = previous.reduce((best, row) =>
               millis(row[field]) > millis(best[field]) ? row : best, previous[0]);
-            const marker = newest[field];
+            const marker = restoreTimestamp(newest[field]);
             const constraints = direction === "asc"
               ? [where(field, ">=", marker), orderBy(field, direction), limit(pollSize)]
               : [where(field, ">=", marker), orderBy(field, direction), limit(pollSize)];
@@ -378,6 +415,7 @@ export default function AccountDashboard() {
           const incoming = rowsFromSnapshot(snapshot);
           const merged = mergeRows(previous, incoming, field, direction, cap);
           cache = { ...cache, [key]: merged };
+          writeDashboardCache(key, accountId, merged);
           return merged;
         };
 
@@ -626,8 +664,8 @@ export default function AccountDashboard() {
                 <div><span>Daily loss limit</span><strong>{account?.dailyLossLimitPct == null ? "—" : formatNumber(numeric(account.dailyLossLimitPct), 2) + "%"}</strong></div>
                 <div><span>Overall loss limit</span><strong>{account?.overallLossLimitPct == null ? "—" : formatNumber(numeric(account.overallLossLimitPct), 2) + "%"}</strong></div>
                 <div><span>Risk per position</span><strong>{account?.riskPerPositionPct == null ? "—" : formatNumber(numeric(account.riskPerPositionPct), 2) + "%"}</strong></div>
-                <div><span>EA status</span><strong>{account?.eaEnabled === true ? "ENABLED" : account?.eaEnabled === false ? "DISABLED" : "—"}</strong></div>
-                <div><span>Sync status</span><strong>{account?.syncEnabled === true ? "ON" : account?.syncEnabled === false ? "OFF" : "—"}</strong></div>
+                <div><span>Data source</span><strong>{String(account?.dataSource ?? "—")}</strong></div>
+                <div><span>Webhook received</span><strong>{formatDate(account?.webhookReceivedAt)}</strong></div>
               </div>
               <div className={styles.fingerprint}>
                 <span>SNAPSHOT IDENTITY</span>
