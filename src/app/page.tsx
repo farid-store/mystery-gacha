@@ -208,9 +208,25 @@ export default function HomePage() {
   const [mobileLevel, setMobileLevel] = useState<LevelKey>("member");
   const [toolSlide, setToolSlide] = useState(0);
   const [toolPaused, setToolPaused] = useState(false);
+  const [toolEnabled, setToolEnabled] = useState<Record<string, boolean>>({});
+  const [toolMinLevels, setToolMinLevels] = useState<Record<string, LevelKey>>({});
 
   useEffect(() => {
     setViewAs(getViewAs());
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/public/trading-tools", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { tools?: Array<{ key: string; minLevel: LevelKey }> } | null) => {
+        if (!active || !data?.tools) return;
+        const visible = new Set(data.tools.map((tool) => tool.key));
+        setToolEnabled(Object.fromEntries(MODULES.map((mod) => [mod.key, visible.has(mod.key)])));
+        setToolMinLevels(Object.fromEntries(data.tools.map((tool) => [tool.key, tool.minLevel])));
+      })
+      .catch(() => {});
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -243,7 +259,7 @@ export default function HomePage() {
         : 99
       : LEVEL_RANK[level];
 
-  const tools = MODULES.filter((m) => m.ready);
+  const tools = MODULES.filter((m) => m.ready && toolEnabled[m.key] !== false).map((m) => ({ ...m, minLevel: toolMinLevels[m.key] ?? m.minLevel }));
 
   useEffect(() => {
     if (toolPaused || tools.length < 2) return;
