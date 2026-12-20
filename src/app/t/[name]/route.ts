@@ -197,6 +197,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   // tetap dirender dari runtime asli agar data, event, dan kalkulasi tidak diduplikasi.
   if (mod.pageKey === "akun" && mod.key !== "account-dashboard") {
     const standaloneToolView = `<style id="gb-standalone-tool-shell">
+      /* Shared site header is injected below; prevent a duplicate legacy tool header. */
+      .app>.gbx-bar{display:none!important}
       .app>.hud,.app>.ea-strip,.app>.account-strip,.app>#diagBanner,.app>#alertsBox{display:none!important}
       .app>.layout{width:min(calc(100% - 28px),1500px);margin:14px auto 28px;display:block;min-width:0}
       .app>.layout>.nav{margin:0 0 14px;position:sticky;top:48px;z-index:30}
