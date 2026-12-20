@@ -1,21 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  getFirestore,
-  limit,
-  limitToLast,
-  onSnapshot,
-  orderBy,
-  query,
-  Timestamp,
-  where,
-} from "firebase/firestore";
-import { app } from "@/lib/firebase/client";
+import { Timestamp } from "firebase/firestore";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import styles from "./AccountDashboard.module.css";
 
@@ -32,8 +18,6 @@ const EMPTY_DATA: DashboardData = {
   curve: [],
   commands: [],
 };
-
-const db = getFirestore(app);
 
 function numeric(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -265,7 +249,7 @@ export default function AccountDashboard() {
     return () => window.clearInterval(clock);
   }, []);
 
-  const selectedAccount = useMemo(() => chooseAccount(accounts, mode), [accounts, mode]);
+  const selectedAccount = useMemo(() => chooseAccount(accounts, mode), [accounts, mode, now]);
   useEffect(() => {
     if (!selectedAccount) {
       setAccountId("");
@@ -284,53 +268,44 @@ export default function AccountDashboard() {
       setAccountsLoading(false);
       return;
     }
+
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let busy = false;
     setAccountsLoading(true);
     setError("");
 
     const refreshAccounts = async () => {
+      if (busy || stopped) return;
+      busy = true;
       try {
-        const snapshot = await getDocs(collection(db, "accounts"));
-        if (!stopped) setAccounts(rowsFromSnapshot(snapshot));
+        const response = await fetch("/api/mt5/accounts", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!response.ok) throw new Error("MT5 account API returned " + response.status);
+        const payload = await response.json();
+        if (!stopped) {
+          setAccounts(Array.isArray(payload.accounts) ? payload.accounts : []);
+          setError("");
+        }
       } catch (cause) {
-        console.error("[Account Dashboard] Gagal membaca koleksi accounts dari Firestore:", cause);
-        if (!stopped) setError("Tidak dapat membaca daftar akun MT5. Periksa akses Firestore akun ini.");
+        console.error("[Account Dashboard] Server-to-server account request failed:", cause);
+        if (!stopped) setError("Tidak dapat membaca daftar akun MT5 dari server sumber.");
       } finally {
+        busy = false;
         if (!stopped) setAccountsLoading(false);
       }
     };
 
-    if (mode === "realtime") {
-      const unsubscribe = onSnapshot(
-        collection(db, "accounts"),
-        (snapshot) => {
-          if (!stopped) {
-            setAccounts(rowsFromSnapshot(snapshot));
-            setAccountsLoading(false);
-          }
-        },
-        (cause) => {
-          console.error("[Account Dashboard] Listener koleksi accounts gagal:", cause);
-          if (!stopped) {
-            setError("Koneksi daftar akun Firestore gagal.");
-            setAccountsLoading(false);
-          }
-        }
-      );
-      return () => {
-        stopped = true;
-        unsubscribe();
-      };
-    }
-
-    const intervals = pollingIntervals(mode);
+    const interval = mode === "realtime" ? 5000 : pollingIntervals(mode).accounts;
     const tick = async () => {
       if (document.visibilityState === "visible") await refreshAccounts();
-      if (!stopped) timer = setTimeout(tick, intervals.accounts);
+      if (!stopped) timer = setTimeout(tick, interval);
     };
     void refreshAccounts();
-    timer = setTimeout(tick, intervals.accounts);
+    timer = setTimeout(tick, interval);
+
     const onVisibility = () => {
       if (document.visibilityState === "visible") void refreshAccounts();
     };
@@ -360,8 +335,11 @@ export default function AccountDashboard() {
       curve: readDashboardCache("curve", accountId, "ts"),
       commands: [],
     };
-    const accountRef = doc(db, "accounts", accountId);
-    const intervals = pollingIntervals(mode);
+    const accountUrl = "/api/mt5/accounts/" + encodeURIComponent(accountId);
+    const intervals = mode === "realtime"
+      ? { account: 5000, slow: 15000 }
+      : pollingIntervals(mode);
+
     setDataLoading(true);
     setError("");
     setAccount(null);
@@ -373,10 +351,16 @@ export default function AccountDashboard() {
       if (accountBusy || stopped) return;
       accountBusy = true;
       try {
-        const snapshot = await getDoc(accountRef);
-        if (!stopped) setAccount(snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() } as Row) : null);
-      } catch {
-        if (!stopped) setError("Snapshot akun tidak dapat dimuat dari Firestore.");
+        const response = await fetch(accountUrl + "?part=snapshot", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!response.ok) throw new Error("MT5 snapshot API returned " + response.status);
+        const payload = await response.json();
+        if (!stopped) setAccount(payload.account ?? null);
+      } catch (cause) {
+        console.error("[Account Dashboard] Server-to-server snapshot request failed:", cause);
+        if (!stopped) setError("Snapshot akun tidak dapat dimuat dari server sumber.");
       } finally {
         accountBusy = false;
       }
@@ -386,96 +370,32 @@ export default function AccountDashboard() {
       if (slowBusy || stopped) return;
       slowBusy = true;
       try {
-        const historyRef = collection(db, "accounts", accountId, "history");
-        const curveRef = collection(db, "accounts", accountId, "equityCurve");
-         const commandRef = collection(db, "accounts", accountId, "commands");
- 
-        const readIncremental = async (
-          key: "history" | "curve",
-          ref: any,
-          field: string,
-          direction: "asc" | "desc",
-          initialSize: number,
-          cap: number,
-          pollSize: number
-        ) => {
-          const previous = cache[key];
-          let snapshot: any;
-          if (!previous.length) {
-            const constraints = direction === "asc"
-              ? [orderBy(field, direction), limitToLast(initialSize)]
-              : [orderBy(field, direction), limit(initialSize)];
-            snapshot = await getDocs(query(ref, ...constraints));
-          } else {
-            const newest = previous.reduce((best, row) =>
-              millis(row[field]) > millis(best[field]) ? row : best, previous[0]);
-            const marker = restoreTimestamp(newest[field]);
-            const constraints = direction === "asc"
-              ? [where(field, ">=", marker), orderBy(field, direction), limit(pollSize)]
-              : [where(field, ">=", marker), orderBy(field, direction), limit(pollSize)];
-            snapshot = await getDocs(query(ref, ...constraints));
-          }
-          const incoming = rowsFromSnapshot(snapshot);
-          const merged = mergeRows(previous, incoming, field, direction, cap);
-          cache = { ...cache, [key]: merged };
-          writeDashboardCache(key, accountId, merged);
-          return merged;
-        };
-
-        const [history, curve, commandSnapshot] = await Promise.all([
-          readIncremental("history", historyRef, "closeTime", "desc", 4000, 5000, 4000),
-          readIncremental("curve", curveRef, "ts", "asc", 1000, 1000, 1000),
-          getDocs(query(commandRef, orderBy("createdAt", "desc"), limit(15))),
-        ]);
-
-        const commands = rowsFromSnapshot(commandSnapshot);
-        cache = { ...cache, commands };
+        const response = await fetch(accountUrl, {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!response.ok) throw new Error("MT5 history API returned " + response.status);
+        const payload = await response.json();
+        const history = Array.isArray(payload.history) ? payload.history : [];
+        const curve = Array.isArray(payload.curve) ? payload.curve : [];
+        const commands = Array.isArray(payload.commands) ? payload.commands : [];
+        cache = { history, curve, commands };
+        writeDashboardCache("history", accountId, history);
+        writeDashboardCache("curve", accountId, curve);
         if (!stopped) {
-          setData({ history, curve, commands });
+          setData(cache);
           setDataLoading(false);
         }
-      } catch {
+      } catch (cause) {
+        console.error("[Account Dashboard] Server-to-server history request failed:", cause);
         if (!stopped) {
-          setError("Sebagian data akun gagal dimuat. Data yang tidak tersedia tidak akan ditampilkan sebagai nol.");
+          setError("Sebagian data akun gagal dimuat dari server sumber.");
           setDataLoading(false);
         }
       } finally {
         slowBusy = false;
       }
     };
-
-    if (mode === "realtime") {
-      let remaining = 4;
-      const ready = () => {
-        remaining -= 1;
-        if (remaining <= 0 && !stopped) setDataLoading(false);
-      };
-      const subscriptions = [
-        onSnapshot(accountRef, (snapshot) => {
-          if (!stopped) setAccount(snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() } as Row) : null);
-          ready();
-        }, () => {
-          if (!stopped) setError("Snapshot akun tidak dapat dimuat dari Firestore.");
-          ready();
-        }),
-        onSnapshot(query(collection(db, "accounts", accountId, "history"), orderBy("closeTime", "desc"), limit(4000)), (snapshot) => {
-          if (!stopped) setData((current) => ({ ...current, history: rowsFromSnapshot(snapshot) }));
-          ready();
-        }, () => { if (!stopped) setError("Riwayat trade gagal dimuat."); ready(); }),
-        onSnapshot(query(collection(db, "accounts", accountId, "equityCurve"), orderBy("ts", "asc"), limitToLast(1000)), (snapshot) => {
-          if (!stopped) setData((current) => ({ ...current, curve: rowsFromSnapshot(snapshot) }));
-          ready();
-        }, () => { if (!stopped) setError("Equity curve gagal dimuat."); ready(); }),
-        onSnapshot(query(collection(db, "accounts", accountId, "commands"), orderBy("createdAt", "desc"), limit(15)), (snapshot) => {
-          if (!stopped) setData((current) => ({ ...current, commands: rowsFromSnapshot(snapshot) }));
-          ready();
-        }, () => { if (!stopped) setError("Riwayat command gagal dimuat."); ready(); }),
-      ];
-      return () => {
-        stopped = true;
-        subscriptions.forEach((unsubscribe) => unsubscribe());
-      };
-    }
 
     const pollAccount = async () => {
       if (document.visibilityState === "visible") await refreshAccount();
