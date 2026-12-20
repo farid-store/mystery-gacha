@@ -1010,3 +1010,46 @@ Audit ini membaca runtime HTML yang dibundel di `src/terminal/pages/akun.ts`. Fi
 - `mcPlans`, `evalPlan`, `calibrate` dan model probabilitas touch membentuk subsistem simulasi/probabilitas terpisah; jangan menyamakan hasilnya dengan probabilitas live market atau backtest broker.
 - Untuk menutup bagian ini sepenuhnya masih perlu audit end-to-end atas semua parameter default, seluruh cabang grade/scoring, output `evalPlan`, news dampening, dan UI control-to-state mapping. Formula yang tercatat di bagian ini hanya yang dapat dibuktikan dari helper yang dibaca.
 
+
+
+## 37. Quantum DOM — probabilistic plan engine dan sizing FVG
+
+### 37.1 Plan evaluation / outcome model
+- `evalPlan(S, side, entry, sl, tp)` menolak setup bila risk distance tidak positif. RR = |TP−entry| / |entry−SL|.
+- Setup diperlakukan market bila jarak entry ke initial price ≤0.1 ATR; selainnya menunggu fill ketika jalur simulasi menyentuh entry sesuai arah dan posisi entry terhadap initial price.
+- Untuk setiap simulated path dan tiap horizon step, fill diperiksa lebih dulu; setelah posisi aktif, SL dan TP diperiksa dari high/low intrabar. Bila keduanya tersentuh pada candle yang sama, SL dianggap terjadi lebih dahulu (konservatif).
+- Jalur yang belum menyentuh SL/TP sampai horizon ditandai open dan diberi mark-to-market R dari harga akhir. R untuk SL = −1; R untuk TP = RR.
+- Output: fill probability, TP/SL/open probability bersyarat pada filled sample, EV dalam R, standard error EV, jumlah fill dan market flag. Denominator TP/SL/open adalah jumlah filled, sedangkan pFill menggunakan seluruh path.
+- Grade A: EV ≥0.25R, pTP ≥45%, dan EV−2×SE >0. Grade B: EV ≥0.08R dan EV−SE >0. Selainnya N. Grade adalah hasil model pada data/simulasi yang digunakan, bukan jaminan probabilitas trade live.
+
+### 37.2 Touch probability and level statistics
+- Jalur simulasi menyimpan intrabar maximum/minimum. Sorted extrema digunakan untuk menghitung proporsi path yang pernah menyentuh level di atas/bawah initial price.
+- `levelStats` menghitung cumulative touch probability per horizon candle dan median waktu sentuh sebagai candle pertama saat cumulative probability mencapai setengah dari final touch probability.
+- `pClose` adalah proporsi terminal values berada di sisi level yang sesuai, bukan sama dengan touch probability.
+- `isoLevel` memilih harga berdasarkan target touch probability pada sorted extrema; ini adalah quantile model output.
+
+### 37.3 Walk-forward calibration
+- Calibration menggunakan deterministic seeded RNG berbasis horizon, hingga 220 walk-forward windows; minimum 12 windows agar hasil dikembalikan.
+- Setiap window membandingkan realized return dengan simulated distribution, lalu menghitung coverage interval 50% dan 90%, baseline frequency of positive realized return, serta directional accuracy untuk prediksi yang memiliki bias cukup kuat.
+- Simulasi memakai block sampling dari residual pool, volatility scaling dan decay parameter. Direction bias menggabungkan taker flow, EMA trend dan momentum dengan bobot 0.4/0.3/0.3; evaluasi hanya dilakukan saat absolute bias ≥0.35.
+- Ini adalah validasi internal model terhadap historical windows yang sama, bukan independent out-of-sample certification. UI wajib menyebut sample count dan menghindari label “akurasi prediksi” tanpa konteks.
+
+### 37.4 FVG plan sizing
+- `planFv` mengambil entry/SL/TP levels dari FVG setup; risk distance = |entry−SL| dan target R per TP = |TP−entry| / risk.
+- Balance basis memakai manual `Q.plBal` jika positif, selainnya `mgInfo().balance`. Risk budget = balance × configured risk% /100.
+- Raw lot = floor(risk budget / (risk distance × Q.lot) ×100)/100. `Q.lot` berperan sebagai contract/lot conversion factor pada perhitungan ini; jangan menyamakan dengan universal contract size lintas instrumen.
+- Pada gold dengan Margin Rule Guard aktif dan data margin valid, estimated new used margin = current used + raw lots × margin per lot. Jika raw lots melampaui addSafe, final lot dibatasi ke addSafe.
+- Output memisahkan raw lots, final lots, planned risk money, actual risk money, actual risk percentage, margin state, warnings and source tag. Balance missing memunculkan warning dan tidak boleh disubstitusi dengan nilai nol sebagai trade recommendation.
+- Entry description membedakan FVG retest (edge/CE 50%), iFVG close entry, retracement 70.5% bila FVG belum terbentuk, dan early market entry tanpa MSS sebagai HIGH RISK. Deskripsi ini adalah mode-specific execution text; jangan diratakan menjadi satu aturan entry.
+
+### 37.5 News blocking dan position context
+- FVG signal state dapat menambahkan blocking flag bila news feature aktif dan event aktif pertama ada di jendela terkait; pesan memuat currency, judul, dan jarak waktu event.
+- Setup yang sudah memiliki posisi EA searah diberi info untuk menghindari stacking; posisi berlawanan diberi warning. Flag ini tidak otomatis menutup atau membuka order.
+- Margin Rule Guard dapat memblokir plan bila margin violation, atau warning bila mendekati safe limit. Lot di bawah minimum 0.01 ditandai warning; bukan dinaikkan otomatis.
+- Source yang diperiksa belum cukup untuk menetapkan satu universal news-damping multiplier bagi semua modul; news blocking pada FVG signal berbeda dari dampening pada panel/engine lain.
+
+### 37.6 Batas yang masih harus ditutup
+- Parameter `Q.plRisk`, `Q.lot`, `Q.plBuf`, `Q.eqTol`, `P.minFvg`, simulation horizon/path count dan konfigurasi source perlu dicatat per UI preset dan default value.
+- `evalPlan` dan `calibrate` memerlukan audit asal pembentukan S/P (path generation, volatility model, residual pool, sampling assumptions) agar model probabilitas bisa dijelaskan menyeluruh.
+- Hasil plan engine bersifat analitik/simulasi; tidak mengirim order dan tidak boleh diperlakukan sebagai execution guarantee.
+
