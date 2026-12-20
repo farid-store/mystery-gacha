@@ -16,7 +16,7 @@ export function TerminalFrame({ name }: { name: string }) {
           width: 100%; max-width: none; margin: 0; padding: 0;
           min-height: 0; flex: 1 1 auto;
         }
-        .gb-shell:has(.gb-terminal-frame-shell) > .gb-footer { display: none; }
+        .gb-shell:has(.gb-terminal-frame-shell) > .gb-footer { display: block; }
         .gb-terminal-frame-shell {
           width: 100%; height: calc(100dvh - 108px); min-height: 360px;
           overflow: visible; background: transparent;
