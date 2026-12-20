@@ -86,16 +86,31 @@ function pollingIntervals(mode: ReadMode) {
   return { account: 30000, accounts: 120000, slow: 120000 };
 }
 
-function chooseAccount(accounts: Row[], mode: ReadMode): Row | null {
+function chooseAccount(accounts: Row[], _mode: ReadMode): Row | null {
   if (!accounts.length) return null;
-  const pollSeconds = mode === "eco" ? 30 : mode === "ultra" ? 90 : 0;
-  const liveWindow = (20 + pollSeconds) * 1000;
+  const now = Date.now();
   return [...accounts].sort((a, b) => {
+    // Use the same heartbeat timestamp and thresholds as the visible status.
+    const aReceived = millis(a.receivedAt);
+    const bReceived = millis(b.receivedAt);
+    const aAge = aReceived > 0 ? Math.max(0, now - aReceived) : Number.POSITIVE_INFINITY;
+    const bAge = bReceived > 0 ? Math.max(0, now - bReceived) : Number.POSITIVE_INFINITY;
+
+    // Tier 1: LIVE (snapshot received within the last 20 seconds).
+    const aLive = aAge <= 20_000;
+    const bLive = bAge <= 20_000;
+    if (aLive !== bLive) return aLive ? -1 : 1;
+
+    // Tier 2: recently disconnected (21–60 seconds).
+    const aRecentlyOffline = aAge > 20_000 && aAge <= 60_000;
+    const bRecentlyOffline = bAge > 20_000 && bAge <= 60_000;
+    if (aRecentlyOffline !== bRecentlyOffline) return aRecentlyOffline ? -1 : 1;
+
+    // Within the same tier, prefer the account whose last heartbeat is newest.
+    if (aReceived !== bReceived) return bReceived - aReceived;
+
     const aUpdated = millis(a.updatedAt);
     const bUpdated = millis(b.updatedAt);
-    const aLive = aUpdated > 0 && Date.now() - aUpdated <= liveWindow;
-    const bLive = bUpdated > 0 && Date.now() - bUpdated <= liveWindow;
-    if (aLive !== bLive) return aLive ? -1 : 1;
     if (aUpdated !== bUpdated) return bUpdated - aUpdated;
     return a.id.localeCompare(b.id);
   })[0];
