@@ -835,6 +835,103 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     output = output.replace("</body>", terminalInnerPolish + "</body>");
   }
 
+  // Final Backtest Lab visual pass: this block is intentionally appended
+  // after the shared tool stylesheet so its layout is not overwritten.
+  if (mod.key === "backtest") {
+    const backtestWorkspace = `<style id="gb-backtest-workspace-v2">
+      .app[data-gb-tool="backtest"]{background:#0a111c!important}
+      .app[data-gb-tool="backtest"]>.layout{width:min(calc(100% - 40px),1540px)!important;margin:22px auto 42px!important}
+      .app[data-gb-tool="backtest"] #view-backtest{display:block!important}
+      .app[data-gb-tool="backtest"] #view-backtest>.section-head:first-child{
+        position:relative;display:block!important;margin:0 0 18px!important;padding:22px 24px!important;
+        border:1px solid rgba(148,163,184,.16)!important;border-left:3px solid #c5a46a!important;
+        border-radius:13px!important;background:linear-gradient(112deg,#152438 0%,#101b2a 58%,#0d1724 100%)!important;
+        box-shadow:0 12px 30px rgba(0,0,0,.16)!important
+      }
+      .app[data-gb-tool="backtest"] #view-backtest>.section-head:first-child:before{
+        content:"GOLDEN BREAK CAPITAL  /  SIMULATION WORKSPACE";display:block;margin-bottom:9px;
+        color:#bca477;font:600 9px/1.3 "JetBrains Mono",monospace;letter-spacing:.16em
+      }
+      .app[data-gb-tool="backtest"] #view-backtest>.section-head:first-child h2{
+        margin:0 0 7px!important;color:#f0f3f8!important;font:650 clamp(21px,2vw,27px)/1.2 "DM Sans",sans-serif!important;letter-spacing:-.035em!important
+      }
+      .app[data-gb-tool="backtest"] #view-backtest>.section-head:first-child p{max-width:880px;color:#a5b3c5!important;font-size:12px!important;line-height:1.7!important}
+      .app[data-gb-tool="backtest"] #view-backtest>.bt-data{
+        position:relative;margin:0 0 16px!important;padding:16px 18px!important;border:1px solid rgba(148,163,184,.16)!important;
+        border-radius:12px!important;background:#101b29!important;box-shadow:0 8px 24px rgba(0,0,0,.12)!important
+      }
+      .app[data-gb-tool="backtest"] #view-backtest .btx-datahead{display:flex;align-items:center;justify-content:space-between;padding:0 0 12px!important;margin:0 0 13px!important;border-bottom:1px solid rgba(148,163,184,.12)!important}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-datahead h3{font-size:12px!important;letter-spacing:.035em;color:#e5ebf3!important}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-form-data{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px!important;align-items:end}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-form-data label{display:flex;flex-direction:column;gap:7px;min-width:0;color:#9cacc0;font:600 10px/1.35 "DM Sans",sans-serif}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-form-data .bt-src-bin{min-width:0}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-form-data .btn{min-height:38px}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-hint{font-size:10px;line-height:1.6}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-main{display:grid!important;grid-template-columns:minmax(0,1.72fr) minmax(310px,.78fr)!important;align-items:start;gap:16px!important;margin-top:0!important}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-card{
+        min-width:0;padding:14px!important;gap:12px!important;border:1px solid rgba(148,163,184,.16)!important;
+        border-radius:13px!important;background:#101b29!important;box-shadow:0 12px 28px rgba(0,0,0,.15)!important
+      }
+      .app[data-gb-tool="backtest"] #view-backtest .btx-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:11px;border-bottom:1px solid rgba(148,163,184,.12)}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-tfs{display:flex;gap:3px;padding:4px;border:1px solid rgba(148,163,184,.13);border-radius:8px;background:#0c1521}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-tfs button{min-height:31px;padding:6px 10px;border:0;border-radius:6px;background:transparent;color:#8fa0b4;font:600 10px "DM Sans",sans-serif}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-tfs button.active,.app[data-gb-tool="backtest"] #view-backtest .btx-tfs button[aria-selected="true"]{background:rgba(197,164,106,.15);color:#e4c98e}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-tools{display:flex;gap:5px;flex-wrap:wrap}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-ib{min-width:32px;min-height:32px;padding:5px 8px;border-radius:7px}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-grp{border:1px solid rgba(148,163,184,.13)!important;border-radius:9px!important;background:#0d1724!important}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-grp-lbl{color:#c3a875!important;font:600 9px "JetBrains Mono",monospace!important;letter-spacing:.1em}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-rb{min-height:31px;border-radius:6px;font-size:10px}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-plot{height:clamp(400px,61vh,700px)!important;min-height:400px!important;border:1px solid rgba(148,163,184,.13)!important;border-radius:9px!important;background:#080f18!important}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-stage{gap:7px}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-rail{flex:0 0 38px;width:38px;padding:4px;border:1px solid rgba(148,163,184,.12);border-radius:8px;background:#0c1521}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-rail button{min-height:32px;border-radius:6px;color:#aab8c9}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-rail button.active{background:rgba(197,164,106,.16);color:#e7ce9a}
+      .app[data-gb-tool="backtest"] #view-backtest .btx-status{padding:8px 10px;border:1px solid rgba(148,163,184,.10);border-radius:7px;background:#0c1521;color:#9aabc0;font-size:10px}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-side{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;align-content:start}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-side>.card{padding:15px!important;border:1px solid rgba(148,163,184,.16)!important;border-radius:12px!important;background:#101b29!important;box-shadow:0 8px 22px rgba(0,0,0,.12)!important}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-side .panel-title{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(148,163,184,.12)}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-side .panel-title h3{font-size:12px!important;color:#e6edf5!important}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-form-t4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-form label{min-width:0;color:#9aabc0;font-size:10px}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-form input,.app[data-gb-tool="backtest"] #view-backtest .bt-form select{min-height:36px;padding:8px 9px}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-trade-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-trade-btns>button{min-height:58px;border-radius:8px}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-maxlot{margin-top:9px;padding:8px 10px;border-radius:7px;background:#0c1521;color:#a8b7c9;font-size:10px}
+      .app[data-gb-tool="backtest"] #view-backtest .btd-tabs{display:flex;gap:4px;padding:5px;border:1px solid rgba(148,163,184,.14);border-radius:9px;background:#0c1521}
+      .app[data-gb-tool="backtest"] #view-backtest .btd-tabs button{flex:1;min-height:34px;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:#8fa0b4;font:600 10px "DM Sans",sans-serif}
+      .app[data-gb-tool="backtest"] #view-backtest .btd-tabs button.on{background:rgba(197,164,106,.15);color:#e6cd98}
+      .app[data-gb-tool="backtest"] #view-backtest .btd-tabs button i{margin-left:4px}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-results{gap:12px}
+      .app[data-gb-tool="backtest"] #view-backtest .bt-results>.card{padding:14px;border:1px solid rgba(148,163,184,.14);border-radius:11px;background:#101b29}
+      @media(max-width:1100px){
+        .app[data-gb-tool="backtest"] #view-backtest .bt-main{grid-template-columns:minmax(0,1fr)!important}
+        .app[data-gb-tool="backtest"] #view-backtest .bt-side{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+      }
+      @media(max-width:760px){
+        .app[data-gb-tool="backtest"]>.layout{width:calc(100% - 20px)!important;margin:12px auto 24px!important}
+        .app[data-gb-tool="backtest"] #view-backtest>.section-head:first-child{padding:16px!important;margin-bottom:12px!important}
+        .app[data-gb-tool="backtest"] #view-backtest>.bt-data{padding:12px!important}
+        .app[data-gb-tool="backtest"] #view-backtest .bt-form-data{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+        .app[data-gb-tool="backtest"] #view-backtest .bt-main{gap:11px!important}
+        .app[data-gb-tool="backtest"] #view-backtest .btx-card{padding:9px!important}
+        .app[data-gb-tool="backtest"] #view-backtest .btx-top{align-items:stretch;flex-direction:column}
+        .app[data-gb-tool="backtest"] #view-backtest .btx-tfs{max-width:100%;overflow-x:auto}
+        .app[data-gb-tool="backtest"] #view-backtest .btx-tools{justify-content:flex-start}
+        .app[data-gb-tool="backtest"] #view-backtest .btx-plot{height:54dvh!important;min-height:320px!important}
+        .app[data-gb-tool="backtest"] #view-backtest .bt-side{grid-template-columns:minmax(0,1fr)!important}
+        .app[data-gb-tool="backtest"] #view-backtest .bt-form-t4{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .app[data-gb-tool="backtest"] #view-backtest .btd-tabs{overflow-x:auto;justify-content:flex-start}
+        .app[data-gb-tool="backtest"] #view-backtest .btd-tabs button{flex:0 0 auto;min-width:72px}
+      }
+      @media(max-width:420px){
+        .app[data-gb-tool="backtest"] #view-backtest .bt-form-data{grid-template-columns:minmax(0,1fr)!important}
+        .app[data-gb-tool="backtest"] #view-backtest .bt-form-t4{grid-template-columns:minmax(0,1fr)}
+        .app[data-gb-tool="backtest"] #view-backtest .btx-plot{min-height:290px!important}
+      }
+    </style>`;
+    output = output.replace("</head>", backtestWorkspace + "</head>");
+  }
+
   return new Response(output, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
