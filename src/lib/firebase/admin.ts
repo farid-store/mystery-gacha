@@ -4,7 +4,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 
 function getAdminApp() {
-  const existing = getApps()[0];
+  const existing = getApps().find((app) => app.name === "[DEFAULT]");
   if (existing) return existing;
 
   const projectId = process.env.FIREBASE_PROJECT_ID;
