@@ -18,12 +18,36 @@ export async function GET() {
       accounts = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
     } else {
       const accountIds = await getLinkedMt5AccountIds(access.uid);
-      const snapshots = await Promise.all(
-        accountIds.map((accountId) => db.collection("accounts").doc(accountId).get())
+      const accountCollection = db.collection("accounts");
+      const directSnapshots = await Promise.all(
+        accountIds.map((accountId) => accountCollection.doc(accountId).get())
       );
-      accounts = snapshots
-        .filter((item) => item.exists)
-        .map((item) => ({ id: item.id, ...item.data() }));
+      const found = new Map<string, Record<string, any>>();
+      directSnapshots.filter((item) => item.exists).forEach((item) => {
+        found.set(item.id, { id: item.id, ...item.data() });
+      });
+
+      // Some MT5 writers use an internal Firestore document ID while the
+      // broker login is stored in the document's login field. Resolve those
+      // records by login as a fallback, without exposing unrelated accounts.
+      const missingIds = accountIds.filter((accountId) => !found.has(accountId));
+      const loginValues = [...new Set(missingIds.flatMap((value) => {
+        const numeric = Number(value);
+        return Number.isSafeInteger(numeric) ? [value, numeric] : [value];
+      }))];
+      for (let index = 0; index < loginValues.length; index += 30) {
+        const chunk = loginValues.slice(index, index + 30);
+        const [loginMatches, nestedLoginMatches] = await Promise.all([
+          accountCollection.where("login", "in", chunk).get(),
+          accountCollection.where("account.login", "in", chunk).get(),
+        ]);
+        for (const item of [...loginMatches.docs, ...nestedLoginMatches.docs]) {
+          const row = item.data();
+          const login = String(row.login ?? row.account?.login ?? "");
+          if (accountIds.includes(login)) found.set(item.id, { id: item.id, ...row });
+        }
+      }
+      accounts = [...found.values()];
     }
 
     return NextResponse.json(
