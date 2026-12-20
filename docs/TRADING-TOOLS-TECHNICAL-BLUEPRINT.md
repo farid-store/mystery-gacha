@@ -1053,3 +1053,54 @@ Audit ini membaca runtime HTML yang dibundel di `src/terminal/pages/akun.ts`. Fi
 - `evalPlan` dan `calibrate` memerlukan audit asal pembentukan S/P (path generation, volatility model, residual pool, sampling assumptions) agar model probabilitas bisa dijelaskan menyeluruh.
 - Hasil plan engine bersifat analitik/simulasi; tidak mengirim order dan tidak boleh diperlakukan sebagai execution guarantee.
 
+
+
+## 38. Backtest Lab — pendalaman execution engine, margin, P/L dan prop rules
+
+### 38.1 Price model dan contract assumptions
+- `sp()` mengambil spread dari konfigurasi Backtest; `px(k)` menggunakan close candle pada index yang diproses; tick size = 10 pangkat negatif jumlah decimal instrumen.
+- BUY floating mark memakai close; SELL floating mark memakai close + spread. Floating P/L = signed (mark−entry) × lots × contract. Equity = balance + floating P/L.
+- Margin per lot = contract × mark price / max(1, leverage). Used margin menjumlahkan margin per lot × lots seluruh posisi terbuka.
+- Margin limit = basis balance atau equity sesuai `cfg.marginBase`, dikalikan `cfg.marginPct/100`.
+- Perhitungan ini merupakan model generik internal berdasarkan contract/leverage yang dipilih. Tidak otomatis sama dengan spesifikasi margin broker/prop firm untuk setiap simbol, conversion currency, tier, atau hedged margin.
+
+### 38.2 Position close, commission dan R
+- Gross close P/L = direction × (exit−entry) × lots × contract; commission = configured commission × lots; net P/L = gross−commission. Net P/L ditambahkan ke balance.
+- Close record menyimpan id, side, lots, entry/exit, SL/TP, open/close timestamps dan candle indices, net P/L, commission, reason, R, MFE dan MAE.
+- Initial risk menggunakan initial SL (`sl0`; fallback current SL jika initial tidak ada) × lots × contract. R = net P/L / initial risk; tanpa SL valid, R=null.
+- MFE/MAE disimpan sebagai jarak harga, bukan uang. UI tidak boleh menampilkannya sebagai currency tanpa konversi tambahan.
+- Pada kode yang diperiksa, commission dibebankan ketika posisi ditutup; tidak terlihat biaya swap atau biaya overnight dalam close calculation.
+
+### 38.3 Pending fill and same-candle sequencing
+- Pending order diproses sebelum posisi lama dievaluasi. BUY limit fill memakai low + spread; BUY stop memakai high + spread. SELL limit memakai high; SELL stop memakai low. Gap handling menggunakan open untuk menentukan fill yang lebih buruk/lebih baik sesuai cabang.
+- Sebelum membuka posisi hasil pending fill, engine memeriksa used margin setelah penambahan order. Order dibatalkan bila margin melebihi equity, atau bila prop margin blocking aktif dan margin melampaui configured margin limit.
+- Pada candle fill, SL diperiksa lebih dahulu. TP pada LIMIT baru dianggap valid bila close melewati TP, karena high/low dapat terjadi sebelum limit terisi; untuk STOP, TP intrabar langsung diperiksa.
+- Posisi yang sudah ada sebelum candle berjalan dievaluasi setelah pending fills. Bila SL dan TP sama-sama tersentuh dalam candle yang sama, SL diprioritaskan. Gap melalui SL/TP menggunakan open sebagai batas fill yang lebih konservatif.
+- Posisi yang dibuka pada candle berjalan tidak ikut pemeriksaan loop posisi lama pada candle yang sama; hanya mendapat pemeriksaan khusus fill-candle untuk SL/TP.
+
+### 38.4 Equity curve, drawdown dan daily reset
+- Equity point dihitung dari balance + floating P/L. Peak equity diperbarui dari equity; drawdown = peak equity−current equity; max DD dan max DD% disimpan.
+- Balance peak diperbarui terpisah dari equity peak. Karena itu trailing drawdown dapat memilih basis balance atau equity.
+- Equity curve hanya menambah titik pada stride candle yang ditetapkan, tetapi bila timestamp sama dengan titik terakhir, titik itu diperbarui agar aksi manual tidak membuat duplikat.
+- Pergantian hari engine memakai tanggal UTC dari candle timestamp. Day-start equity di-reset ke equity saat candle pertama pada tanggal UTC baru diproses; jangan mengganti label ini menjadi WIB tanpa mengubah logika.
+- Daily loss = day-start equity−current equity; daily limit = day-start equity × daily%. Overall allowance = initial balance × overall%. Static floor = initial−allowance; trailing floor = peak basis−allowance.
+- Target hit dihitung dari equity terhadap initial balance dan configured target; pelanggaran prop checks hanya berjalan bila prop mode aktif dan belum breach.
+
+### 38.5 Breach action and rewind
+- Violation key deduplicates by rule type and UTC date. Saat stop-on-breach aktif, posisi ditutup pada harga berjalan (SELL close memakai spread), pending orders dihapus, breach snapshot disimpan, replay dijeda dan menu ditutup.
+- Rewind menyimpan snapshot state sebelum tiap candle: index, posisi, pending, closed length, balance, nextId, equity curve, peaks/DD, daily state, breach, violation state dan target flag.
+- Rewind stack dibatasi oleh `REWIND_LIMIT`; hanya candle yang diproses dalam sesi halaman saat ini yang dapat dimundurkan. Snapshot rewind bukan histori permanen lintas reload.
+- Restore memotong closed/equity/violations ke panjang sebelumnya dan memulihkan state lalu persist ulang.
+
+### 38.6 Risk sizing and pending proximity
+- Risk lot calculator memakai balance × risk% sebagai budget; lot = floor(budget/(|entry−SL|×contract)×100)/100, kemudian dibatasi minimum 0.01 oleh UI helper. Karena minimum lot dapat melebihi risk budget, hasil akhir tidak selalu memenuhi persentase risiko yang diminta.
+- Pending proximity band = max(spread×1.2, 2 ticks); entry yang terlalu dekat market diperlakukan sebagai market order pada helper order flow tertentu.
+- Risk sizing formula ini mengabaikan commission, slippage dan gap risk dalam budget awal; realized loss dapat lebih besar dari risk money nominal.
+
+### 38.7 UI / documentation constraints
+- Jelaskan spread, contract, leverage, commission, currency dan margin basis sebagai asumsi konfigurasi yang mempengaruhi simulasi.
+- Tampilkan R hanya jika initial SL/risk valid; bedakan price-distance MFE/MAE dari monetary P/L.
+- Daily prop reset berbasis UTC sesuai source; konversi label timezone hanya boleh sebagai tampilan eksplisit.
+- Beri peringatan bahwa minimum 0.01 lot dapat melampaui risk target dan model margin generik tidak menjamin kecocokan broker.
+- Tidak ditemukan bukti biaya swap/overnight dalam close P/L yang diaudit; jangan mengklaim biaya itu sudah dimodelkan.
+
