@@ -244,3 +244,5 @@ The component is an initial implementation, not an accepted final release. Neste
 - Navigation active-state alignment: 4b64b4839ada50169e579639cd427d3c89585a08
 - Verified exposure-count-only presentation and safe nested-field deferral: 84a402ad8bca8d1a909086bd67c330397b92ebc2
 - Incremental read bounds and exposure-summary styling: cc9e6864ffd8c3e0fb579415d72254d8ca55f28d / efe1757fed77c76ef5203cff4a55d83ad6f03f3e
+- Cache-first refresh ordering: aaec80eeb8a41d6174963365c4440e4382bdbf80
+- Missing-currency handling: 477f8198c445a1941c6ca16dfd94c78d9cd5f027
