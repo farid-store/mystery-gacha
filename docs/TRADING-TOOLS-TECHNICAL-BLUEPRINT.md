@@ -1540,3 +1540,56 @@ Audit ini membaca source `src/terminal/pages/qdom.ts` secara statis. Tidak ada p
 - Complete all local/session storage keys and defaults by extracting constants, not inferring from visible controls.
 - Runtime tests remain deferred to final stage: stale/reconnect, Spot/Futures fallback, no OI/no depth/no calendar, missing account, mobile-lite, scanner calibration, model repeatability and UI behavior.
 
+
+
+## 43. Quantum DOM — penyelesaian rubrik sinyal, FVG dan Monte Carlo panel defaults
+
+### 43.1 Detector dan lifecycle Supply/Demand — threshold definitif
+- Detector berjalan pada candle tertutup dan memeriksa candle origin mulai index 15 sampai sebelum tiga candle terakhir. Candle origin dengan range >1.5 ATR ditolak.
+- Strong Demand: maksimum close tiga candle setelah origin dikurangi body-high origin ≥ `thS×ATR`, candle berikutnya bullish body ≥0.7 ATR. Strong Supply adalah inverse. Default `thS=1.8`.
+- Medium (jika aktif): displacement ≥ `thM×ATR` dan body candle berikutnya ≥0.4 ATR. Default `thM=1.0`.
+- Zone boundaries mulai dari body edge origin ke wick extreme; width clamp 0.2–1.3 ATR. Impulse disimpan dalam ATR units; zone volume menjumlah origin + tiga candle berikutnya.
+- Lifecycle mulai setelah tiga candle pasca-origin. Zone test dimulai saat candle range overlap dan sebelumnya tidak overlap; test ditahan jika close keluar sisi aman atau bertahan sampai `Q.hold` candles; broken jika close melewati sisi jauh. Test yang belum selesai diberi state berjalan. Wick melewati batas jauh mencatat `sw`, tetapi close yang menentukan broken.
+- Build dedupe dilakukan setelah sorting Strong dahulu, lalu terbaru. Kandidat yang overlap >50% lebar zona kandidat ditolak; ini bukan union geometry.
+- Swing detector memakai kiri/kanan simetris `swL`; default 5. Candle terbaru belum menjadi confirmed swing sampai cukup candle kanan terbentuk.
+
+### 43.2 Full standard Signal Center rubric
+Standard mode memilih zona aktif terdekat yang sedang disentuh atau ≤3 ATR, dengan inside priority, kemudian distance, kemudian score. Jika tidak ada, WAIT.
+- Kualitas zona: max20, proporsional zone score/100.
+- Posisi harga: max15; inside=15, ≤0.15ATR=12, ≤0.35ATR=8, ≤1ATR=3, selainnya0.
+- Tekanan: max12; aligned buyer/seller pressure linear clamp dari 45% ke65% (score 0–12).
+- Order flow: max12; delta searah 5 candle +4, 20 candle +3, CVD divergence searah +3, absorption searah dalam 8 candle +4. Total di-clamp max12.
+- Liquidity sweep: max10; sweep searah yang berumur maksimal10 candle memberi 10. Tidak ada sweep = N/A (opsional, bukan penalti).
+- MTF breakout: max15; panel M15/M30/H1/H4 weights 4/3/4/4. Breakout searah +1, fakeout yang mendukung +0.7, breakout lawan −1, fakeout lawan −0.3, inside range 0. Weighted average di-clamp 0–1 lalu ×15.
+- Structure/EMA: max8; EMA aligned +4, structure aligned +4.
+- HTF + PD/OTE: max8; overlapping same-direction HTF confluence +4; aligned premium/discount +2; OTE overlap +2. Opposing HTF produces warning and penalty.
+- Penalties: active high-impact news −10 and hard block; opposing HTF confluence −6 (warning, not hard block). RR TP1 below configured minimum creates hard block. Margin violation hard block. News flag does not rely solely on damped hold.
+- Total = sum row points − penalties, clamped 0–100. Candidate requires total ≥ configured minimum and price inside/≤0.35 ATR, unless READY persistence holds within 0.5 ATR and total ≥ minimum−8. No blockers. Three consecutive candidate evaluations yield READY; otherwise WATCH/confirming. A softer WATCH can appear at max(40, minimum−20) and ≤1 ATR; APPROACH ≤3 ATR; otherwise WAIT. Stale tick state PAUSE.
+- Signal rows have N/A excluded from valid-factor count. READY/WATCH is a decision-assistance state, not auto-entry; chart/manual confirmation and SL remain required.
+
+### 43.3 FVG/iFVG Signal Center rubric and grade
+- FVG mode uses independent structural candidate engine; do not reuse standard eight-factor score. Candidate rows are normalized by available (non-N/A) row max and multiplied to 0–100.
+- A+ requires score ≥80, valid FVG/iFVG overlap with OTE, RR ≥2, and either MSS confirmation or fully inverted iFVG.
+- MEDIUM requires structural confirmation, a valid FVG entry, score ≥60 and TP1 RR meeting configured minimum. Otherwise HIGH risk.
+- Candidate states are ranked trigger > zone > wait > mss > late > sweep; invalid/done candidates removed. Hybrid may show best buy and sell candidates; Follow filters to configured direction. Best candidate chosen from eligible direction.
+- FVG defaults from `fvSet()`: lookback 60, min gap 0.25 ATR, break confirm 3, entry CE50, Fibonacci enabled, auto mode enabled. CFG can override these defaults; source of CFG values is the Signal Center configuration bridge.
+- FVG mode temporarily hides selected overlays (zone, midpoint, medium, breakout, liquidity, PD and planner) and saves their previous states under `qd_presaved`; restore on leaving mode. This is a view/configuration behavior, not deletion of the settings.
+
+### 43.4 Monte Carlo panel — full defaults and bounds
+- Default panel mode classic, pair gold, horizon 24 candles, paths 1,000 mobile-lite / 2,000 desktop, bias 50, volatility multiplier1, zone reaction on, session volatility on, path display off, SL 1.2 ATR, RR1.5, history60, reaction mode touch, plan hidden.
+- Level overlays: ISO on, zone on, liquidity on, grid off, key levels off, custom levels on. Grid `0.5,1,2`; auto tracker on; tracker scope pair; auto calibration on.
+- Gold pip size0.1; scanner gold targets `50,100,200,300,500`; non-gold point targets `25,50,100,150,200`; probability scan levels `0.25,0.5,1,2`; point size1; NAS conversion factor unset (0); direction scan off; simple view; direction path on; cycle lock on; min target50.
+- Allowed path count: 500/1,000/2,000/5,000. History window: 40/60/100. Horizon clamp 2–480. Bias 0–100; volatility multiplier 0.6–1.6; SL ATR multiplier 0.4–4; RR0.8–5; pip size0.001–10; point size0.001–1000; minimum target1–5000.
+- Version migration v2 sets bias to25 because tracker tests indicated direction guesses were not yet proven. If version key absent/older, this migration overrides the previous default50.
+- `C` settings are persisted through localStorage wrappers; custom level config under `custom`; tracker snapshots under `track`. Despite helper name `SS`, this implementation writes localStorage, not sessionStorage.
+- The separate Signal Center settings are `qs_min` (default70, clamp40–95), `qs_notif` true, `qs_snd` false, `qs_lay` side, `qs_preset` default, `qs_fv` FVG settings, `qs_ev` event log. These are distinct from the QMC panel's short keys.
+
+### 43.5 Model interpretation and no-lookahead boundaries
+- Zone detector, FVG structural detector and reaction tracker consume closed candles. Live candle is used for current price and remaining candle time, not as a completed structural bar.
+- Scanner walk-forward uses historical origin points and actual future candles only for outcome comparison; it requires at least12 windows. The scanner probability and backtest comparison must be shown separately.
+- The Monte Carlo path generator does not model broker spread, commission, swap, slippage, execution latency, partial fills, market impact or actual EA order execution. Planner lot sizing is a separate arithmetic layer and does not make the Monte Carlo path execution realistic.
+- Historical calibration windows overlap in time by design (step max(2,H/6)); results are not independent samples. Calibration and scanner backtest are diagnostic, not proof of predictive edge.
+
+### 43.6 QDOM static-audit completion boundary
+Source-visible QDOM engine behavior is now documented across sections 36–37 and 42–43: zone detector/lifecycle, scoring, flow, MTF, liquidity map, whale estimate, heatmap, tape/wave, breakout, FVG/iFVG, planner, margin guard, news, Monte Carlo, scanner, calibration and reaction tracker. Remaining external dependency is the live data provider behavior (Binance responses/availability/rate limits) and `CFG` bridge values supplied by the host app. Runtime tests—including fallback, stale state, mobile performance, probability repeatability and data-empty scenarios—remain intentionally scheduled for the final testing stage.
+
