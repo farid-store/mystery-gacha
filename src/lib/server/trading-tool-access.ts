@@ -24,7 +24,10 @@ export async function requireTradingToolAccess(moduleKey: string) {
   }
 
   const settings = await adminDb().collection("siteSettings").doc("tradingTools").get();
-  const configured = (settings.data()?.minLevels ?? {}) as Record<string, LevelKey>;
+  const settingsData = settings.data() ?? {};
+  const configured = (settingsData.minLevels ?? {}) as Record<string, LevelKey>;
+  const enabled = (settingsData.enabled ?? {}) as Record<string, unknown>;
+  if (enabled[module.key] === false) redirect("/terminal");
   const configuredLevel = configured[module.key];
   const minLevel: LevelKey =
     configuredLevel && configuredLevel in LEVEL_RANK ? configuredLevel : module.minLevel;
