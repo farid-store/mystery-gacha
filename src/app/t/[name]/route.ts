@@ -245,6 +245,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   // handler, kalkulasi, sumber data, atau integrasi masing-masing modul.
   if (mod.key === "backtest" || mod.key === "qdom" || mod.key === "terminal") {
     const focusedToolPolish = `<style id="gb-focused-tool-polish">
+      /* Use the shared site header; suppress the legacy module header. */
+      .app>.gbx-bar{display:none!important}
       .app>.layout{width:min(calc(100% - 40px),1600px);margin:18px auto 34px}
       .app>.layout .card{border-color:rgba(148,163,184,.14);box-shadow:0 8px 26px rgba(0,0,0,.13)}
       .app>.layout .section-head{margin:8px 0 14px}
