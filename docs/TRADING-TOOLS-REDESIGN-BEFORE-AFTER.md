@@ -1,6 +1,6 @@
 # Trading Tools — BEFORE / AFTER Redesign Register
 
-Status: **BEFORE inventory recorded; backup and reset not yet performed**
+Status: **BEFORE inventory recorded; initial native Account Dashboard rebuild committed; QA pending**
 Repository: `farid-store/mystery-gacha`
 Branch reviewed: `main`
 
@@ -207,3 +207,38 @@ For every new or rebuilt submenu, record:
 - [ ] Implement and document the AFTER structure.
 
 **Current state:** BEFORE inventory is recorded; all four source files are backed up byte-identically; the old submenu registry has been cleared. The four original runtime source files remain in place and are not deleted. The Alat Trading hub, routing/access shell, and separate PDF Learning Module link remain intact. New submenu design and implementation are pending.
+
+
+## 11. AFTER — Account Dashboard native rebuild (initial implementation)
+
+The first replacement is now a native React page, not a reskinned legacy workspace.
+
+| Item | Implemented state |
+|---|---|
+| Canonical route | /account-dashboard |
+| Catalogue destination | src/terminal/meta.ts href points to /account-dashboard |
+| Native UI | src/components/AccountDashboard.tsx + CSS module |
+| Server access | requireTradingToolAccess("account-dashboard") |
+| Global shell | Reuses the single Nav and Footer from src/app/layout.tsx |
+| Old iframe | Not used for Account Dashboard |
+| Legacy HTML mapping | Removed from this module's metadata (pageKey / old views removed); old HTML endpoint for this module no longer resolves |
+| Data sources used in overview | accounts, active account document, history, equityCurve, commands |
+| Account selection | Automatic live-first / newest / account-ID deterministic selection |
+| Read modes | Existing fx_eco modes: eco, ultra, realtime |
+| Listener/poller lifecycle | Account switch cleanup; hidden-tab pause; foreground refresh; effect cleanup |
+| Login and MT5 service | Existing providers, session route, webhook and command service not modified |
+| Runtime test | Pending |
+| Build/typecheck | Pending |
+
+The component is an initial implementation, not an accepted final release. Nested positions/orders schema, curve outlier cleanup, source-pinning guard and independent webhook diagnostics remain explicit gaps in the technical blueprint. The akun.ts source and its backups were not edited or used as the UI template.
+
+### 11.1 Initial implementation commits
+
+- Native component: 2217d8040657784bb78852851c5d3db77d57e99b
+- Responsive styling: 6bfa0a9095cbbca6683cda062a56b42d8f537903
+- Server access guard: 716a2943ad8abc4410ea0d9fb595e6681810b7b9
+- Canonical route: 027c830cb788e4507630d6d35ad22cc716d50a70
+- Native route integration: 0db47436641573936040443affb728f7676057e7
+- Overview read reduction: d60be1dd3a422c5e9f401c33684a03cfa60cfc1c
+- Catalogue detachment from legacy HTML: 97838e170bfa3bbab51f87b6dfe01ea22fe1a7e5
+- Navigation active-state alignment: 4b64b4839ada50169e579639cd427d3c89585a08
