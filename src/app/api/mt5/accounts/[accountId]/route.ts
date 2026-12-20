@@ -50,7 +50,7 @@ export async function GET(
     const EQUITY_PAGE_SIZE = 1000;
     const EQUITY_SCAN_LIMIT = 50000;
     const allCurvePoints: Array<Record<string, any>> = [];
-    let curveCursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+    let curveCursor: any = null;
     let curveComplete = true;
 
     while (allCurvePoints.length < EQUITY_SCAN_LIMIT) {
