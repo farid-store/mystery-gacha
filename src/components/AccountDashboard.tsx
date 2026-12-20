@@ -34,6 +34,7 @@ function numeric(value: unknown): number | null {
 function millis(value: any): number {
   if (value && typeof value.toMillis === "function") return value.toMillis();
   if (value && typeof value.seconds === "number") return value.seconds * 1000;
+  if (value && typeof value._seconds === "number") return value._seconds * 1000;
   if (value instanceof Date) return value.getTime();
   if (typeof value === "number") return value < 100000000000 ? value * 1000 : value;
   if (typeof value === "string") {
