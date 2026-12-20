@@ -242,3 +242,5 @@ The component is an initial implementation, not an accepted final release. Neste
 - Overview read reduction: d60be1dd3a422c5e9f401c33684a03cfa60cfc1c
 - Catalogue detachment from legacy HTML: 97838e170bfa3bbab51f87b6dfe01ea22fe1a7e5
 - Navigation active-state alignment: 4b64b4839ada50169e579639cd427d3c89585a08
+- Verified exposure-count-only presentation and safe nested-field deferral: 84a402ad8bca8d1a909086bd67c330397b92ebc2
+- Incremental read bounds and exposure-summary styling: cc9e6864ffd8c3e0fb579415d72254d8ca55f28d / efe1757fed77c76ef5203cff4a55d83ad6f03f3e
