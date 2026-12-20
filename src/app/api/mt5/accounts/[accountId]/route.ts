@@ -4,6 +4,25 @@ import { getVerifiedMt5AccountIds, verifyMt5ApiAccess } from "@/lib/server/mt5-s
 
 export const dynamic = "force-dynamic";
 
+const HISTORY_SCAN_LIMIT = 50000;
+const HISTORY_PAGE_SIZE = 1000;
+
+function toNumber(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return 0;
+}
+
+function dayKey(row: Record<string, any>): string {
+  if (typeof row.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.day)) return row.day;
+  const closeTime = toNumber(row.closeTime);
+  if (!closeTime) return "";
+  return new Date(closeTime < 100000000000 ? closeTime * 1000 : closeTime).toISOString().slice(0, 10);
+}
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ accountId: string }> }
@@ -39,36 +58,41 @@ export async function GET(
       );
     }
 
-    const [history, commands] = await Promise.all([
-      accountRef.collection("history").orderBy("closeTime", "desc").limit(4000).get(),
+    const historyRef = accountRef.collection("history");
+    const equityRef = accountRef.collection("equityCurve");
+    const dailyPnlRef = accountRef.collection("dailyPnl");
+    const [history, commands, dailyPnlSnapshot] = await Promise.all([
+      historyRef.orderBy("closeTime", "desc").limit(4000).get(),
       accountRef.collection("commands").orderBy("createdAt", "desc").limit(15).get(),
+      dailyPnlRef.orderBy("date", "asc").get(),
     ]);
 
-    const equityRef = accountRef.collection("equityCurve");
+    const dailyPnlRows = dailyPnlSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
 
-    // Routine refreshes only fetch the newest points. The client merges these
-    // into its cached lifetime series, avoiding a full-history scan every poll.
+    // Routine refreshes fetch recent snapshots and daily aggregates. The client
+    // merges daily aggregates into its cached lifetime series.
     if (part === "incremental") {
       const recentCurve = await equityRef.orderBy("ts", "asc").limitToLast(1000).get();
       return NextResponse.json(
         {
           history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
           curve: recentCurve.docs.map((item) => ({ id: item.id, ...item.data() })),
+          dailyPnl: dailyPnlRows,
           curveMeta: { incremental: true },
+          balanceMeta: { incremental: true },
           commands: commands.docs.map((item) => ({ id: item.id, ...item.data() })),
         },
         { headers: { "Cache-Control": "private, no-store" } }
       );
     }
 
-    // Initial lifetime scan: read all points up to 50k. For exceptionally
-    // long histories, retain the true first point and newest 49,999 points.
+    // Initial lifetime scan for actual MT5 equity snapshots.
     const EQUITY_PAGE_SIZE = 1000;
     const EQUITY_SCAN_LIMIT = 50000;
     const totalCountSnapshot = await equityRef.count().get();
     const totalCount = Number(totalCountSnapshot.data().count || 0);
     let allCurvePoints: Array<Record<string, any>> = [];
-    let curveComplete = totalCount <= EQUITY_SCAN_LIMIT;
+    const curveComplete = totalCount <= EQUITY_SCAN_LIMIT;
 
     if (totalCount > EQUITY_SCAN_LIMIT) {
       const [firstPoint, latestPoints] = await Promise.all([
@@ -101,18 +125,74 @@ export async function GET(
         const sourceIndex = Math.round(index * (allCurvePoints.length - 1) / (MAX_CHART_POINTS - 1));
         return allCurvePoints[sourceIndex];
       });
-      // Preserve high resolution near the present so short-range filters
-      // (7D / 30D) remain useful even on accounts with years of history.
       const combined = new Map<string, Record<string, any>>();
       sampled.forEach((point) => combined.set(String(point.id), point));
       allCurvePoints.slice(-1000).forEach((point) => combined.set(String(point.id), point));
       curve = [...combined.values()].sort((a, b) => Number(a.ts) - Number(b.ts));
     }
 
+    // dailyPnl is the efficient source for lifetime closed-trade performance.
+    // Validate its trade count; if it is behind history, rebuild day totals
+    // from the stored trade records (up to the explicit scan ceiling).
+    const historyCountSnapshot = await historyRef.count().get();
+    const totalHistory = Number(historyCountSnapshot.data().count || 0);
+    const dailyTradeCount = dailyPnlRows.reduce((sum, row) => sum + toNumber(row.trades), 0);
+    let balanceDaily = dailyPnlRows;
+    let balanceSource = "dailyPnl";
+    let balanceScanned = dailyTradeCount;
+    let balanceComplete = dailyTradeCount >= totalHistory;
+
+    if (dailyTradeCount < totalHistory) {
+      balanceSource = "history";
+      balanceDaily = [];
+      balanceScanned = 0;
+      let historyCursor: any = null;
+      while (balanceScanned < Math.min(totalHistory, HISTORY_SCAN_LIMIT)) {
+        let query = historyRef.orderBy("closeTime", "asc").limit(
+          Math.min(HISTORY_PAGE_SIZE, Math.min(totalHistory, HISTORY_SCAN_LIMIT) - balanceScanned)
+        );
+        if (historyCursor) query = query.startAfter(historyCursor);
+        const page = await query.get();
+        if (page.empty) break;
+        for (const item of page.docs) {
+          const row = item.data() as Record<string, any>;
+          const day = dayKey(row);
+          if (!day) continue;
+          const existing = balanceDaily.find((entry) => entry.date === day);
+          if (existing) {
+            existing.pnl = toNumber(existing.pnl) + toNumber(row.netProfit);
+            existing.trades = toNumber(existing.trades) + 1;
+          } else {
+            balanceDaily.push({ id: day, date: day, pnl: toNumber(row.netProfit), trades: 1 });
+          }
+        }
+        balanceScanned += page.size;
+        historyCursor = page.docs[page.docs.length - 1];
+        if (page.size < HISTORY_PAGE_SIZE) break;
+      }
+      balanceDaily.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      balanceComplete = balanceScanned >= totalHistory;
+    }
+
+    const accountSnapshot = await accountRef.get();
+    const currentAccount = accountSnapshot.exists ? accountSnapshot.data() : {};
+    const balanceMeta = {
+      source: balanceSource,
+      totalHistory,
+      scannedHistory: balanceScanned,
+      dailyTradeCount,
+      days: balanceDaily.length,
+      complete: balanceComplete,
+      firstDate: balanceDaily.length ? balanceDaily[0].date : null,
+      lastDate: balanceDaily.length ? balanceDaily[balanceDaily.length - 1].date : null,
+      anchor: Number.isFinite(Number(currentAccount?.balance)) ? "current-balance-minus-recorded-net-pnl" : "starting-balance-fallback",
+    };
+
     return NextResponse.json(
       {
         history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
         curve,
+        dailyPnl: balanceDaily,
         curveMeta: {
           totalPointsScanned: totalCount,
           chartPoints: curve.length,
@@ -120,6 +200,7 @@ export async function GET(
           firstTs: allCurvePoints.length ? allCurvePoints[0].ts : null,
           lastTs: allCurvePoints.length ? allCurvePoints[allCurvePoints.length - 1].ts : null,
         },
+        balanceMeta,
         commands: commands.docs.map((item) => ({ id: item.id, ...item.data() })),
       },
       { headers: { "Cache-Control": "private, no-store" } }
