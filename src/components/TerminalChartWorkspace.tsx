@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const SYMBOLS = ["OANDA:XAUUSD", "OANDA:EURUSD", "OANDA:GBPUSD", "BINANCE:BTCUSDT", "NASDAQ:QQQ", "TVC:DXY"];
 const FRAMES = ["1", "5", "15", "30", "60", "240"];
@@ -12,17 +12,40 @@ const SECTIONS = [
   ["sessions","Market Sessions"],["ai","AI Assistant"],
 ] as const;
 
-function tvUrl(symbol: string, interval: string, toolbar = true) {
+function tvUrl(symbol: string, interval: string, toolbar = true, range?: string) {
   const params = new URLSearchParams({
     symbol, interval, theme: "dark", style: "1", timezone: "Asia/Jakarta",
     withdateranges: "1", hide_side_toolbar: toolbar ? "0" : "1",
     allow_symbol_change: "1", saveimage: "1", studies: "[]", locale: "en",
   });
-  return "https://www.tradingview.com/widgetembed/?" + params.toString();
+  if (range) params.set("range", range);
+  return "https://s.tradingview.com/widgetembed/?" + params.toString();
 }
 
-function TradingViewChart({ symbol, interval, compact = false }: { symbol: string; interval: string; compact?: boolean }) {
-  return <iframe title={symbol + " chart"} src={tvUrl(symbol, interval, !compact)} loading="lazy" allowFullScreen className={compact ? "tc-tv tc-tv-compact" : "tc-tv"} />;
+function TradingViewChart({ symbol, interval, compact = false, range }: { symbol: string; interval: string; compact?: boolean; range?: string }) {
+  return <iframe title={symbol + " chart"} src={tvUrl(symbol, interval, !compact, range)} loading="lazy" allowFullScreen className={compact ? "tc-tv tc-tv-compact" : "tc-tv"} />;
+}
+
+function TradingViewWidget({ script, config, height = 520 }: { script: string; config: Record<string, unknown>; height?: number }) {
+  const host = useRef<HTMLDivElement>(null);
+  const configText = JSON.stringify(config);
+  useEffect(() => {
+    const node = host.current;
+    if (!node) return;
+    node.replaceChildren();
+    const widget = document.createElement("div");
+    widget.className = "tradingview-widget-container__widget";
+    widget.style.width = "100%";
+    widget.style.height = "100%";
+    const scriptNode = document.createElement("script");
+    scriptNode.src = `https://s3.tradingview.com/external-embedding/${script}`;
+    scriptNode.async = true;
+    scriptNode.type = "text/javascript";
+    scriptNode.textContent = configText;
+    node.append(widget, scriptNode);
+    return () => node.replaceChildren();
+  }, [script, configText]);
+  return <div ref={host} className="tradingview-widget-container tc-tv-widget" style={{ width: "100%", height }} />;
 }
 
 function TradingViewSymbol({ symbol }: { symbol: string }) {
@@ -39,9 +62,8 @@ export default function TerminalChartWorkspace() {
   const [slots, setSlots] = useState(["OANDA:XAUUSD","OANDA:EURUSD","OANDA:GBPUSD","BINANCE:BTCUSDT"]);
   const [notes, setNotes] = useState("");
   const [savedNotes, setSavedNotes] = useState("");
+  const [historyRange, setHistoryRange] = useState("12M");
   const [clock, setClock] = useState(new Date());
-  const [aiInput, setAiInput] = useState("");
-  const [aiHistory, setAiHistory] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState("overview");
 
   useEffect(() => {
@@ -75,13 +97,6 @@ export default function TerminalChartWorkspace() {
     catch { setSavedNotes("Penyimpanan browser tidak tersedia."); }
   }
 
-  function sendAiPrompt() {
-    const prompt = aiInput.trim();
-    if (!prompt) return;
-    setAiHistory((items) => [...items, "Anda: " + prompt, "Asisten: Panel AI sudah disiapkan. Koneksi model AI akan diaktifkan setelah endpoint dan API key resmi dikonfigurasi."]);
-    setAiInput("");
-  }
-
   return (
     <main className="tc-root">
       <style jsx global>{`
@@ -108,7 +123,7 @@ export default function TerminalChartWorkspace() {
         .tc-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--tc-line)}
         .tc-btn,.tc-select{border:1px solid var(--tc-line);background:var(--tc-panel2);color:var(--tc-text);border-radius:6px;padding:8px 10px;font-size:11px;cursor:pointer}
         .tc-btn:hover,.tc-btn.on{border-color:#c6a66b7a;color:#e9d7b4;background:#c6a66b12}
-        .tc-chart-wrap{height:clamp(430px,60vh,690px);background:#0b111b}.tc-tv{display:block;width:100%;height:100%;border:0}.tc-tv-compact{height:100%}
+        .tc-chart-wrap{height:clamp(430px,60vh,690px);background:#0b111b}.tc-tv{display:block;width:100%;height:100%;border:0}.tc-tv-compact{height:100%}.tc-tv-widget{overflow:hidden}.tc-tv-widget iframe{max-width:100%!important}
         .tc-slot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
         .tc-slot{height:340px;min-width:0}.tc-slot select{max-width:100%;min-width:0}
         .tc-macro-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.tc-macro{height:115px}
@@ -119,8 +134,7 @@ export default function TerminalChartWorkspace() {
         .tc-session-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
         .tc-session{padding:15px;background:var(--tc-panel);border:1px solid var(--tc-line);border-radius:9px}.tc-session b{display:block;font-size:12px}.tc-session strong{display:block;font:600 21px ui-monospace,monospace;margin:9px 0}.tc-session small{font-size:10px;color:var(--tc-muted)}
         .tc-status{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--tc-muted)}.tc-status:before{content:"";width:6px;height:6px;border-radius:50%;background:#738197}.tc-status.open{color:#91c8a7}.tc-status.open:before{background:#5dbb83}
-        .tc-ai-log{display:grid;gap:8px;max-height:250px;overflow:auto;padding:12px}.tc-ai-line{padding:10px;border-radius:8px;background:var(--tc-panel2);font-size:11px;line-height:1.6;white-space:pre-wrap}
-        .tc-ai-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--tc-line)}.tc-input{flex:1;min-width:0;border:1px solid var(--tc-line);border-radius:7px;background:#0c1420;color:var(--tc-text);padding:10px;font-size:12px}
+        .tc-ai-line{padding:14px;border-radius:8px;background:var(--tc-panel2);font-size:11px;line-height:1.7}.tc-ai-state{display:flex;align-items:center;gap:8px;color:#d9c59f;font-size:11px;font-weight:700}.tc-ai-state:before{content:"";width:7px;height:7px;border-radius:50%;background:#c6a66b}
         @media(max-width:950px){.tc-grid-4,.tc-macro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-grid-2{grid-template-columns:1fr}.tc-heat{height:430px}}
         @media(max-width:620px){.tc-root{padding:10px}.tc-hero{align-items:flex-start;flex-direction:column;padding:17px 0}.tc-live{font-size:10px}.tc-nav{top:54px;margin:0 -10px;padding:9px 10px}.tc-section{padding-top:20px;scroll-margin-top:105px}.tc-slot-grid,.tc-heat-grid{grid-template-columns:1fr}.tc-slot{height:300px}.tc-chart-wrap{height:440px}.tc-grid-4,.tc-macro-grid,.tc-session-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-quote{padding:8px;min-height:82px}.tc-quote iframe{height:60px}.tc-heat{height:380px}.tc-ai-form{flex-direction:column}.tc-ai-form button{width:100%}}
       `}</style>
@@ -165,18 +179,18 @@ export default function TerminalChartWorkspace() {
       </section>
 
       <section className="tc-section" id="tc-news">
-        <SectionTitle index="06" title="News & Economic Calendar" sub="Agenda ekonomi dan berita pasar global. Waktu mengikuti zona WIB pada pengaturan widget."/>
-        <div className="tc-panel"><div className="tc-panel-head">ECONOMIC CALENDAR <small>TradingView · Global events</small></div><iframe title="Economic calendar" loading="lazy" src="https://www.tradingview.com/widgetembed/?frameElementId=tradingview_calendar&symbol=FX%3AEURUSD&interval=60&theme=dark&style=1&timezone=Asia%2FJakarta&locale=en" style={{width:"100%",height:520,border:0}}/></div>
+        <SectionTitle index="06" title="News & Economic Calendar" sub="Berita pasar dan agenda ekonomi global dalam dua panel terpisah."/>
+        <div className="tc-heat-grid"><div className="tc-panel"><div className="tc-panel-head">GLOBAL MARKET NEWS <small>TradingView · Market timeline</small></div><TradingViewWidget script="embed-widget-timeline.js" height={540} config={{feedMode:"all_symbols",isTransparent:false,displayMode:"regular",width:"100%",height:"100%",colorTheme:"dark",locale:"en"}}/></div><div className="tc-panel"><div className="tc-panel-head">ECONOMIC CALENDAR <small>Global events</small></div><TradingViewWidget script="embed-widget-economic-calendar.js" height={540} config={{colorTheme:"dark",isTransparent:false,locale:"en",importanceFilter:"-1,0,1",countryFilter:"us,eu,gb,jp,au,ca,ch,cn",width:"100%",height:"100%"}}/></div></div>
       </section>
 
       <section className="tc-section" id="tc-heatmap">
-        <SectionTitle index="07" title="Market Heatmaps" sub="Peta kekuatan dan kelemahan lintas pasar untuk melihat rotasi dan breadth."/>
-        <div className="tc-heat-grid"><div className="tc-panel"><div className="tc-panel-head">STOCK MARKET HEATMAP</div><iframe title="Stock market heatmap" loading="lazy" src="https://www.tradingview.com/heatmap/stock/" className="tc-tv tc-heat"/></div><div className="tc-panel"><div className="tc-panel-head">CRYPTO MARKET HEATMAP</div><iframe title="Crypto market heatmap" loading="lazy" src="https://www.tradingview.com/heatmap/crypto/" className="tc-tv tc-heat"/></div></div>
+        <SectionTitle index="07" title="Market Heatmaps" sub="Bandingkan kekuatan pasar saham, crypto, dan mata uang."/>
+        <div className="tc-heat-grid"><div className="tc-panel"><div className="tc-panel-head">STOCK MARKET HEATMAP <small>Sector / market cap</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={430} config={{exchanges:[],dataSource:"SPX500",grouping:"sector",blockSize:"market_cap_basic",blockColor:"change",locale:"en",symbolUrl:"",colorTheme:"dark",hasTopBar:true,isDataSetEnabled:false,isZoomEnabled:true,hasSymbolTooltip:true,width:"100%",height:"100%"}}/></div><div className="tc-panel"><div className="tc-panel-head">CRYPTO MARKET HEATMAP <small>Market cap / change</small></div><TradingViewWidget script="embed-widget-crypto-coins-heatmap.js" height={430} config={{dataSource:"Crypto",blockSize:"market_cap_calc",blockColor:"change",locale:"en",colorTheme:"dark",hasTopBar:true,isDataSetEnabled:false,isZoomEnabled:true,hasSymbolTooltip:true,width:"100%",height:"100%"}}/></div><div className="tc-panel"><div className="tc-panel-head">FOREX HEATMAP <small>Currency strength</small></div><TradingViewWidget script="embed-widget-forex-heat-map.js" height={430} config={{colorTheme:"dark",isTransparent:false,locale:"en",currencies:["USD","EUR","JPY","GBP","CHF","AUD","CAD","NZD"],width:"100%",height:"100%"}}/></div><div className="tc-panel" style={{padding:16}}><b style={{fontSize:12}}>Cara membaca heatmap</b><p className="tc-muted">Warna hijau menunjukkan penguatan relatif dan merah menunjukkan pelemahan relatif pada periode widget. Gunakan heatmap sebagai konteks breadth/rotasi, bukan sinyal entry mandiri.</p><p className="tc-muted">Data dan simbol mengikuti cakupan provider TradingView.</p></div></div>
       </section>
 
       <section className="tc-section" id="tc-history">
-        <SectionTitle index="08" title="Historical Gold Chart" sub="Buka histori XAUUSD dan telusuri pergerakan harga pada timeframe yang dipilih."/>
-        <div className="tc-panel"><div className="tc-panel-head">XAUUSD · HISTORICAL PRICE <small>OANDA feed</small></div><div className="tc-chart-wrap"><TradingViewChart symbol="OANDA:XAUUSD" interval={frame}/></div></div>
+        <SectionTitle index="08" title="Historical Gold Chart" sub="Telusuri riwayat XAUUSD dengan pilihan rentang waktu dan timeframe."/>
+        <div className="tc-panel"><div className="tc-toolbar"><b style={{fontSize:11}}>XAUUSD · OANDA</b><select className="tc-select" value={historyRange} onChange={e=>setHistoryRange(e.target.value)}><option value="1M">1 Month</option><option value="3M">3 Months</option><option value="6M">6 Months</option><option value="12M">1 Year</option><option value="60M">5 Years</option><option value="ALL">All available</option></select><span className="tc-muted" style={{marginLeft:"auto"}}>Timeframe {FRAME_LABELS[frame]}</span></div><div className="tc-chart-wrap"><TradingViewChart symbol="OANDA:XAUUSD" interval={frame} range={historyRange}/></div></div>
       </section>
 
       <section className="tc-section" id="tc-trend">
@@ -190,10 +204,9 @@ export default function TerminalChartWorkspace() {
       </section>
 
       <section className="tc-section" id="tc-ai">
-        <SectionTitle index="11" title="AI Assistant" sub="Ruang interaksi untuk menyiapkan analisis pasar berbasis teks dan chart."/>
-        <div className="tc-panel"><div className="tc-panel-head">GOLDEN BREAK AI <small>Integration status: pending</small></div><div className="tc-ai-log">{aiHistory.length?aiHistory.map((line,i)=><div className="tc-ai-line" key={i}>{line}</div>):<div className="tc-ai-line">Antarmuka AI sudah tersedia, tetapi layanan model belum disambungkan. Analisis otomatis belum aktif sehingga tidak akan menampilkan jawaban simulasi seolah-olah berasal dari AI.</div>}</div><form className="tc-ai-form" onSubmit={e=>{e.preventDefault();sendAiPrompt();}}><input className="tc-input" value={aiInput} onChange={e=>setAiInput(e.target.value)} placeholder="Tulis pertanyaan analisis pasar..."/><button className="tc-btn on" type="submit">Kirim</button></form></div>
+        <SectionTitle index="11" title="AI Assistant" sub="Panel kesiapan integrasi asisten analisis pasar berbasis AI."/>
+        <div className="tc-panel" style={{padding:16,display:"grid",gap:12}}><div className="tc-ai-state">AI ENGINE NOT CONNECTED</div><div className="tc-ai-line">Belum ada endpoint AI khusus yang terhubung ke Terminal Chart. Endpoint <code>/api/chat</code> yang tersedia di repository adalah fitur Live Chat dengan admin, bukan mesin AI. Karena itu, kolom prompt dinonaktifkan sementara agar tidak memberi kesan analisis AI sudah berjalan.</div><div className="tc-muted">Agar fitur ini aktif, diperlukan provider/model AI, konfigurasi API key di server, endpoint khusus dengan autentikasi dan batas penggunaan. API key tidak boleh ditanam di browser.</div></div>
       </section>
-      <footer className="tc-muted" style={{padding:"24px 0 10px",borderTop:"1px solid var(--tc-line)",marginTop:25}}>Market data, widgets, and chart functionality are provided by TradingView. This workspace is for market analysis and education, not an execution terminal.</footer>
     </main>
   );
 }
