@@ -1,0 +1,199 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+const SYMBOLS = ["OANDA:XAUUSD", "OANDA:EURUSD", "OANDA:GBPUSD", "BINANCE:BTCUSDT", "NASDAQ:QQQ", "TVC:DXY"];
+const FRAMES = ["1", "5", "15", "30", "60", "240"];
+const FRAME_LABELS: Record<string, string> = { "1":"M1", "5":"M5", "15":"M15", "30":"M30", "60":"H1", "240":"H4" };
+const SECTIONS = [
+  ["overview","Market Overview"],["chart","Multi-Timeframe Chart"],["multi","Multi-Pair"],
+  ["drawing","Drawing Tools"],["macro","Macro Radar"],["news","News & Calendar"],
+  ["heatmap","Market Heatmaps"],["history","Historical Gold"],["trend","Trend Log"],
+  ["sessions","Market Sessions"],["ai","AI Assistant"],
+] as const;
+
+function tvUrl(symbol: string, interval: string, toolbar = true) {
+  const params = new URLSearchParams({
+    symbol, interval, theme: "dark", style: "1", timezone: "Asia/Jakarta",
+    withdateranges: "1", hide_side_toolbar: toolbar ? "0" : "1",
+    allow_symbol_change: "1", saveimage: "1", studies: "[]", locale: "en",
+  });
+  return "https://www.tradingview.com/widgetembed/?" + params.toString();
+}
+
+function TradingViewChart({ symbol, interval, compact = false }: { symbol: string; interval: string; compact?: boolean }) {
+  return <iframe title={symbol + " chart"} src={tvUrl(symbol, interval, !compact)} loading="lazy" allowFullScreen className={compact ? "tc-tv tc-tv-compact" : "tc-tv"} />;
+}
+
+function TradingViewSymbol({ symbol }: { symbol: string }) {
+  return <iframe title={symbol + " market quote"} loading="lazy" src={"https://www.tradingview.com/widgetembed/?symbol=" + encodeURIComponent(symbol) + "&theme=dark&style=3&locale=en"} />;
+}
+
+function SectionTitle({ index, title, sub }: { index: string; title: string; sub: string }) {
+  return <div className="tc-section-title"><span>{index}</span><div><h2>{title}</h2><p>{sub}</p></div></div>;
+}
+
+export default function TerminalChartWorkspace() {
+  const [symbol, setSymbol] = useState("OANDA:XAUUSD");
+  const [frame, setFrame] = useState("15");
+  const [slots, setSlots] = useState(["OANDA:XAUUSD","OANDA:EURUSD","OANDA:GBPUSD","BINANCE:BTCUSDT"]);
+  const [notes, setNotes] = useState("");
+  const [savedNotes, setSavedNotes] = useState("");
+  const [clock, setClock] = useState(new Date());
+  const [aiInput, setAiInput] = useState("");
+  const [aiHistory, setAiHistory] = useState<string[]>([]);
+  const [activeSection, setActiveSection] = useState("overview");
+
+  useEffect(() => {
+    try { setNotes(localStorage.getItem("gb_tc_trend_notes") ?? ""); } catch {}
+    const timer = window.setInterval(() => setClock(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting).sort((a,b) => b.intersectionRatio-a.intersectionRatio)[0];
+      if (visible) setActiveSection(visible.target.id);
+    }, { rootMargin: "-15% 0px -70% 0px", threshold: [0, .2, .5] });
+    SECTIONS.forEach(([id]) => { const el = document.getElementById("tc-" + id); if (el) observer.observe(el); });
+    return () => observer.disconnect();
+  }, []);
+
+  const sessionTimes = useMemo(() => {
+    const fmt = (zone: string) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(clock);
+    const hour = (zone: string) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", hour12: false }).format(clock));
+    return [
+      { name: "Sydney", time: fmt("Australia/Sydney"), open: (hour("Australia/Sydney") >= 7 && hour("Australia/Sydney") < 16) },
+      { name: "Tokyo", time: fmt("Asia/Tokyo"), open: (hour("Asia/Tokyo") >= 9 && hour("Asia/Tokyo") < 18) },
+      { name: "London", time: fmt("Europe/London"), open: (hour("Europe/London") >= 8 && hour("Europe/London") < 17) },
+      { name: "New York", time: fmt("America/New_York"), open: (hour("America/New_York") >= 8 && hour("America/New_York") < 17) },
+    ];
+  }, [clock]);
+
+  function saveNotes() {
+    try { localStorage.setItem("gb_tc_trend_notes", notes); setSavedNotes("Tersimpan di perangkat ini."); }
+    catch { setSavedNotes("Penyimpanan browser tidak tersedia."); }
+  }
+
+  function sendAiPrompt() {
+    const prompt = aiInput.trim();
+    if (!prompt) return;
+    setAiHistory((items) => [...items, "Anda: " + prompt, "Asisten: Panel AI sudah disiapkan. Koneksi model AI akan diaktifkan setelah endpoint dan API key resmi dikonfigurasi."]);
+    setAiInput("");
+  }
+
+  return (
+    <main className="tc-root">
+      <style jsx global>{`
+        .tc-root{--tc-bg:#0b111b;--tc-panel:#111a27;--tc-panel2:#151f2e;--tc-line:rgba(157,177,202,.14);--tc-text:#e7edf5;--tc-muted:#8998ac;--tc-gold:#c6a66b;color:var(--tc-text);max-width:1500px;margin:0 auto;padding:clamp(12px,2vw,26px);font-family:inherit}
+        .tc-root *{box-sizing:border-box}.tc-root a{color:inherit;text-decoration:none}
+        .tc-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding:22px 0 20px;border-bottom:1px solid var(--tc-line)}
+        .tc-eyebrow{color:var(--tc-gold);font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+        .tc-hero h1{font-size:clamp(25px,3vw,38px);line-height:1.08;letter-spacing:-.04em;margin:8px 0}
+        .tc-hero p{color:var(--tc-muted);font-size:13px;line-height:1.6;max-width:650px;margin:0}
+        .tc-live{display:flex;align-items:center;gap:8px;color:#9fceb7;font-size:11px;white-space:nowrap}.tc-live i{width:7px;height:7px;border-radius:50%;background:#60c38d;box-shadow:0 0 0 4px #60c38d20}
+        .tc-nav{display:flex;gap:5px;overflow-x:auto;padding:12px 0;border-bottom:1px solid var(--tc-line);scrollbar-width:thin;position:sticky;top:60px;background:var(--tc-bg);z-index:20}
+        .tc-nav a{flex:0 0 auto;padding:8px 11px;border-radius:7px;color:var(--tc-muted);font-size:11px;font-weight:650;border:1px solid transparent}
+        .tc-nav a.active,.tc-nav a:hover{color:#e9d7b4;background:#c6a66b12;border-color:#c6a66b38}
+        .tc-section{padding:25px 0 8px;scroll-margin-top:115px}
+        .tc-section-title{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}.tc-section-title>span{font:700 11px/1.6 ui-monospace,monospace;color:var(--tc-gold);padding:4px 7px;border:1px solid #c6a66b42;border-radius:5px}
+        .tc-section-title h2{font-size:16px;letter-spacing:-.02em;margin:0 0 4px}.tc-section-title p{font-size:11px;color:var(--tc-muted);margin:0;line-height:1.5}
+        .tc-panel{background:var(--tc-panel);border:1px solid var(--tc-line);border-radius:11px;overflow:hidden;min-width:0}
+        .tc-panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--tc-line);font-size:11px;font-weight:700}
+        .tc-panel-head small{font-size:10px;color:var(--tc-muted);font-weight:500}
+        .tc-grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+        .tc-grid-2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,.8fr);gap:12px}
+        .tc-quote{min-height:95px;padding:13px;background:var(--tc-panel);border:1px solid var(--tc-line);border-radius:10px;overflow:hidden}
+        .tc-quote iframe{width:100%;height:65px;border:0;display:block}
+        .tc-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--tc-line)}
+        .tc-btn,.tc-select{border:1px solid var(--tc-line);background:var(--tc-panel2);color:var(--tc-text);border-radius:6px;padding:8px 10px;font-size:11px;cursor:pointer}
+        .tc-btn:hover,.tc-btn.on{border-color:#c6a66b7a;color:#e9d7b4;background:#c6a66b12}
+        .tc-chart-wrap{height:clamp(430px,60vh,690px);background:#0b111b}.tc-tv{display:block;width:100%;height:100%;border:0}.tc-tv-compact{height:100%}
+        .tc-slot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+        .tc-slot{height:340px;min-width:0}.tc-slot select{max-width:100%;min-width:0}
+        .tc-macro-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.tc-macro{height:115px}
+        .tc-heat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tc-heat{height:520px}
+        .tc-textarea{width:100%;min-height:150px;resize:vertical;border:1px solid var(--tc-line);border-radius:8px;background:#0c1420;color:var(--tc-text);padding:12px;font:12px/1.6 inherit;outline:none}
+        .tc-textarea:focus,.tc-input:focus{border-color:#c6a66b80}
+        .tc-muted{color:var(--tc-muted);font-size:11px;line-height:1.6}
+        .tc-session-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+        .tc-session{padding:15px;background:var(--tc-panel);border:1px solid var(--tc-line);border-radius:9px}.tc-session b{display:block;font-size:12px}.tc-session strong{display:block;font:600 21px ui-monospace,monospace;margin:9px 0}.tc-session small{font-size:10px;color:var(--tc-muted)}
+        .tc-status{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--tc-muted)}.tc-status:before{content:"";width:6px;height:6px;border-radius:50%;background:#738197}.tc-status.open{color:#91c8a7}.tc-status.open:before{background:#5dbb83}
+        .tc-ai-log{display:grid;gap:8px;max-height:250px;overflow:auto;padding:12px}.tc-ai-line{padding:10px;border-radius:8px;background:var(--tc-panel2);font-size:11px;line-height:1.6;white-space:pre-wrap}
+        .tc-ai-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--tc-line)}.tc-input{flex:1;min-width:0;border:1px solid var(--tc-line);border-radius:7px;background:#0c1420;color:var(--tc-text);padding:10px;font-size:12px}
+        @media(max-width:950px){.tc-grid-4,.tc-macro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-grid-2{grid-template-columns:1fr}.tc-heat{height:430px}}
+        @media(max-width:620px){.tc-root{padding:10px}.tc-hero{align-items:flex-start;flex-direction:column;padding:17px 0}.tc-live{font-size:10px}.tc-nav{top:54px;margin:0 -10px;padding:9px 10px}.tc-section{padding-top:20px;scroll-margin-top:105px}.tc-slot-grid,.tc-heat-grid{grid-template-columns:1fr}.tc-slot{height:300px}.tc-chart-wrap{height:440px}.tc-grid-4,.tc-macro-grid,.tc-session-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-quote{padding:8px;min-height:82px}.tc-quote iframe{height:60px}.tc-heat{height:380px}.tc-ai-form{flex-direction:column}.tc-ai-form button{width:100%}}
+      `}</style>
+
+      <header className="tc-hero">
+        <div><span className="tc-eyebrow">Golden Break Capital / Market Workspace</span><h1>Terminal Chart</h1><p>Ruang kerja analisis pasar terpadu. Chart, macro context, heatmap, kalender, dan catatan trading dalam satu workspace.</p></div>
+        <div className="tc-live"><i/> MARKET WIDGETS CONNECTED <span style={{color:"var(--tc-muted)"}}>· {clock.toLocaleTimeString("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",second:"2-digit"})} WIB</span></div>
+      </header>
+
+      <nav className="tc-nav" aria-label="Terminal Chart sections">
+        {SECTIONS.map(([id,label],i)=><a key={id} href={"#tc-"+id} className={activeSection===id?"active":""}>{String(i+1).padStart(2,"0")} {label}</a>)}
+      </nav>
+
+      <section className="tc-section" id="tc-overview">
+        <SectionTitle index="01" title="Market Overview & Ticker" sub="Ringkasan pergerakan instrumen utama dari widget market global."/>
+        <div className="tc-grid-4">{["OANDA:XAUUSD","TVC:DXY","BINANCE:BTCUSDT","OANDA:EURUSD"].map((s)=><div className="tc-quote" key={s}><div className="tc-muted">{s}</div><TradingViewSymbol symbol={s}/></div>)}</div>
+      </section>
+
+      <section className="tc-section" id="tc-chart">
+        <SectionTitle index="02" title="Multi-Timeframe Chart" sub="Chart utama dengan pergantian timeframe dan fasilitas drawing dari TradingView."/>
+        <div className="tc-panel">
+          <div className="tc-toolbar"><select className="tc-select" value={symbol} onChange={e=>setSymbol(e.target.value)}>{["OANDA:XAUUSD","OANDA:EURUSD","OANDA:GBPUSD","OANDA:USDJPY","BINANCE:BTCUSDT","NASDAQ:QQQ","TVC:DXY"].map(s=><option key={s} value={s}>{s}</option>)}</select><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{FRAMES.map(f=><button key={f} className={"tc-btn "+(frame===f?"on":"")} onClick={()=>setFrame(f)}>{FRAME_LABELS[f]}</button>)}</div><span className="tc-muted" style={{marginLeft:"auto"}}>Chart provider: TradingView</span></div>
+          <div className="tc-chart-wrap"><TradingViewChart symbol={symbol} interval={frame}/></div>
+        </div>
+      </section>
+
+      <section className="tc-section" id="tc-multi">
+        <SectionTitle index="03" title="Multi-Pair Chart" sub="Pantau hingga enam instrumen dalam satu tampilan. Setiap slot dapat diubah."/>
+        <div className="tc-slot-grid">{slots.map((s,i)=><div className="tc-panel tc-slot" key={i}><div className="tc-panel-head"><span>CHART SLOT {String(i+1).padStart(2,"0")}</span><select className="tc-select" value={s} onChange={e=>setSlots(old=>old.map((v,j)=>j===i?e.target.value:v))}>{["OANDA:XAUUSD","OANDA:EURUSD","OANDA:GBPUSD","OANDA:USDJPY","BINANCE:BTCUSDT","NASDAQ:QQQ","TVC:DXY","TVC:US10Y","TVC:USOIL"].map(v=><option key={v}>{v}</option>)}</select></div><TradingViewChart symbol={s} interval={frame} compact/></div>)}
+        </div>
+        <div style={{marginTop:9,display:"flex",justifyContent:"flex-end"}}><button className="tc-btn" disabled={slots.length>=6} onClick={()=>setSlots(old=>[...old,"OANDA:XAUUSD"])}>+ Tambah chart ({slots.length}/6)</button></div>
+      </section>
+
+      <section className="tc-section" id="tc-drawing">
+        <SectionTitle index="04" title="Drawing Tools" sub="Gunakan toolbar drawing pada chart utama untuk menandai struktur dan level harga."/>
+        <div className="tc-grid-2"><div className="tc-panel" style={{padding:15}}><b style={{fontSize:12}}>Toolkit analisis chart</b><p className="tc-muted">Drawing toolbar berada di sisi kiri chart utama. Simpan layout dan drawing melalui fitur akun TradingView Anda agar tetap tersedia lintas sesi.</p><div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:12}}>{["Trendline","Horizontal line","Fibonacci retracement","Rectangle / zone","Long position","Short position","Text & note"].map(x=><span key={x} className="tc-btn" style={{cursor:"default"}}>{x}</span>)}</div></div><div className="tc-panel" style={{padding:15}}><b style={{fontSize:12}}>Workflow analisis</b><p className="tc-muted">1. Pilih instrumen dan timeframe. 2. Tandai struktur harga dan area penting. 3. Bandingkan konteks timeframe lebih tinggi. 4. Simpan layout pada akun chart provider.</p><p className="tc-muted">Catatan: akses dan penyimpanan drawing mengikuti kemampuan akun TradingView yang digunakan.</p></div></div>
+      </section>
+
+      <section className="tc-section" id="tc-macro">
+        <SectionTitle index="05" title="Macro Radar" sub="Pantau aset makro yang sering menjadi konteks pergerakan emas dan pasar global."/>
+        <div className="tc-macro-grid">{["TVC:DXY","TVC:US10Y","TVC:USOIL","SP:SPX"].map(s=><div className="tc-panel tc-macro" key={s}><div className="tc-panel-head">{s}<small>Macro monitor</small></div><TradingViewSymbol symbol={s}/></div>)}</div>
+      </section>
+
+      <section className="tc-section" id="tc-news">
+        <SectionTitle index="06" title="News & Economic Calendar" sub="Agenda ekonomi dan berita pasar global. Waktu mengikuti zona WIB pada pengaturan widget."/>
+        <div className="tc-panel"><div className="tc-panel-head">ECONOMIC CALENDAR <small>TradingView · Global events</small></div><iframe title="Economic calendar" loading="lazy" src="https://www.tradingview.com/widgetembed/?frameElementId=tradingview_calendar&symbol=FX%3AEURUSD&interval=60&theme=dark&style=1&timezone=Asia%2FJakarta&locale=en" style={{width:"100%",height:520,border:0}}/></div>
+      </section>
+
+      <section className="tc-section" id="tc-heatmap">
+        <SectionTitle index="07" title="Market Heatmaps" sub="Peta kekuatan dan kelemahan lintas pasar untuk melihat rotasi dan breadth."/>
+        <div className="tc-heat-grid"><div className="tc-panel"><div className="tc-panel-head">STOCK MARKET HEATMAP</div><iframe title="Stock market heatmap" loading="lazy" src="https://www.tradingview.com/heatmap/stock/" className="tc-tv tc-heat"/></div><div className="tc-panel"><div className="tc-panel-head">CRYPTO MARKET HEATMAP</div><iframe title="Crypto market heatmap" loading="lazy" src="https://www.tradingview.com/heatmap/crypto/" className="tc-tv tc-heat"/></div></div>
+      </section>
+
+      <section className="tc-section" id="tc-history">
+        <SectionTitle index="08" title="Historical Gold Chart" sub="Buka histori XAUUSD dan telusuri pergerakan harga pada timeframe yang dipilih."/>
+        <div className="tc-panel"><div className="tc-panel-head">XAUUSD · HISTORICAL PRICE <small>OANDA feed</small></div><div className="tc-chart-wrap"><TradingViewChart symbol="OANDA:XAUUSD" interval={frame}/></div></div>
+      </section>
+
+      <section className="tc-section" id="tc-trend">
+        <SectionTitle index="09" title="Trend Log" sub="Simpan konteks tren, level penting, dan skenario pasar secara pribadi pada perangkat ini."/>
+        <div className="tc-panel" style={{padding:14}}><textarea className="tc-textarea" value={notes} onChange={e=>{setNotes(e.target.value);setSavedNotes("");}} placeholder="Contoh: XAUUSD H4 masih bullish di atas protected low. Perhatikan reaksi harga di area resistance..."/><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:9}}><span className="tc-muted">{savedNotes || "Catatan tersimpan secara lokal di browser ini."}</span><button className="tc-btn on" onClick={saveNotes}>Simpan Trend Log</button></div></div>
+      </section>
+
+      <section className="tc-section" id="tc-sessions">
+        <SectionTitle index="10" title="Market Session Clock" sub="Jam lokal dan indikator sesi berdasarkan zona waktu masing-masing pusat pasar."/>
+        <div className="tc-session-grid">{sessionTimes.map(s=><div className="tc-session" key={s.name}><b>{s.name}</b><strong>{s.time}</strong><span className={"tc-status "+(s.open?"open":"")}>{s.open?"SESSION OPEN":"SESSION CLOSED"}</span></div>)}</div>
+      </section>
+
+      <section className="tc-section" id="tc-ai">
+        <SectionTitle index="11" title="AI Assistant" sub="Ruang interaksi untuk menyiapkan analisis pasar berbasis teks dan chart."/>
+        <div className="tc-panel"><div className="tc-panel-head">GOLDEN BREAK AI <small>Integration status: pending</small></div><div className="tc-ai-log">{aiHistory.length?aiHistory.map((line,i)=><div className="tc-ai-line" key={i}>{line}</div>):<div className="tc-ai-line">Antarmuka AI sudah tersedia, tetapi layanan model belum disambungkan. Analisis otomatis belum aktif sehingga tidak akan menampilkan jawaban simulasi seolah-olah berasal dari AI.</div>}</div><form className="tc-ai-form" onSubmit={e=>{e.preventDefault();sendAiPrompt();}}><input className="tc-input" value={aiInput} onChange={e=>setAiInput(e.target.value)} placeholder="Tulis pertanyaan analisis pasar..."/><button className="tc-btn on" type="submit">Kirim</button></form></div>
+      </section>
+      <footer className="tc-muted" style={{padding:"24px 0 10px",borderTop:"1px solid var(--tc-line)",marginTop:25}}>Market data, widgets, and chart functionality are provided by TradingView. This workspace is for market analysis and education, not an execution terminal.</footer>
+    </main>
+  );
+}
