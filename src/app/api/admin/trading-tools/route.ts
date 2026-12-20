@@ -14,7 +14,7 @@ function defaults() {
   };
 }
 
-function normalize(data: FirebaseFirestore.DocumentData | undefined) {
+function normalize(data: Record<string, unknown> | undefined) {
   const base = defaults();
   const savedLevels = (data?.minLevels ?? {}) as Record<string, unknown>;
   const savedEnabled = (data?.enabled ?? {}) as Record<string, unknown>;
