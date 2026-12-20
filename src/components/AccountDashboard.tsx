@@ -122,16 +122,19 @@ function displayName(account: Row | null) {
   return String(account.accountLabel || account.name || ("MT5 " + account.id));
 }
 
-function formatMoney(value: number | null, currency = "USD") {
+function formatMoney(value: number | null, currency = "") {
   if (value === null) return "—";
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    return value.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+  }
   try {
     return new Intl.NumberFormat("id-ID", {
       style: "currency",
-      currency: /^[A-Z]{3}$/.test(currency) ? currency : "USD",
+      currency,
       maximumFractionDigits: 2,
     }).format(value);
   } catch {
-    return value.toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " " + currency;
+    return value.toLocaleString("id-ID", { maximumFractionDigits: 2 });
   }
 }
 
@@ -504,7 +507,7 @@ export default function AccountDashboard() {
   }, [user, authLoading, accountId, mode]);
 
   const freshness = accountFreshness(account, now);
-  const currency = String(account?.currency || "USD");
+  const currency = String(account?.currency || "");
   const balance = balanceValue(account, data.curve[data.curve.length - 1]);
   const equity = accountValue(account, "equity");
   const floating = accountValue(account, "floatingProfit");
