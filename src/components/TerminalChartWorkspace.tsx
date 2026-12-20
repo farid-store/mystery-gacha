@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-const SYMBOLS = ["OANDA:XAUUSD", "OANDA:EURUSD", "OANDA:GBPUSD", "BINANCE:BTCUSDT", "NASDAQ:QQQ", "TVC:DXY"];
 const FRAMES = ["1", "5", "15", "30", "60", "240"];
 const FRAME_LABELS: Record<string, string> = { "1":"M1", "5":"M5", "15":"M15", "30":"M30", "60":"H1", "240":"H4" };
 const SECTIONS = [
@@ -11,16 +10,6 @@ const SECTIONS = [
   ["heatmap","Market Heatmaps"],["history","Historical Gold"],["trend","Trend Log"],
   ["sessions","Market Sessions"],["ai","AI Assistant"],
 ] as const;
-
-function tvUrl(symbol: string, interval: string, toolbar = true, range?: string) {
-  const params = new URLSearchParams({
-    symbol, interval, theme: "dark", style: "1", timezone: "Asia/Jakarta",
-    withdateranges: "1", hide_side_toolbar: toolbar ? "0" : "1",
-    allow_symbol_change: "1", saveimage: "1", studies: "[]", locale: "en",
-  });
-  if (range) params.set("range", range);
-  return "https://s.tradingview.com/widgetembed/?" + params.toString();
-}
 
 function TradingViewChart({ symbol, interval, compact = false, range }: { symbol: string; interval: string; compact?: boolean; range?: string }) {
   return <TradingViewWidget
@@ -83,39 +72,6 @@ function TradingViewWidget({ script, config, height = 520 }: { script: string; c
   return <div ref={host} className="tradingview-widget-container tc-tv-widget" style={{ width: "100%", height }} />;
 }
 
-function TradingViewElement({ script, tag, attributes, height = 430 }: { script: string; tag: string; attributes: Record<string, string>; height?: number }) {
-  const host = useRef<HTMLDivElement>(null);
-  const attributesText = JSON.stringify(attributes);
-  useEffect(() => {
-    const node = host.current;
-    if (!node) return;
-    let mounted = false;
-    const mountWidget = () => {
-      if (mounted) return;
-      mounted = true;
-      const widget = document.createElement(tag);
-      Object.entries(JSON.parse(attributesText) as Record<string, string>).forEach(([key, value]) => widget.setAttribute(key, value));
-      widget.style.display = "block";
-      widget.style.width = "100%";
-      widget.style.height = "100%";
-      widget.textContent = "Loading live forex rates…";
-      const scriptNode = document.createElement("script");
-      scriptNode.type = "module";
-      scriptNode.src = `https://widgets.tradingview-widget.com/w/en/${script}`;
-      node.replaceChildren(scriptNode, widget);
-    };
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        observer.disconnect();
-        mountWidget();
-      }
-    }, { rootMargin: "240px" });
-    observer.observe(node);
-    return () => { observer.disconnect(); node.replaceChildren(); };
-  }, [script, tag, attributesText]);
-  return <div ref={host} className="tc-tv-widget" style={{ width: "100%", height }} />;
-}
-
 function TradingViewSymbol({ symbol }: { symbol: string }) {
   return <TradingViewWidget
     script="embed-widget-mini-symbol-overview.js"
@@ -144,6 +100,7 @@ function SectionTitle({ index, title, sub }: { index: string; title: string; sub
 export default function TerminalChartWorkspace() {
   const [symbol, setSymbol] = useState("OANDA:XAUUSD");
   const [frame, setFrame] = useState("15");
+  const [chartMode, setChartMode] = useState<"single" | "multi">("single");
   const [slots, setSlots] = useState(["BINANCE:BTCUSDT","BINANCE:ETHUSDT","BINANCE:SOLUSDT","OANDA:XAUUSD","CAPITALCOM:DXY","IDX:COMPOSITE"]);
   const [notes, setNotes] = useState("");
   const [savedNotes, setSavedNotes] = useState("");
@@ -205,9 +162,13 @@ export default function TerminalChartWorkspace() {
         .tc-grid-2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,.8fr);gap:12px}
         .tc-quote{min-height:190px;padding:10px;background:var(--tc-panel);border:1px solid var(--tc-line);border-radius:10px;overflow:hidden}
         .tc-quote .tc-tv-widget{height:174px!important}
-        .tc-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--tc-line)}
-        .tc-btn,.tc-select{border:1px solid var(--tc-line);background:var(--tc-panel2);color:var(--tc-text);border-radius:6px;padding:8px 10px;font-size:11px;cursor:pointer}
+        .tc-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--tc-line)}
+        .tc-control-group{display:flex;flex-wrap:wrap;gap:5px;padding:3px;border:1px solid var(--tc-line);border-radius:9px;background:#0c1420}
+        .tc-btn,.tc-select{border:1px solid var(--tc-line);background:var(--tc-panel2);color:var(--tc-text);border-radius:7px;padding:9px 12px;font-size:12px;font-weight:650;cursor:pointer;min-height:36px}
         .tc-btn:hover,.tc-btn.on{border-color:#c6a66b7a;color:#e9d7b4;background:#c6a66b12}
+        .tc-mtf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px}
+        .tc-mtf-slot{height:300px;min-width:0}.tc-mtf-slot .tc-tv-widget{height:260px!important}
+        .tc-provider-label{margin-left:auto}
         .tc-chart-wrap{height:clamp(500px,68vh,680px);background:#0b111b;min-width:0}.tc-tv{display:block;width:100%;height:100%;border:0}.tc-tv-widget{display:block;overflow:hidden;min-width:0}.tc-tv-widget iframe{width:100%!important;max-width:100%!important;height:100%!important;border:0!important}
         .tc-slot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
         .tc-slot{height:390px;min-width:0}.tc-slot select{max-width:min(240px,55%);min-width:0}
@@ -220,8 +181,8 @@ export default function TerminalChartWorkspace() {
         .tc-session{padding:15px;background:var(--tc-panel);border:1px solid var(--tc-line);border-radius:9px}.tc-session b{display:block;font-size:12px}.tc-session strong{display:block;font:600 21px ui-monospace,monospace;margin:9px 0}.tc-session small{font-size:10px;color:var(--tc-muted)}
         .tc-status{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--tc-muted)}.tc-status:before{content:"";width:6px;height:6px;border-radius:50%;background:#738197}.tc-status.open{color:#91c8a7}.tc-status.open:before{background:#5dbb83}
         .tc-ai-line{padding:14px;border-radius:8px;background:var(--tc-panel2);font-size:11px;line-height:1.7}.tc-ai-state{display:flex;align-items:center;gap:8px;color:#d9c59f;font-size:11px;font-weight:700}.tc-ai-state:before{content:"";width:7px;height:7px;border-radius:50%;background:#c6a66b}
-        @media(max-width:950px){.tc-grid-4,.tc-macro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-grid-2{grid-template-columns:1fr}.tc-heat{height:430px}}
-        @media(max-width:620px){.tc-root{padding:10px}.tc-hero{align-items:flex-start;flex-direction:column;padding:17px 0}.tc-live{font-size:10px}.tc-nav{top:54px;margin:0 -10px;padding:9px 10px}.tc-section{padding-top:20px;scroll-margin-top:105px}.tc-slot-grid,.tc-heat-grid{grid-template-columns:1fr}.tc-slot{height:360px}.tc-chart-wrap{height:480px}.tc-grid-4,.tc-macro-grid,.tc-session-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-quote{padding:8px;min-height:180px}.tc-quote .tc-tv-widget{height:164px!important}.tc-macro{height:245px}.tc-macro .tc-tv-widget{height:205px!important}.tc-heat{height:380px}.tc-ai-form{flex-direction:column}.tc-ai-form button{width:100%}}
+        @media(max-width:950px){.tc-grid-4,.tc-macro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-grid-2{grid-template-columns:1fr}.tc-heat{height:430px}.tc-mtf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:620px){.tc-root{padding:10px}.tc-hero{align-items:flex-start;flex-direction:column;padding:17px 0}.tc-live{font-size:10px}.tc-nav{top:54px;margin:0 -10px;padding:9px 10px}.tc-section{padding-top:20px;scroll-margin-top:105px}.tc-slot-grid,.tc-heat-grid{grid-template-columns:1fr}.tc-mtf-grid{grid-template-columns:1fr}.tc-mtf-slot{height:340px}.tc-mtf-slot .tc-tv-widget{height:300px!important}.tc-slot{height:360px}.tc-chart-wrap{height:480px}.tc-grid-4,.tc-macro-grid,.tc-session-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-quote{padding:8px;min-height:180px}.tc-quote .tc-tv-widget{height:164px!important}.tc-macro{height:245px}.tc-macro .tc-tv-widget{height:205px!important}.tc-heat{height:380px}.tc-ai-form{flex-direction:column}.tc-ai-form button{width:100%}}
         @media(max-width:390px){.tc-grid-4,.tc-session-grid{grid-template-columns:1fr}.tc-chart-wrap{height:430px}.tc-slot{height:340px}.tc-panel-head{align-items:flex-start;flex-wrap:wrap}}
       `}</style>
 
@@ -242,8 +203,15 @@ export default function TerminalChartWorkspace() {
       <section className="tc-section" id="tc-chart">
         <SectionTitle index="02" title="Multi-Timeframe Chart" sub="Chart utama dengan pergantian timeframe dan fasilitas drawing dari TradingView."/>
         <div className="tc-panel">
-          <div className="tc-toolbar"><select className="tc-select" value={symbol} onChange={e=>setSymbol(e.target.value)}>{["OANDA:XAUUSD","OANDA:EURUSD","OANDA:GBPUSD","OANDA:USDJPY","BINANCE:BTCUSDT","NASDAQ:QQQ","TVC:DXY"].map(s=><option key={s} value={s}>{s}</option>)}</select><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{FRAMES.map(f=><button key={f} className={"tc-btn "+(frame===f?"on":"")} onClick={()=>setFrame(f)}>{FRAME_LABELS[f]}</button>)}</div><span className="tc-muted" style={{marginLeft:"auto"}}>Chart provider: TradingView</span></div>
-          <div className="tc-chart-wrap"><TradingViewChart symbol={symbol} interval={frame}/></div>
+          <div className="tc-toolbar">
+            <select className="tc-select" value={symbol} onChange={e=>setSymbol(e.target.value)}>{["OANDA:XAUUSD","OANDA:EURUSD","OANDA:GBPUSD","OANDA:USDJPY","BINANCE:BTCUSDT","NASDAQ:QQQ","TVC:DXY"].map(s=><option key={s} value={s}>{s}</option>)}</select>
+            <div className="tc-control-group"><button className={"tc-btn "+(chartMode==="single"?"on":"")} onClick={()=>setChartMode("single")}>Single Chart</button><button className={"tc-btn "+(chartMode==="multi"?"on":"")} onClick={()=>setChartMode("multi")}>Multi-Timeframe</button></div>
+            {chartMode==="single" && <div className="tc-control-group">{FRAMES.map(f=><button key={f} className={"tc-btn "+(frame===f?"on":"")} onClick={()=>setFrame(f)}>{FRAME_LABELS[f]}</button>)}</div>}
+            <span className="tc-muted tc-provider-label">TradingView · {chartMode==="multi"?"6 fixed timeframes":FRAME_LABELS[frame]}</span>
+          </div>
+          {chartMode==="single"
+            ? <div className="tc-chart-wrap"><TradingViewChart symbol={symbol} interval={frame}/></div>
+            : <div className="tc-mtf-grid">{FRAMES.map(f=><div className="tc-panel tc-mtf-slot" key={f}><div className="tc-panel-head"><span>{symbol} · {FRAME_LABELS[f]}</span><small>Multi-timeframe</small></div><TradingViewChart symbol={symbol} interval={f} compact/></div>)}</div>}
         </div>
       </section>
 
@@ -271,7 +239,14 @@ export default function TerminalChartWorkspace() {
 
       <section className="tc-section" id="tc-heatmap">
         <SectionTitle index="07" title="Market Heatmaps" sub="Bandingkan kekuatan pasar saham, crypto, dan mata uang."/>
-        <div className="tc-heat-grid"><div className="tc-panel"><div className="tc-panel-head">STOCK MARKET HEATMAP <small>Sector / market cap</small></div><TradingViewElement script="tv-heatmap.js" tag="tv-heatmap" height={430} attributes={{"heatmap-type":"stock","data-source":"SPX500",grouping:"sector","block-size":"market_cap_basic","block-color":"change","color-theme":"dark",locale:"en"}}/></div><div className="tc-panel"><div className="tc-panel-head">CRYPTO MARKET HEATMAP <small>Market cap / change</small></div><TradingViewElement script="tv-heatmap.js" tag="tv-heatmap" height={430} attributes={{"heatmap-type":"crypto-coins","data-source":"Crypto","block-size":"market_cap_calc","block-color":"24h_close_change|5","color-theme":"dark",locale:"en"}}/></div><div className="tc-panel"><div className="tc-panel-head">GLOBAL FOREX HEATMAP <small>Currency strength</small></div><TradingViewWidget script="embed-widget-forex-heat-map.js" height={430} config={{colorTheme:"dark",isTransparent:true,locale:"en",currencies:["EUR","USD","JPY","GBP","CHF","AUD","CAD","NZD","CNY","IDR"],backgroundColor:"transparent",width:"100%",height:"100%"}}/></div><div className="tc-panel"><div className="tc-panel-head">FOREX CROSS RATES <small>Major pairs</small></div><TradingViewWidget script="embed-widget-forex-cross-rates.js" height={430} config={{width:"100%",height:"100%",colorTheme:"dark",isTransparent:true,locale:"en",currencies:["USD","EUR","JPY","GBP","CHF","AUD","CAD","NZD"],backgroundColor:"transparent"}}/></div><div className="tc-panel" style={{padding:16}}><b style={{fontSize:12}}>Cara membaca heatmap</b><p className="tc-muted">Warna hijau menunjukkan penguatan relatif dan merah menunjukkan pelemahan relatif pada periode widget. Gunakan heatmap sebagai konteks breadth/rotasi, bukan sinyal entry mandiri.</p><p className="tc-muted">Data dan simbol mengikuti cakupan provider TradingView.</p></div></div>
+        <div className="tc-heat-grid">
+          <div className="tc-panel"><div className="tc-panel-head">S&amp;P 500 · US EQUITIES <small>Market cap / sector</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={430} config={{dataSource:"SPX500",blockSize:"market_cap_basic",blockColor:"change",grouping:"sector",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
+          <div className="tc-panel"><div className="tc-panel-head">CRYPTO ASSETS <small>Market cap / 24h change</small></div><TradingViewWidget script="embed-widget-crypto-coins-heatmap.js" height={430} config={{dataSource:"Crypto",blockSize:"market_cap_calc",blockColor:"24h_close_change|5",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
+          <div className="tc-panel"><div className="tc-panel-head">IHSG · INDONESIA EQUITIES <small>IDX market</small></div><TradingViewWidget script="embed-widget-stock-heatmap.js" height={430} config={{dataSource:"AllID",blockSize:"market_cap_basic",blockColor:"change",grouping:"sector",locale:"en",colorTheme:"dark",hasTopBar:false,isDataSetEnabled:false,isZoomEnabled:true,width:"100%",height:"100%"}}/></div>
+          <div className="tc-panel"><div className="tc-panel-head">GLOBAL FOREX HEATMAP <small>Currency strength</small></div><TradingViewWidget script="embed-widget-forex-heat-map.js" height={430} config={{colorTheme:"dark",isTransparent:true,locale:"en",currencies:["EUR","USD","JPY","GBP","CHF","AUD","CAD","NZD","CNY","IDR"],backgroundColor:"transparent",width:"100%",height:"100%"}}/></div>
+          <div className="tc-panel"><div className="tc-panel-head">FOREX CROSS RATES <small>Major pairs</small></div><TradingViewWidget script="embed-widget-forex-cross-rates.js" height={430} config={{width:"100%",height:"100%",colorTheme:"dark",isTransparent:true,locale:"en",currencies:["USD","EUR","JPY","GBP","CHF","AUD","CAD","NZD"],backgroundColor:"transparent"}}/></div>
+          <div className="tc-panel" style={{padding:16}}><b style={{fontSize:12}}>Cara membaca heatmap</b><p className="tc-muted">Warna hijau menunjukkan penguatan relatif dan merah menunjukkan pelemahan relatif pada periode widget. Gunakan heatmap sebagai konteks breadth/rotasi, bukan sinyal entry mandiri.</p><p className="tc-muted">Data dan simbol mengikuti cakupan provider TradingView.</p></div>
+        </div>
       </section>
 
       <section className="tc-section" id="tc-history">
