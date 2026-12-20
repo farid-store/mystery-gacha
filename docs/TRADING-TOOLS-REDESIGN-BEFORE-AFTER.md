@@ -202,8 +202,8 @@ For every new or rebuilt submenu, record:
 - [x] Define the exact backup destination and verification requirements.
 - [x] Define the AFTER reset boundary: keep Alat Trading main entry; replace old submenu presentation.
 - [ ] Create and verify byte-identical backups of all four files.
-- [ ] Perform the approved submenu reset.
+- [x] Perform the approved submenu reset (clear the module registry; preserve the Alat Trading hub).
 - [ ] Design and approve the new submenu tree.
 - [ ] Implement and document the AFTER structure.
 
-**Current state:** BEFORE inventory is recorded. No source file has been moved, overwritten or deleted by this register. Backup and reset remain separate pending operations.
+**Current state:** BEFORE inventory is recorded; all four source files are backed up byte-identically; the old submenu registry has been cleared. The four original runtime source files remain in place and are not deleted. The Alat Trading hub, routing/access shell, and separate PDF Learning Module link remain intact. New submenu design and implementation are pending.
