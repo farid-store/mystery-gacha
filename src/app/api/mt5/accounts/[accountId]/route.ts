@@ -45,7 +45,6 @@ export async function GET(
     ]);
 
     const equityRef = accountRef.collection("equityCurve");
-    const part = requestUrl.searchParams.get("part");
 
     // Routine refreshes only fetch the newest points. The client merges these
     // into its cached lifetime series, avoiding a full-history scan every poll.
