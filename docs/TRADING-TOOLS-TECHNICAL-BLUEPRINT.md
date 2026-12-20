@@ -1389,8 +1389,8 @@ The following keys were found by literal localStorage scan or explicit key const
 - `ffx_marginrule`: Margin Rule Guard config.
 - `ffx_cal_filter`: economic calendar filter.
 - `gb_trp_manual_trades_v2`: manual recap trade store.
-- Capital Flow/ROI module has its own local persistence `KEY` and owner-key server sync; exact literal value of that module constant must be captured from its declaration before editing its storage contract. Do not assume this is `gb_trp_manual_trades_v2`.
-- Session PIN is stored in sessionStorage `faridfx_pin`, not localStorage.
+- Capital Flow/ROI module local persistence key is `ffx_cost_roi_v1`; state includes rows, withdrawals, FX rate, revision and dirty flag. Owner-key server sync is a separate persistence layer.
+- Session PIN for account commands is stored in sessionStorage `faridfx_pin`; Capital Flow/ROI owner key is sessionStorage `ffx_pt_key`. Neither is a localStorage data key.
 
 ### 41.14 Account Dashboard documentation status (without runtime testing)
 Static source inventory and documentation now cover:
@@ -1409,4 +1409,20 @@ Remaining for the final testing phase (intentionally deferred):
 - Verify provider responses, pagination, empty/failure behavior and data completeness.
 - Validate OHLC proof charts and exported images with real trades.
 - Regression test commands and all EA/webhook integration flows.
+
+
+
+### 41.15 Exact Capital Flow/ROI key and owner authentication correction
+- Capital Flow/ROI local storage constant is `ffx_cost_roi_v1`. The stored object includes `rows`, `wd`, `fx`, `rev` and `dirty`; it is distinct from manual recap key `gb_trp_manual_trades_v2`.
+- Owner gate `ownerOK()` accepts URL `owner=1`, localStorage hint `ffx_pt_ownerhint`, or sessionStorage `ffx_pt_key`. Actual sync request uses `pk()` to retrieve the owner key; hint alone does not provide the secret.
+- Account command PIN uses sessionStorage `faridfx_pin`; it is separate from Capital Flow/ROI owner key.
+- Capital Flow/ROI seed data is embedded as initial fallback only when local stored state is absent/invalid. Do not interpret seed rows as a live Firestore account ledger.
+
+### 41.16 Remaining external evidence boundary for Account Dashboard
+The static audit can document browser runtime behavior, but cannot authoritatively reconstruct fields that are only produced by the external MT5 EA or deployed backend. In particular:
+- `positions[]`, `pendingOrders[]`, `exposure`, and exact `stats` producer contract require EA source or sanitized webhook payloads.
+- `mtf[]`, `fibo[]`, `sig[]`, and `lv[]` full schema and calculation meaning require EA source or representative payloads; renderer only proves fields it reads.
+- The owner-only `costroi:load/save` backend behavior requires the deployed webhook source/revision contract; client proves request shape and conflict UI only.
+- Wallet provider completeness/confirmation behavior requires provider-specific API responses and current deployed config; client proves endpoints and parser branches only.
+These are not gaps that can be responsibly filled by guessing from UI labels. They remain explicit external evidence dependencies, while all source-visible Account Dashboard modules are documented.
 
