@@ -1426,3 +1426,117 @@ The static audit can document browser runtime behavior, but cannot authoritative
 - Wallet provider completeness/confirmation behavior requires provider-specific API responses and current deployed config; client proves endpoints and parser branches only.
 These are not gaps that can be responsibly filled by guessing from UI labels. They remain explicit external evidence dependencies, while all source-visible Account Dashboard modules are documented.
 
+
+
+## 42. Quantum DOM — audit lanjutan konfigurasi, scoring, probabilitas dan modul pendamping
+
+Audit ini membaca source `src/terminal/pages/qdom.ts` secara statis. Tidak ada perubahan aplikasi atau pengujian runtime pada tahap ini.
+
+### 42.1 Konfigurasi utama Supply/Demand dan preset
+- Parameter default utama `DEF`: strong threshold 1.8 ATR, medium threshold 1.0 ATR, minimum hold 6 candle, maksimum 4 zona, EMA 50, swing length 5, near-distance 0 (tanpa batas jarak), volume threshold 2.0, bobot impulse 30, freshness 25, volume 20, DOM 15, flow 10, merge gap 0.5 ATR, stale timeout 15 detik.
+- `fixTh()` memastikan threshold Medium paling tinggi 0.1 di bawah Strong, minimum 0.4.
+- Preset Scalp: 5m, 100 candle, 3 zona, strong 1.6, medium 0.9, hold 4, jarak 6 ATR, DOM/Wall/HTF/Volume aktif, volume 1.8, source pressure, alert distance 0.25.
+- Preset Intraday: 15m, 150 candle, 4 zona, strong 1.8, medium 1.0, hold 6, jarak 12 ATR, DOM/Wall/HTF/Session/Volume aktif, volume 2.0, source EMA50, alert distance 0.3.
+- Preset Swing: 1h, 200 candle, 5 zona, strong 2.0, medium 1.2, hold 8, tanpa batas jarak, DOM/Wall mati, HTF/Breakout/Volume aktif, volume 2.2, source HH/LL swing 5, alert distance 0.5.
+- Preset matching hanya membandingkan subset `PMATCH` (tf, maxZ, thresholds, hold, near, toggles dan volTh). Source EMA/swing/alert distance tidak ikut identifikasi preset; jangan menganggap label preset pasti cocok pada seluruh parameternya.
+- QDOM menyimpan parameter terpisah dalam localStorage key `qd_*`; konfigurasi indikator analitik, Monte Carlo dan scanner memakai key terpisah (sebagian sessionStorage). Jangan satukan key hanya karena panelnya berada di satu halaman.
+
+### 42.2 Zona: score dan estimated hold
+- Zona kandidat diurutkan Strong lebih dahulu lalu timestamp terbaru; zona dengan overlap lebih dari 50% dari lebar kandidat yang dibandingkan dideduplikasi. Lifecycle menentukan broken, active, touch/test/hold.
+- `rescore()` hanya memilih zona belum broken, sisi yang relevan terhadap harga dan mode, sesuai near filter dan Premium/Discount filter. Zona yang berdekatan digabung berdasarkan gap × ATR; Strong menggantikan Medium bila bertabrakan.
+- Jumlah kandidat dibatasi `maxZ`; jika potongan tidak mengandung Strong, Strong berikutnya dapat menggantikan kandidat terakhir.
+- Bobot dinormalisasi dari jumlah `wImp+wFr+wVol+wDom+wFlow`. Subscore:
+  - Impulse = min(1, impulse/3) × bobot impulse.
+  - Freshness memakai mode accum (berdasarkan held count) atau absorb (berdasarkan jumlah test).
+  - Volume = min(1, (zone volume/4)/mean volume 100 candle/2).
+  - DOM = 7/15 bila depth coverage kosong; selain itu min(1, ratio/3).
+  - Flow = buyer pressure untuk Demand atau seller pressure untuk Supply.
+  - HTF confluence menambah/mengurangi bonus terpisah.
+- Total score dibulatkan dan dibatasi 0–100. Hold probability menggunakan kalibrasi bila tier memiliki ≥15 test; selain itu heuristik dari score dan held count. Label sumber harus tetap menyebut kalibrasi historis atau heuristik, bukan probabilitas terjamin.
+- Kalibrasi tier menggunakan jumlah held/test historis dan smoothing; sample sedikit tidak boleh ditampilkan seolah model statistik matang.
+
+### 42.3 Market pressure dan direction
+- Buyer pressure menggabungkan DOM 40%, taker buy share candle 20 terakhir 30%, dan aggTrade flow 30%; komponen yang hilang bobotnya dinormalisasi ulang. Jika semua hilang, neutral 50%.
+- DOM dihitung dari bid/ask quantity pada jarak maksimum max(1.5 ATR, 0.05% harga); taker share dari taker-buy volume / total volume 20 candle; flow dari rolling aggTrade window yang disimpan di runtime.
+- Buyer ≥55% berarti buyer dominant, ≤45% seller dominant. `trendDir()` menunggu 20 detik sebelum beralih arah dan hanya flip saat melintasi ambang berlawanan 55/45.
+- Follow mode dapat mengambil arah dari EMA (harga ±0.1 ATR), struktur HH/HL atau LH/LL dan BOS, atau tekanan market fallback. Hybrid tidak memaksa satu sisi.
+- Pressure bukan delta transaksi langsung; jangan menyebutnya order execution atau sinyal entry otomatis.
+
+### 42.4 Zone diagnostics dan target analitik
+- Supply/Demand zone scoring menampilkan impulse, freshness, volume, DOM, flow, HTF; diagnostics juga menampilkan coverage, jumlah test, held/pending, volume, bid/ask lots dan ratio.
+- Equal highs/lows: swing terakhir 60, cluster dalam toleransi `eqTol×ATR`, minimum 2 sentuhan. Sweep = wick menembus lalu candle tutup kembali; reaction dihitung dari ekstrem 5 candle berikutnya.
+- Single swing liquidity memeriksa 30 swing terakhir dan maksimal 200 candle; sweep butuh wick minimal 0.05 ATR dan jarak sekurangnya 8 candle sejak swing.
+- CVD = cumulative sum(2×takerBuyVolume − totalVolume). Divergence memerlukan harga memperpanjang swing minimal 0.05 ATR dan CVD tidak mengonfirmasi arah.
+- Absorption: candle range ≤1.2 ATR, volume ratio ≥ `absVol` (default 1.5), net taker pressure minimal ±0.12 dan close-position berlawanan dari agresor.
+- Premium/Discount range menggunakan high/low pada `pdN` candle (default 100); EQ di 50%, OTE di 62–79%. Ini konteks lokasi, bukan trigger wajib.
+
+### 42.5 News damping — multiplier yang benar
+- Calendar source prioritas `window.__CAL()`; jika kosong, fallback `window.__NEWS()`. Event dinormalisasi ke timestamp ms, currency uppercase, impact integer.
+- Filter menggunakan impact minimum (default high=3), currency default USD, pre/post window masing-masing 30 menit. News feature aktif secara default.
+- Ketika event aktif, `zoneExtras()` menurunkan estimated hold menjadi `round(hold×0.8)` jika `nwDamp` aktif. Jadi damping yang benar adalah pengurangan 20% secara multiplicative pada hold, bukan mengalikan 0.2 atau menurunkan score zona.
+- News memberi flag/notification dan damping pada zona; bukan auto-block semua order, bukan perintah EA, dan tidak memodifikasi probabilitas Monte Carlo secara global.
+- Jika kalender utama mengembalikan array kosong, fallback manual news dipakai. Jika kalender utama berisi data, manual list tidak digabung oleh helper ini.
+
+### 42.6 Trade planner dan Margin Rule Guard
+- Planner entry memakai midpoint zona atau proximal edge; SL ditempatkan di luar zona sebesar `plBuf×ATR` (default 0.15 ATR). Risk = |entry−SL|.
+- Target candidates: sampai dua zona lawan terdekat, likuiditas BSL/SSL yang sesuai, lalu 2R. Kandidat di bawah 0.8R dibuang; kandidat berdekatan dalam 0.1 ATR dideduplikasi; maksimal tiga TP.
+- Risk budget = balance × `plRisk` (default 1%). Lot dibulatkan ke bawah 0.01 menggunakan `risk/(risk distance×Q.lot)`. `Q.lot` adalah unit konversi internal, bukan universal contract size.
+- Margin Guard mengambil `ffx_marginrule`: default base balance, limit 80%, buffer 10%, contract 100, auto mode. Used margin aktual dari account snapshot; per-lot margin dikalibrasi dari posisi hanya bila semua posisi satu symbol, selain itu formula contract×price/leverage. Manual mode memakai balance/lots manual.
+- Batas final lot memakai addSafe; hanya diterapkan untuk symbol emas. Tidak ada auto-upsize ke lot minimum. Data balance/margin/leverage tidak valid menghasilkan warning/ketidakmampuan menghitung, bukan angka aman.
+- Planner hanya menyusun rencana dan ukuran risiko; tidak mengirim order.
+
+### 42.7 FVG/iFVG structural engine
+- `fvCalc()` memakai candle tertutup, minimal 25 candle, lookback clamp 20–100 (default 60), pivot minor 2 dan major 5, break confirmation 2–8 (default 3), equal tolerance default 0.15 ATR, buffer default 0.15 ATR, min FVG sesuai parameter preset.
+- Sweep memerlukan wick break pivot dan candle yang sama close kembali ke dalam. Sweep dideduplikasi per candle/side; major/high-range liquidity diprioritaskan.
+- FVG berasal dari three-candle gap antara candle sebelum dan sesudah displacement; ukuran minimum `minFvg×ATR`.
+- MSS/CHoCH mencari close yang menembus pivot lawan terakhir dalam 30 candle sebelum sweep, dengan window maksimal 25 candle setelah sweep. Displacement body ≥0.9 ATR atau range ≥1.4 ATR memberi label MSS; jika tidak, CHoCH.
+- Leg Fibonacci ditarik dari ekstrem swing/sweep; OTE 0.618–0.79; retracement 0.5/0.618/0.705/0.786 tersedia untuk scoring/entry. FVG retest atau iFVG close menjadi entry alternatif; tanpa FVG bisa retrace 70.5%, dan early market tanpa MSS ditandai HIGH RISK.
+- Plan FVG memakai SL di luar ekstrem sweep + ATR buffer dan target levels dari structural/liquidity model. Risk sizing tetap memakai balance, risk%, Q.lot dan Margin Guard yang sama dengan planner zona.
+- FVG grade dan eligibility harus dipisahkan dari label zone score; jangan menyamakan dua skala tersebut.
+
+### 42.8 Monte Carlo core — asumsi, sampling dan output
+- Input candles memakai data tertutup saja; candle paling akhir adalah live candle dan dipakai untuk harga/time remaining. Minimum 80 candle untuk `prep()`; residual bootstrap pool memerlukan minimal 40 standardized residual.
+- Volatility estimator menggabungkan EWMA close-to-close (lambda 0.94) dengan Parkinson high-low variance. Residual distandardisasi dan di-bootstrap dalam blocks untuk mempertahankan fat tails/skew dan sebagian serial dependence.
+- ATR14 dan EMA dipakai sebagai context; directional bias = 0.4 pressure + 0.3 EMA trend + 0.3 momentum. Simulated drift hanya 0.12×bias×bias setting dan decay sepanjang horizon.
+- Session volatility multiplier memakai historical 168 hour-of-week buckets (minimum 10 hari data) atau session buckets; ratio clamp 0.2–12. Volatility multiplier input clamp 0.6–1.6.
+- Path generation memakai seeded PRNG, block bootstrap residual, stochastic volatility multiplier lognormal, dan Brownian bridge extrema untuk high/low intrabar. Zone reaction optional; zone hold probability menurun pada repeat touch dan penetration.
+- Simulasi output per candle: mean, median, p02/p05/p25/p50/p75/p95/p98, pUp, terminal distribution, pMax/pMin. Touch probability menggunakan intrabar extrema; levelStats menghasilkan cumulative touch curve dan median touch time.
+- Trade plan eval: market bila entry berjarak ≤0.1 ATR dari initial price; pending terisi bila path menyentuh entry. TP/SL dievaluasi intrabar, SL didahulukan bila keduanya tersentuh pada candle sama. Open trade pada horizon dihitung mark-to-market R. P(fill) memakai seluruh path; TP/SL/open dan EV/SE dihitung conditional on filled.
+- Grade A: EV ≥0.25R, pTP ≥45%, EV−2SE >0. Grade B: EV ≥0.08R dan EV−SE >0. Grade N selainnya. Ini heuristic grade pada simulasi, bukan validasi forward profit.
+- Calibration memakai walk-forward windows maksimal 220, minimal 12; 150 paths mobile-lite atau 250 desktop per window. Coverage 50%/90% dibanding actual return; direction accuracy hanya dihitung saat directional bias cukup kuat (|bias|≥0.35). Calibration bukan independent out-of-sample certification.
+- Monte Carlo scan jarak target memakai 2,000 path desktop atau 800 mobile-lite; M15 dan H1 masing-masing simulasi horizon 48 bar, checkpoints M15 1/2/4/8/16/32/48 dan H1 24/48. Backtest scanner memakai 200 windows desktop atau 120 mobile-lite dan minimal 12 windows.
+- Scanner target input max 6 values; gold uses pip conversion, non-gold point conversion. Predicted up/down/any touch probabilities are compared to walk-forward historical frequencies. These are probabilities from this model and historical window setup, not guaranteed market outcomes.
+
+### 42.9 Liquidity Map / Whale estimation caveats
+- Liquidity Map fetches Futures 1h run-history (up to 500) and selected-window candles, OI history and top long/short position ratio in parallel; OI/ratio are optional, candles required. Cache interval 5 minutes for run history; map refresh at least 60 seconds.
+- If exchange OI missing, proxy recurrence is `max(0, previous×0.996 + 0.08×candle quote volume)`. UI must explicitly identify proxy and never label it exchange OI.
+- Price bins based on current price × `LQSTEP`, `LQNB` bins. Estimated liquidation bands use `LQLEV` leverage tiers and `LQMMR`; touched bins are cleared, OI reduction scales remaining estimates, positive OI adds estimated exposure using taker buy share clamped 0.15–0.85.
+- Whale model derives side-position estimate from OI × smoothed top long/short ratio; ignores changes under 0.08% OI. Additions are assigned to candle VWAP (or typical price fallback); OI reductions proportionally scale the estimated stock. Confidence = min(adds/8,1)×0.6 + source coverage×0.4; High ≥0.75, Medium ≥0.45.
+- Neither whale average cost nor liquidation levels identify actual wallets/traders. These are aggregated estimates from public exchange data.
+
+### 42.10 Heatmap, tape and breakout
+- Heatmap enabled only when feature flag and depth are available; snapshots every ≥3.5 seconds, up to 1,500 in memory. Price grid step from outer depth range/100; max 500 bins per snapshot.
+- Wall threshold = max(median×3, p95). Quantity reduction below 35% previous is classified eaten if price touched the bin, otherwise pulled; new wall within 6 ATR is appeared. Event buffer max60. Classification is heuristic; cannot prove spoofing or intent.
+- Tape groups same-side aggTrades within 600ms, max150 stored; UI displays up to30 filtered by min size. Large marker is p80 if >4 samples. Wave stores120 intervals; panel aggregates60. Tick rate uses rolling5s. Historical candles do not reconstruct live tape.
+- Range breakout uses configured prior candle count (fallback3). Close outside range = breakout; wick outside but close back = fakeout. Strong breakout distance ≥0.25×ATR14 average range and body/range ≥55%. Live candle is provisional until close.
+
+### 42.11 Auxiliary reaction tracker and confidence meter
+- Reaction tracker processes only sequential newly closed candles; gaps/backfill are deliberately skipped to avoid lookahead. It tracks touches on detected zones, resolves respect/reject/break outcomes and persists up to800 events.
+- `rxStats()` groups by symbol/timeframe; if fewer than15 exact TF events, falls back to all TF for same symbol when more records exist.
+- Respect estimate is smoothed with prior zone hold: (respect + failed-respect + 8×prior)/(n+8). Confidence meter weights Monte Carlo directional evidence 40%, nearest-zone reaction 40%, tracker direction accuracy 20%. Without enough evidence, final confidence is capped at62%; it is an index, not calibrated probability of winning.
+- Monte Carlo direction thresholds: pUp ≥57% up, ≤43% down, otherwise flat. Tracker direction accuracy enters only after ≥20 direction records.
+
+### 42.12 QDOM storage and UI-state boundary
+- QDOM main keys include `qd_sym,qd_tf,qd_n,qd_lot,qd_dom,qd_mid,qd_sess,qd_fxliq,qd_fxcvd,qd_fxpd,qd_fxheat,qd_fxplan,qd_fxnews,qd_eqtol,qd_pdn,qd_pdf,qd_absvol,qd_plrisk,qd_plbuf,qd_plentry,qd_plrr,qd_plbal,qd_nwpre,qd_nwpost,qd_nwimp,qd_nwccy,qd_nwdamp,qd_wimp,qd_wfr,qd_wvol,qd_wdom,qd_wflow,qd_frmode,qd_gap,qd_stale,qd_fav,qd_syms,qd_lots,qd_vp,qd_emal,qd_pin,qd_near,qd_vol,qd_volth,qd_z,qd_alon,qd_alsnd,qd_alntf,qd_aldist,qd_log,qd_view`.
+- Additional key families include zone params `qd_maxz,qd_ths,qd_thm,qd_hold,qd_ema,qd_swl,qd_src`; heatmap and liquidity map view/window controls; scanner, Monte Carlo and reaction tracker state. Some settings use sessionStorage through `LS/SS` wrappers, not localStorage.
+- Runtime buffers such as depth snapshots, aggTrade tape, heatmap snapshots and websocket state are in-memory and reset on symbol reload/page lifecycle; persisted user preferences/logs are separate.
+- Account link is read-only context for balance, positions, leverage and Margin Rule Guard; QDOM itself does not submit orders.
+
+### 42.13 Remaining QDOM documentation evidence before marking static audit complete
+- Capture the full QMC `DEF` default object and exact storage-key map for its separate Monte Carlo panel; capture complete FVG preset values (minFvg, n, brk, entry, model filters) and scanner config defaults/limits.
+- Verify full `detect()` and `life()` thresholds, Strong/Medium classification, zone broken/retire rules, and all HTF confluence bonus branches from source.
+- Complete the signal score rubric after factor 4 (remaining factors, caps, minimum threshold, A+ / READY / WATCH state transitions), including FVG mode separately.
+- Complete exact Binance endpoint/interval map, retry/fallback cadence and symbol compatibility for Spot/Futures, Liquidity Map, scanner and auxiliary modules.
+- Complete all local/session storage keys and defaults by extracting constants, not inferring from visible controls.
+- Runtime tests remain deferred to final stage: stale/reconnect, Spot/Futures fallback, no OI/no depth/no calendar, missing account, mobile-lite, scanner calibration, model repeatability and UI behavior.
+
