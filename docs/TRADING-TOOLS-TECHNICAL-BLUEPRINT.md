@@ -1875,3 +1875,62 @@ Required external evidence for final test stage:
 
 ### 47.8 Audit status
 The source-visible environment contract, Firebase initialization, push prerequisites, cross-project VIP signal reads, Binance price-alert route, secret-gated endpoints, R2 dependency and deployment-evidence gaps are documented. No environment secret was read or changed, no deployment setting was changed, no external Firebase/Cloudflare/Vercel project was modified, and no runtime test is claimed. Final integration tests remain deferred as requested.
+
+
+## 48. Application API surface and supporting-service inventory
+
+### 48.1 Inventory scope
+- A recursive Git tree inventory of `main` returned 245 paths across `src/app/api`, `src/lib` and `src/components`. The API route inventory contains 70+ route handlers (the exact count can change as routes are added); this section groups them by product domain rather than treating every endpoint as a terminal dependency.
+- API route existence and source-level auth checks are documented here. This is not a penetration test, route-by-route contract test, or proof that all handlers are deployed.
+
+### 48.2 Gacha and reward economy APIs
+- Public catalogue: `GET /api/gacha/packages` reads `gachaPackages`.
+- Authenticated gacha flow: `POST /api/gacha/open`, `POST /api/gacha/pull`, `GET /api/gacha/history`, and `GET /api/gacha/me`. These use Firebase verified-user identity and collections `gachaSessions`, `users`, and `gachaPackages`.
+- Redemption: `GET /api/redemptions` and `POST /api/redemptions/[id]/claim`; records include `redemptions`, `redemptionClaims`, package and user state.
+- Challenge endpoints: `GET /api/challenges`, `GET /api/challenges/[id]`, join/task/claim routes; state includes `challenges`, `challengeProgress`, and `challengeClaims`.
+- Credits and referral: `/api/credits/daily`, `/api/credits/promo`, and `/api/referral`; user balances, promo redemption and referral records are server-managed. These are business-critical economy endpoints and must not be replaced with client-only UI state during redesign.
+
+### 48.3 Member and terminal-support APIs
+- Member identity and access: `/api/me`, `/api/member/me`, `/api/member/tool-access`, and `/api/session`.
+- Realtime account/signal surfaces: `/api/member/realtime-signals`, `/api/member/realtime-signals/trade-detail`, and `/api/member/vip-indicator`.
+- Push subscription and tests: `/api/member/push-token` and `/api/member/test-push`.
+- Member support: `/api/member/support` and `/api/member/support/[id]`, backed by `supportTickets` and `messages`.
+- Member PDF: `/api/member/pdf`, `/api/member/pdf/[id]`, and `/api/member/pdf/advance`, backed by documents, settings, entitlements, advance payment and checkout/lock collections.
+- IB/partner member APIs: `/api/member/ib` and `/api/member/partners`.
+- Most member endpoints call `requireUser`; public partner listing is an exception and must be checked for its intended public data scope. Terminal HTML delivery separately validates the `gb_session` cookie and module-level access.
+
+### 48.4 Community APIs and data domains
+- Posts: `/api/community/posts` and `/api/community/posts/[id]` support feed reads, creation and post interactions/updates/deletion; related collections include `communityPosts`, `communityProfiles`, `communityFollows`, `likes`, `comments`, and `replies`.
+- Profiles and discovery: `/api/community/profile`, `/api/community/profile/[username]`, and `/api/community/discover`; username mapping uses `communityUsernames`.
+- Social graph: `/api/community/follow`, `/api/community/follow-requests`, and `/api/community/connections`.
+- Messaging: `/api/community/messages` and `/api/community/messages/[conversationId]`; conversation membership and messages use `communityConversations` and nested `messages`.
+- Media and reports: `/api/community/media`, `/api/community/media/upload`, and `/api/community/reports`.
+- These handlers generally verify the Firebase user. Redesign must preserve server-side ownership, follow/privacy and conversation-participant checks; a hidden UI action is not an authorization control.
+
+### 48.5 Admin API surface
+- Admin route families include challenges, chat/presence/conversion, community moderation, credits, events, gacha, IB, live portfolio, members, moderators, notification settings/dispatch/tests, partner banners/partners, PDF documents/payments/settings, promos, push members/signals, redemptions, rewards, stats, storage/object, submissions, support, trading-tools and verification history.
+- The inspected admin handlers commonly use `requireAdmin`, which verifies Firebase ID token and checks verified email against `ADMIN_EMAILS`. Moderator/support-specific paths may use `requireSupportStaff` and profile role checks instead; these roles are not interchangeable with super-admin.
+- Admin mutations often append `adminLogs`; this is an audit trail and should remain distinct from UI notifications or ordinary user activity.
+- Admin storage, PDF payment/proof, support and community moderation routes have separate data and permission boundaries. Each requires its own final permission and negative-case test.
+
+### 48.6 Shared server libraries and UI services
+- `src/lib/auth/server.ts`: Firebase ID-token verification, super-admin email allowlist, moderator/support-staff checks and common error handling.
+- `src/lib/firebase/client.ts` and `src/lib/firebase/admin.ts`: browser and server Firebase initialization; do not mix client credentials and Admin credentials.
+- `src/lib/server/members.ts`: membership/effective-level logic consumed by protected member and terminal flows.
+- `src/lib/server/notifications.ts`: notification and admin-notification dispatch helpers.
+- `src/lib/server/gacha.ts`, `economy.ts`, `gacha-constants.ts`, and `src/lib/server/rewards.ts`: economy constants, package/reward and server-side gacha behavior.
+- `src/lib/server/live-chat.ts`: live-chat server behavior; `pdf-access.ts`, `pdf-storage.ts`, and `pdf-watermark.ts`: PDF authorization, storage and watermark pipeline.
+- `src/lib/vipSignalEngine.ts`: external Funded Journey Firestore reader, signal normalization, event detection, notification and retry queue. It is a high-impact shared service used by webhook/cron/member signal flows.
+- UI support components include `SessionSync`, `PushMessageHandler`, `PushOptInReminder`, `RealtimeSignalsSection`, `VipIndicatorPanel`, `LiveChatWidget`, `LiveAdminPortfolio`, and `TerminalFrame`. Their mount/unmount and auth context can affect subscriptions and session state; do not remove as visual clutter without tracing consumers.
+
+### 48.7 Data-contract and security invariants for redesign
+- Firebase Admin SDK writes must remain server-side. Client UI must call the existing authenticated API rather than writing privileged collections directly.
+- User-owned records must remain scoped to verified UID; admin routes must remain protected by server-side role checks; guest live chat access tokens must remain separate from authenticated user identity.
+- Gacha pulls, credit awards, promo redemption, referral, challenge claims and redemption claims are transactional/economy-sensitive flows. Preserve idempotency, validation, balance updates and server-generated outcomes.
+- Push tokens are private user data; notification dispatch must retain category settings, recipient filtering, batch limits and dead-token cleanup.
+- Community post/media/message/report data has privacy and ownership boundaries. UI filtering alone is insufficient.
+- Terminal page authorization is independent from hub card visibility. Do not infer access from route slug or front-end state.
+- Exact per-route request/response schemas, transaction atomicity, Firestore Rules interaction and all negative permission cases remain to be verified in the final test stage.
+
+### 48.8 Inventory completion status
+The route families, major data domains, shared server libraries, UI service components and high-impact security/economy invariants are now documented at source-inventory level. This section does not claim every route's full field-by-field schema has been transcribed. Routes unrelated to the four trading tools (community, gacha, PDF, support and admin operations) are included as application-level dependencies, not as instructions to redesign those systems in the current trading-tools phase. Runtime testing remains deferred.
