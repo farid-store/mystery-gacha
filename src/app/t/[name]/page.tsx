@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { TerminalFrame } from "@/components/TerminalFrame";
 import AccountDashboard from "@/components/AccountDashboard";
 import { requireTradingToolAccess } from "@/lib/server/trading-tool-access";
