@@ -243,12 +243,6 @@ function chartPoints(points: Row[]) {
   }).join(" ");
 }
 
-function positionSide(position: Row) {
-  const raw = String(position.type ?? position.side ?? position.cmd ?? "").toLowerCase();
-  if (raw.includes("buy") || raw === "0") return "BUY";
-  if (raw.includes("sell") || raw === "1") return "SELL";
-  return raw ? raw.toUpperCase() : "—";
-}
 
 export default function AccountDashboard() {
   const { user, loading: authLoading } = useAuth();
@@ -688,30 +682,11 @@ export default function AccountDashboard() {
                 </div>
                 <span className={styles.panelMeta}>{pendingOrders.length} pending orders</span>
               </div>
-              {positions.length ? (
-                <div className={styles.tableWrap}>
-                  <table>
-                    <thead><tr><th>SYMBOL</th><th>TYPE</th><th>VOLUME</th><th>OPEN PRICE</th><th>SL / TP</th><th>FLOATING P/L</th></tr></thead>
-                    <tbody>
-                      {positions.slice(0, 6).map((position) => {
-                        const pnl = numeric(position.profit ?? position.floatingProfit);
-                        return (
-                          <tr key={position.id}>
-                            <td><strong>{String(position.symbol ?? "—")}</strong><small>#{String(position.ticket ?? position.id)}</small></td>
-                            <td><span className={styles.side + " " + (positionSide(position) === "BUY" ? styles.buy : positionSide(position) === "SELL" ? styles.sell : "")}>{positionSide(position)}</span></td>
-                            <td>{formatNumber(numeric(position.volume ?? position.lot), 2)}</td>
-                            <td>{formatNumber(numeric(position.openPrice ?? position.priceOpen), 3)}</td>
-                            <td>{formatNumber(numeric(position.sl), 3)} / {formatNumber(numeric(position.tp), 3)}</td>
-                            <td className={pnl !== null && pnl < 0 ? styles.negative : styles.positive}>{formatMoney(pnl, currency)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className={styles.tableEmpty}>Tidak ada posisi terbuka pada snapshot yang diterima.</div>
-              )}
+              <div className={styles.exposureStats}>
+                <div><strong>{positions.length.toLocaleString("id-ID")}</strong><span>OPEN POSITIONS</span></div>
+                <div><strong>{pendingOrders.length.toLocaleString("id-ID")}</strong><span>PENDING ORDERS</span></div>
+              </div>
+              <p className={styles.sourceNote}>Jumlah dibaca langsung dari positions dan pendingOrders pada snapshot akun. Rincian per posisi menunggu verifikasi skema nested EA agar field yang ditampilkan tidak ditebak.</p>
             </article>
 
             <article className={styles.panel}>
