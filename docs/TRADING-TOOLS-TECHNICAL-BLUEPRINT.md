@@ -1104,3 +1104,47 @@ Audit ini membaca runtime HTML yang dibundel di `src/terminal/pages/akun.ts`. Fi
 - Beri peringatan bahwa minimum 0.01 lot dapat melampaui risk target dan model margin generik tidak menjamin kecocokan broker.
 - Tidak ditemukan bukti biaya swap/overnight dalam close P/L yang diaudit; jangan mengklaim biaya itu sudah dimodelkan.
 
+
+
+## 39. API, deployment dan akses — verifikasi source lanjutan
+
+### 39.1 Terminal page route
+- Route `GET /api/terminal-page/[name]` bersifat force-dynamic. Slug dibatasi regex lowercase alphanumeric/hyphen, panjang 1–40; modul harus ditemukan di `MODULES`, ready, dan HTML page tersedia di `PAGES`, selainnya 404.
+- Session dibaca dari cookie `gb_session` dan diverifikasi dengan Firebase Admin `verifySessionCookie(sess, false)`. Cookie tidak ada/tidak valid mengarahkan user ke `/member?masuk=1`.
+- Minimum access dibaca dari `siteSettings/tradingTools.minLevels`; nilai yang tidak valid fallback ke module default. Super-admin dapat membuka semua, kecuali mode `gb_viewas` yang membatasi akses mengikuti level simulasi.
+- User biasa diperiksa melalui `users/{uid}` dengan `effectiveLevel` dan `atLeast`.
+- View `control` difilter untuk non-owner; super-admin yang sedang view-as member/verified/vip tidak menerima owner controls.
+- HTML disisipkan sebagai output route. Route juga menyisipkan CSS editorial khusus Backtest pada modul backtest; ini merupakan presentation override di route dan perlu diperhitungkan dalam rencana pemisahan UI.
+
+### 39.2 API base override dan external dependency
+- Default API terminal lama adalah `https://funded-journey-nu.vercel.app`. Environment `TERMINAL_API_BASE` dapat mengganti literal API base pada pola JS tertentu: kosong = default lama, `self` = relative same-origin, URL lain = base URL tersebut.
+- Penggantian dilakukan dengan regex pada HTML string dan hanya untuk pola `get('api') || '<old base>'`; bukan global rewrite seluruh URL dan bukan konfigurasi rewrite Next.js.
+- `next.config.mjs` yang diperiksa hanya menetapkan `reactStrictMode: true`; tidak ada rewrite/redirect API yang didefinisikan di file ini.
+- Karena itu, jangan menyimpulkan bahwa semua endpoint lama otomatis dipindahkan ke Mystery Gacha hanya karena ada `TERMINAL_API_BASE=self`. Perlu inventory endpoint yang benar-benar menggunakan helper tersebut dan verifikasi env deployment.
+
+### 39.3 Golden Zone VIP access request
+- `GET /api/member/vip-indicator` memerlukan user session, membaca user, `siteSettings/tradingTools`, dan `vipIndicatorRequests/{uid}`. Response status none/pending/approved/rejected, username, review reason, request ID; script URL hanya dikembalikan saat approved.
+- `POST` membersihkan leading @, membatasi username TradingView hingga 60 karakter dan validasi 2+ karakter dengan huruf/angka/underscore/titik/strip. Request ditulis ke `vipIndicatorRequests/{uid}` menggunakan merge; createdAt dipertahankan jika dokumen sudah ada, updatedAt diperbarui, status diset pending.
+- Admin diberi notifikasi kategori `membership_vip`. Endpoint tidak mengirim source Pine; URL TradingView yang dikembalikan adalah halaman script publik/terkait setelah approval.
+- Akses VIP dihitung dari level user, expiry string, view-as cookie dan configured min level; admin tanpa view-as memperoleh akses admin.
+
+### 39.4 Admin Trading Tools settings
+- `GET /api/admin/trading-tools` mewajibkan admin dan mengembalikan minLevels gabungan module defaults + dokumen `siteSettings/tradingTools`.
+- `PUT` menerima object `minLevels`, menolak array/non-object, key yang bukan module key dan level selain member/verified/vip. Update menyimpan seluruh clean map, updatedAt ISO dan updatedBy UID menggunakan merge.
+- Setting ini adalah gate level per modul, bukan izin per view di dalam modul. Owner control visibility memiliki gate tambahan di terminal page route.
+
+### 39.5 MT5 signal dispatch webhook
+- `POST /api/webhooks/mt5-signal` berjalan Node.js force-dynamic; wajib environment `MT5_SIGNAL_WEBHOOK_SECRET` dan header `Authorization: Bearer <secret>`. Perbandingan secret memakai timingSafeEqual setelah panjang buffer cocok.
+- Secret belum dikonfigurasi => 503; unauthorized => 401; body invalid atau accountId tidak cocok regex 1–40 karakter alphanumeric/underscore/hyphen => 400.
+- `retryOnly:true` hanya menjalankan retry queue dan mengembalikan eventsDispatched 0. Mode normal mengambil account spesifik dari sumber Funded Journey berdasarkan accountId; tidak memilih sembarang akun.
+- Akun tidak ditemukan => 404; snapshot bukan LIVE/fresh => 503; jika fresh, memanggil syncAndDispatchVipAlerts dan mengembalikan jumlah event dispatched.
+- `stateHash` dari body hanya dipotong maksimum 64 karakter untuk response; kode route yang diperiksa tidak memvalidasi signature/hash itu sebagai autentikasi.
+
+### 39.6 Hal yang belum dapat dipastikan dari repository
+- Tree repository tidak menunjukkan `firestore.rules`, `firestore.indexes.json`, `vercel.json`, atau route `/api/gemini` pada root/main tree yang diperiksa. Ini bukan bukti bahwa rules/indexes/deployment config tidak ada di Firebase Console atau konfigurasi project eksternal.
+- Firebase Rules dan composite indexes harus diperoleh dari Firebase project aktif atau repo infra yang benar. Tanpa itu, jangan mengklaim audit rules/indexes selesai.
+- Tidak ditemukan rewrite Next.js di `next.config.mjs`; status environment Vercel `TERMINAL_API_BASE` tidak dapat diketahui dari source repository.
+- Source handler `/api/gemini` belum ditemukan pada repo main; Terminal Chart client call tidak cukup untuk membuktikan server handler/deployment route tersedia.
+- Source Pine/indikator TradingView Golden Zone tidak berada pada repository ini; hanya URL publik yang tercatat pada VIP API.
+- Tidak ada runtime verification dalam audit source ini. Auth, redirects, webhook auth, Firebase permissions, provider availability, and UI behavior masih perlu diuji di staging dengan data aman.
+
