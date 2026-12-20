@@ -10,7 +10,9 @@ type ReadMode = "eco" | "ultra" | "realtime";
 type DashboardData = {
   history: Row[];
   curve: Row[];
+  dailyPnl: Row[];
   curveMeta?: { totalPointsScanned?: number; chartPoints?: number; complete?: boolean; firstTs?: any; lastTs?: any };
+  balanceMeta?: { source?: string; totalHistory?: number; scannedHistory?: number; dailyTradeCount?: number; days?: number; complete?: boolean; firstDate?: string | null; lastDate?: string | null; anchor?: string };
   commands: Row[];
 };
 type CurveRange = "7d" | "30d" | "90d" | "1y" | "all";
@@ -18,7 +20,9 @@ type CurveRange = "7d" | "30d" | "90d" | "1y" | "all";
 const EMPTY_DATA: DashboardData = {
   history: [],
   curve: [],
+  dailyPnl: [],
   curveMeta: undefined,
+  balanceMeta: undefined,
   commands: [],
 };
 
@@ -48,7 +52,7 @@ function rowsFromSnapshot(snapshot: any): Row[] {
   return snapshot.docs.map((item: any) => ({ id: item.id, ...item.data() }));
 }
 
-function dashboardCacheKey(kind: "history" | "curve", accountId: string) {
+function dashboardCacheKey(kind: "history" | "curve" | "dailyPnl", accountId: string) {
   return "gb_ad_v2_" + kind + "_" + accountId;
 }
 
@@ -80,7 +84,7 @@ function restoreTimestamp(value: any) {
   return value;
 }
 
-function readDashboardCache(kind: "history" | "curve", accountId: string, timeField: string): Row[] {
+function readDashboardCache(kind: "history" | "curve" | "dailyPnl", accountId: string, timeField: string): Row[] {
   try {
     const raw = window.localStorage.getItem(dashboardCacheKey(kind, accountId));
     if (!raw) return [];
@@ -92,7 +96,7 @@ function readDashboardCache(kind: "history" | "curve", accountId: string, timeFi
   }
 }
 
-function writeDashboardCache(kind: "history" | "curve", accountId: string, rows: Row[]) {
+function writeDashboardCache(kind: "history" | "curve" | "dailyPnl", accountId: string, rows: Row[]) {
   try {
     window.localStorage.setItem(dashboardCacheKey(kind, accountId), JSON.stringify({ version: 1, rows }));
   } catch {}
@@ -257,16 +261,53 @@ function mergeRows(existing: Row[], incoming: Row[], field: string, direction: "
     .slice(direction === "asc" ? -cap : 0, direction === "asc" ? undefined : cap);
 }
 
-function chartPoints(points: Row[], field: "balance" | "equity", min: number, max: number) {
-  const values = points.map((point) => numeric(point[field]));
-  if (values.filter((value) => value !== null).length < 2) return "";
+function chartPoints(points: Row[], field: "balance" | "equity", min: number, max: number, startTs: number, endTs: number) {
+  const values = points.map((point) => ({ value: numeric(point[field]), time: millis(point.ts) }));
+  if (values.filter((point) => point.value !== null && point.time > 0).length < 2) return "";
   const range = max - min || 1;
-  return values.map((value, index) => {
-    if (value === null) return null;
-    const x = (index / Math.max(1, values.length - 1)) * 1000;
+  const timeRange = Math.max(1, endTs - startTs);
+  return values.map(({ value, time }) => {
+    if (value === null || !time) return null;
+    const x = ((time - startTs) / timeRange) * 1000;
     const y = 135 - ((value - min) / range) * 110;
     return x.toFixed(1) + "," + y.toFixed(1);
   }).filter(Boolean).join(" ");
+}
+
+function buildBalanceCurve(dailyPnl: Row[], currentBalance: number | null, startingBalance: number | null, now: number): Row[] {
+  const days = new Map<string, { pnl: number; trades: number }>();
+  dailyPnl.forEach((row) => {
+    const date = String(row.date ?? row.id ?? "");
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return;
+    const current = days.get(date) ?? { pnl: 0, trades: 0 };
+    current.pnl += numeric(row.pnl) ?? 0;
+    current.trades += numeric(row.trades) ?? 0;
+    days.set(date, current);
+  });
+  const sorted = [...days.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  if (!sorted.length) return [];
+  const totalPnl = sorted.reduce((sum, [, item]) => sum + item.pnl, 0);
+  const anchor = currentBalance !== null ? currentBalance - totalPnl : startingBalance;
+  if (anchor === null) return [];
+  const firstTs = Date.parse(sorted[0][0] + "T00:00:00.000Z");
+  const points: Row[] = [{ id: "balance-start", ts: firstTs - 1, balance: anchor, kind: "reconstructed-start" }];
+  let running = anchor;
+  sorted.forEach(([date, item]) => {
+    running += item.pnl;
+    points.push({
+      id: "balance-" + date,
+      ts: Date.parse(date + "T23:59:59.000Z"),
+      balance: running,
+      pnl: item.pnl,
+      trades: item.trades,
+      date,
+      kind: "daily-closed-trades",
+    });
+  });
+  if (currentBalance !== null) {
+    points.push({ id: "balance-current", ts: now, balance: currentBalance, kind: "current-balance-anchor" });
+  }
+  return points;
 }
 
 function rangeDuration(range: CurveRange) {
@@ -392,7 +433,9 @@ export default function AccountDashboard() {
     let cache: DashboardData = {
       history: readDashboardCache("history", accountId, "closeTime"),
       curve: readDashboardCache("curve", accountId, "ts"),
+      dailyPnl: readDashboardCache("dailyPnl", accountId, "date"),
       curveMeta: readCurveMetaCache(accountId),
+      balanceMeta: undefined,
       commands: [],
     };
     const accountUrl = "/api/mt5/accounts/" + encodeURIComponent(accountId);
@@ -403,8 +446,8 @@ export default function AccountDashboard() {
     setDataLoading(true);
     setError("");
     setAccount(null);
-    setData(cache.history.length || cache.curve.length
-      ? { history: cache.history, curve: cache.curve, commands: [] }
+    setData(cache.history.length || cache.curve.length || cache.dailyPnl.length
+      ? { history: cache.history, curve: cache.curve, dailyPnl: cache.dailyPnl, curveMeta: cache.curveMeta, balanceMeta: cache.balanceMeta, commands: [] }
       : EMPTY_DATA);
 
     const refreshAccount = async () => {
@@ -442,6 +485,10 @@ export default function AccountDashboard() {
         const curve = useIncremental
           ? mergeRows(cache.curve, incomingCurve, "ts", "asc", 50000)
           : incomingCurve;
+        const incomingDailyPnl = Array.isArray(payload.dailyPnl) ? payload.dailyPnl : [];
+        const dailyPnl = useIncremental
+          ? mergeRows(cache.dailyPnl, incomingDailyPnl, "date", "asc", 50000)
+          : incomingDailyPnl;
         const commands = Array.isArray(payload.commands) ? payload.commands : [];
         const curveMeta = useIncremental
           ? {
@@ -450,9 +497,13 @@ export default function AccountDashboard() {
               lastTs: incomingCurve.length ? incomingCurve[incomingCurve.length - 1].ts : cache.curveMeta?.lastTs,
             }
           : (payload.curveMeta && typeof payload.curveMeta === "object" ? payload.curveMeta : undefined);
-        cache = { history, curve, curveMeta, commands };
+        const balanceMeta = useIncremental
+          ? cache.balanceMeta
+          : (payload.balanceMeta && typeof payload.balanceMeta === "object" ? payload.balanceMeta : undefined);
+        cache = { history, curve, dailyPnl, curveMeta, balanceMeta, commands };
         writeDashboardCache("history", accountId, history);
         writeDashboardCache("curve", accountId, curve);
+        writeDashboardCache("dailyPnl", accountId, dailyPnl);
         writeCurveMetaCache(accountId, curveMeta);
         if (!stopped) {
           setData(cache);
@@ -511,16 +562,25 @@ export default function AccountDashboard() {
   const pendingOrders = listValue(account?.pendingOrders);
   const stats = calculateStats(data.history, account?.stats);
   const rangeMs = rangeDuration(curveRange);
+  const reconstructedBalanceCurve = buildBalanceCurve(data.dailyPnl, balance, numeric(account?.startingBalance), now);
   const rangedCurve = rangeMs === null
     ? data.curve
     : data.curve.filter((point) => millis(point.ts) >= now - rangeMs);
-  const chartValues = rangedCurve.flatMap((point) => [numeric(point.balance), numeric(point.equity)])
-    .filter((value): value is number => value !== null);
+  const rangedBalanceCurve = rangeMs === null
+    ? reconstructedBalanceCurve
+    : reconstructedBalanceCurve.filter((point) => millis(point.ts) >= now - rangeMs);
+  const chartValues = [
+    ...rangedCurve.flatMap((point) => [numeric(point.balance), numeric(point.equity)]),
+    ...rangedBalanceCurve.map((point) => numeric(point.balance)),
+  ].filter((value): value is number => value !== null);
   const chartMin = chartValues.length ? Math.min(...chartValues) : 0;
   const chartMax = chartValues.length ? Math.max(...chartValues) : 1;
-  const balanceCurve = chartPoints(rangedCurve, "balance", chartMin, chartMax);
-  const equityCurve = chartPoints(rangedCurve, "equity", chartMin, chartMax);
-  const curve = equityCurve || balanceCurve;
+  const chartTimes = [...rangedCurve, ...rangedBalanceCurve].map((point) => millis(point.ts)).filter((value) => value > 0);
+  const chartStart = chartTimes.length ? Math.min(...chartTimes) : now - (rangeMs ?? 86400000);
+  const chartEnd = Math.max(now, chartTimes.length ? Math.max(...chartTimes) : now);
+  const balanceCurve = chartPoints(rangedBalanceCurve, "balance", chartMin, chartMax, chartStart, chartEnd);
+  const equityCurve = chartPoints(rangedCurve, "equity", chartMin, chartMax, chartStart, chartEnd);
+  const hasCurve = Boolean(balanceCurve || equityCurve);
   const initialBalance = numeric(account?.startingBalance);
   const balanceChange = initialBalance !== null && balance !== null ? balance - initialBalance : null;
   const balanceChangePct = initialBalance !== null && initialBalance > 0 && balanceChange !== null
@@ -631,7 +691,7 @@ export default function AccountDashboard() {
                   <span className={styles.label}>ACCOUNT PERFORMANCE</span>
                   <h2>Lifetime balance & equity</h2>
                 </div>
-                <span className={styles.panelMeta}>{rangedCurve.length.toLocaleString("id-ID")} titik · {curveRange === "all" ? "Lifetime" : curveRange.toUpperCase()}</span>
+                <span className={styles.panelMeta}>{(rangedBalanceCurve.length + rangedCurve.length).toLocaleString("id-ID")} titik · {curveRange === "all" ? "Lifetime" : curveRange.toUpperCase()}</span>
               </div>
               <div className={styles.lifetimeMetrics}>
                 <div><span>INITIAL BALANCE</span><strong>{formatMoney(initialBalance, currency)}</strong></div>
@@ -649,7 +709,7 @@ export default function AccountDashboard() {
                   ))}
                 </div>
               </div>
-              {curve ? (
+              {hasCurve ? (
                 <div className={styles.chartWrap}>
                   <svg viewBox="0 0 1000 150" role="img" aria-label="Grafik perjalanan balance dan equity sejak akun dibuat">
                     <defs>
@@ -667,7 +727,10 @@ export default function AccountDashboard() {
                 <div className={styles.chartEmpty}>Belum cukup titik equity curve pada rentang waktu ini.</div>
               )}
               {data.curveMeta?.complete === false ? (
-                <span className={styles.sourceNote}>Riwayat sangat panjang: pemindaian dibatasi 50.000 titik. Grafik belum mencakup seluruh histori akun.</span>
+                <span className={styles.sourceNote}>Snapshot equity sangat panjang: pemindaian dibatasi 50.000 titik, sehingga sebagian snapshot lama tidak ditampilkan.</span>
+              ) : null}
+              {data.balanceMeta?.complete === false ? (
+                <span className={styles.sourceNote}>Histori closed trade yang tersedia {Number(data.balanceMeta?.scannedHistory ?? 0).toLocaleString("id-ID")} dari {Number(data.balanceMeta?.totalHistory ?? 0).toLocaleString("id-ID")} record. Kurva balance belum mencakup seluruh histori.</span>
               ) : null}
               <div className={styles.performanceStats}>
                 <div><span>NET PROFIT</span><strong>{formatMoney(numeric(stats?.netProfit), currency)}</strong></div>
@@ -675,9 +738,10 @@ export default function AccountDashboard() {
                 <div><span>PROFIT FACTOR</span><strong>{stats?.profitFactor === null || stats?.profitFactor === undefined ? "—" : stats.profitFactor === Number.POSITIVE_INFINITY ? "∞" : formatNumber(numeric(stats.profitFactor), 2)}</strong></div>
                 <div><span>CLOSED TRADES</span><strong>{formatNumber(numeric(stats?.trades ?? stats?.totalTrades), 0)}</strong></div>
               </div>
-              <span className={styles.sourceNote}>Balance change membandingkan saldo saat ini dengan starting balance yang dicatat EA; perubahan deposit/withdrawal juga dapat memengaruhi angka ini.</span>
+              <span className={styles.sourceNote}>Balance curve direkonstruksi dari akumulasi net P/L closed trade harian dan disejajarkan ke balance terkini. Deposit, withdrawal, credit, atau koreksi saldo yang tidak tercatat sebagai closed trade dapat mengubah bentuk historis kurva.</span>
+              <span className={styles.sourceNote}>Equity curve memakai snapshot MT5 aktual untuk menampilkan perubahan floating P/L; keduanya memakai sumbu waktu yang sama.</span>
               {stats?._source === "history" ? (
-                <span className={styles.sourceNote}>Dihitung dari closed history yang berhasil dimuat (maks. 4.000 record).</span>
+                <span className={styles.sourceNote}>Statistik closed trade dihitung dari maksimal 4.000 record terbaru; rekonstruksi kurva balance memakai agregat histori terpisah.</span>
               ) : (
                 <span className={styles.sourceNote}>History kosong; statistik memakai snapshot account.stats jika tersedia.</span>
               )}
