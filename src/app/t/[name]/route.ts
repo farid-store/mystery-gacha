@@ -761,7 +761,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
       (function(){
         var frame=document.getElementById("terminalFrame");
         if(!frame)return;
-        var css=`
+        var css=\`
           :root{--void:#0b111b!important;--surface-0:#101827!important;--surface-1:#141e2d!important;--surface-2:#182437!important;--surface-3:#202e42!important;--p-bright:#d8bd82!important;--p-mid:#c9ad77!important;--p-dim:#9b8357!important;--p-mute:#4b4437!important;--p-ghost:rgba(201,173,119,.10)!important;--amber:#d6ad68!important;--amber-ghost:rgba(214,173,104,.12)!important;--cyan:#82aebe!important;--cyan-ghost:rgba(130,174,190,.10)!important;--grid-bright:rgba(148,163,184,.18)!important;--grid-dim:rgba(148,163,184,.09)!important;--grid-mute:rgba(148,163,184,.045)!important;--txt-0:#e7edf5!important;--txt-1:#c2ccda!important;--txt-2:#91a0b4!important;--txt-3:#718096!important}
           html,body{background:#0b111b!important;color:#e7edf5!important;font-family:Inter,"DM Sans",system-ui,sans-serif!important}
           body{padding:0 0 18px!important}
@@ -825,7 +825,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
             .panel,.chart-wrap,.asset-card{border-radius:10px!important}
             .mobile-nav-btn{font-size:7px!important}
           }
-        `;
+        \`;
         function apply(){
           try{
             var doc=frame.contentDocument;
