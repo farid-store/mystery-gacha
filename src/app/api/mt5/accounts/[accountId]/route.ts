@@ -39,16 +39,62 @@ export async function GET(
       );
     }
 
-    const [history, equityCurve, commands] = await Promise.all([
+    const [history, commands] = await Promise.all([
       accountRef.collection("history").orderBy("closeTime", "desc").limit(4000).get(),
-      accountRef.collection("equityCurve").orderBy("ts", "asc").limitToLast(1000).get(),
       accountRef.collection("commands").orderBy("createdAt", "desc").limit(15).get(),
     ]);
+
+    // Read the account's equity history from its earliest stored point, not
+    // only the latest 1,000 points. Keep the response chart-friendly by
+    // downsampling after reading, while exposing whether the scan was complete.
+    const EQUITY_PAGE_SIZE = 1000;
+    const EQUITY_SCAN_LIMIT = 50000;
+    const allCurvePoints: Array<Record<string, any>> = [];
+    let curveCursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+    let curveComplete = true;
+
+    while (allCurvePoints.length < EQUITY_SCAN_LIMIT) {
+      let query = accountRef.collection("equityCurve").orderBy("ts", "asc").limit(
+        Math.min(EQUITY_PAGE_SIZE, EQUITY_SCAN_LIMIT - allCurvePoints.length)
+      );
+      if (curveCursor) query = query.startAfter(curveCursor);
+      const page = await query.get();
+      if (page.empty) break;
+
+      page.docs.forEach((item) => allCurvePoints.push({ id: item.id, ...item.data() }));
+      curveCursor = page.docs[page.docs.length - 1];
+
+      if (page.size < EQUITY_PAGE_SIZE) break;
+    }
+
+    if (allCurvePoints.length >= EQUITY_SCAN_LIMIT && curveCursor) {
+      const nextPage = await accountRef.collection("equityCurve")
+        .orderBy("ts", "asc")
+        .startAfter(curveCursor)
+        .limit(1)
+        .get();
+      curveComplete = nextPage.empty;
+    }
+
+    const MAX_CHART_POINTS = 1200;
+    const curve = allCurvePoints.length <= MAX_CHART_POINTS
+      ? allCurvePoints
+      : Array.from({ length: MAX_CHART_POINTS }, (_, index) => {
+          const sourceIndex = Math.round(index * (allCurvePoints.length - 1) / (MAX_CHART_POINTS - 1));
+          return allCurvePoints[sourceIndex];
+        });
 
     return NextResponse.json(
       {
         history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
-        curve: equityCurve.docs.map((item) => ({ id: item.id, ...item.data() })),
+        curve,
+        curveMeta: {
+          totalPointsScanned: allCurvePoints.length,
+          chartPoints: curve.length,
+          complete: curveComplete,
+          firstTs: allCurvePoints.length ? allCurvePoints[0].ts : null,
+          lastTs: allCurvePoints.length ? allCurvePoints[allCurvePoints.length - 1].ts : null,
+        },
         commands: commands.docs.map((item) => ({ id: item.id, ...item.data() })),
       },
       { headers: { "Cache-Control": "private, no-store" } }
