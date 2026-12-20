@@ -38,15 +38,25 @@ export async function GET(
   }
 
   try {
+    const db = mt5SourceDb();
+    const accountRef = db.collection("accounts").doc(accountId);
     if (!access.isAdmin) {
       const allowedIds = await getLinkedMt5AccountIds(access.uid);
-      if (!allowedIds.includes(accountId)) {
+      const requestedAccount = await accountRef.get();
+      const row = requestedAccount.exists ? requestedAccount.data() as Record<string, any> : {};
+      const linkedLogins = [
+        accountId,
+        row.login,
+        row.accountNo,
+        row.accountNumber,
+        row.account?.login,
+        row.account?.accountNo,
+        row.account?.accountNumber,
+      ].filter((value) => value !== undefined && value !== null).map(String);
+      if (!allowedIds.some((allowedId) => linkedLogins.includes(allowedId))) {
         return NextResponse.json({ error: "forbidden" }, { status: 403 });
       }
     }
-
-    const db = mt5SourceDb();
-    const accountRef = db.collection("accounts").doc(accountId);
     const requestUrl = new URL(request.url);
     const part = requestUrl.searchParams.get("part");
 
