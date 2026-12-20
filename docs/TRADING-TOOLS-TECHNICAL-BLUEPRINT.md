@@ -2321,3 +2321,74 @@ Source-level configuration references were compared against `.env.example`:
 - [ ] Browser end-to-end test for all four tools.
 
 **Evidence status:** source inspection is complete for this pass, but external-console and live-runtime checks are not marked complete. They require authenticated access or sanitized evidence from the project owner. No secrets were requested, printed, or changed; no deployment, Firebase, R2, EA, database, or production configuration was modified.
+
+
+## 42. Account Dashboard — native rebuild from the documented data contract
+
+Implementation status: **initial native React page committed; build/browser/integration verification pending**.
+
+This implementation was designed from the documented contracts in sections 11, 24, 35, 40 and 41. The legacy generated account HTML is not the UI template or runtime used by the new Account Dashboard.
+
+### 42.1 New page and shared shell
+
+- Canonical page: /account-dashboard.
+- The existing /t/account-dashboard entry also renders the same native component.
+- Catalogue href points to /account-dashboard.
+- src/app/layout.tsx remains the sole owner of the global Nav, page shell and Footer. The Account Dashboard component does not render a second header, navbar or footer.
+- The new route does not render TerminalFrame or an iframe.
+- The Account Dashboard module no longer declares pageKey="akun" or an old internal views entry. Therefore /api/terminal-page/account-dashboard has no legacy HTML page mapping and returns not found. Other module routes are not changed by this decision.
+- The global navigation still contains the same seven top-level links; only the active-state matcher includes /account-dashboard.
+
+### 42.2 Authentication and access
+
+- The new server page calls requireTradingToolAccess("account-dashboard").
+- The access guard verifies gb_session with Firebase Admin, reads siteSettings/tradingTools.minLevels, preserves the super-admin branch and gb_viewas simulation, and checks the ordinary user's effective level from users/{uid}.
+- The browser data component uses the existing Firebase app and existing AuthProvider user. Firebase configuration, login provider, session creation endpoint and logout behavior are not changed.
+- Firestore reads remain subject to the existing Firebase Authentication state and Firestore Security Rules. Those rules are not modified here.
+
+### 42.3 Data actually read by the first overview
+
+| UI area | Source | Read contract in the new adapter |
+|---|---|---|
+| Automatic account identity | accounts | Realtime collection listener in realtime mode; getDocs poll every 120s in eco or 300s in ultra |
+| Active account snapshot | accounts/{accountId} | Document listener in realtime mode; getDoc poll every 30s in eco or 90s in ultra |
+| Open positions and pending-order counts | accounts/{accountId} fields positions, pendingOrders | Read from active account snapshot; no separate query |
+| Closed-trade performance | accounts/{accountId}/history | Realtime: closeTime desc limit 4000; polling: initial closeTime desc limit 4000, then incremental read from newest closeTime, up to 500 new/overlapping rows per poll; in-memory cap 5000 |
+| Equity chart | accounts/{accountId}/equityCurve | Realtime: ts asc limitToLast 1000; polling: initial ts asc limitToLast 1000, then incremental read from newest ts, up to 500 new/overlapping rows; cap 1000 |
+| Recent EA command status | accounts/{accountId}/commands | createdAt desc limit 15; realtime listener or refresh on slow-data polling interval |
+
+The first overview intentionally does not subscribe to signals, dailyPnl, newsEvents or marketBars, because the current page does not display those collections. Those sources remain documented for their relevant future tools and detail modules; they are not read unnecessarily by this overview.
+
+### 42.4 Account choice and read modes
+
+- Read mode comes from the documented fx_eco preference: eco, ultra or realtime; default for a new browser is eco.
+- Automatic selection: account considered live within 20 seconds + mode polling interval; live accounts rank first, then the most recently updated account, then account ID lexical order for deterministic tie-breaking.
+- Selected account ID is stored in faridfx_last_account.
+- A selected-account change tears down the previous account listeners/pollers before creating the next ones.
+- Polling timers skip reads while the document is hidden. Returning to the foreground triggers an immediate refresh.
+- Realtime subscriptions, timers and visibilitychange handlers are removed in effect cleanup.
+- New versioned, isolated browser caches are used for the initial history/equity display: gb_ad_v1_history_{accountId} and gb_ad_v1_curve_{accountId}. Existing legacy fx_c_* cache keys are left untouched and are not rewritten by this new component.
+
+### 42.5 Displayed fields and calculations
+
+- Identity: login, accountLabel, company, server, currency, leverage, eaVersion.
+- Main financial values: balance, equity, floatingProfit, margin, marginFree, marginLevel.
+- Balance fallback follows the documented order: equity - floatingProfit, then latest equity-curve balance.
+- History metrics are derived only from loaded normalized netProfit records: net P/L, win/loss count, win rate, gross win/loss, profit factor, average win/loss, duration and volume. If no history rows are loaded, the component falls back to account.stats when present and labels the source.
+- Risk summary displays the documented dailyLossLimitPct, overallLossLimitPct, riskPerPositionPct and marginLevel fields.
+- Connection label uses the documented receivedAt presentation thresholds: LIVE ≤20 seconds, STALE ≤60 seconds, otherwise OFFLINE.
+- Snapshot identity displays the documented login|server|company|currency|leverage|eaVersion fingerprint fields. The full source-pinning / multi-writer guard is not yet considered complete.
+
+### 42.6 Explicit gaps before acceptance
+
+- Exact nested EA schemas for positions and pendingOrders remain a documented gap. The current table only shows optional payload values when present; each column must be checked against the producer contract before final acceptance.
+- Equity-curve median-window/outlier cleanup from the documented legacy calculation has not yet been reimplemented or cross-checked. The current chart must therefore be treated as an initial presentation of loaded points, not a verified cleaned curve.
+- Full snapshot source-pinning / duplicate-writer guard is not yet reimplemented.
+- Independent webhook health probe and full diagnostic reason mapping are not yet included; the current connection status is the receivedAt freshness classification only.
+- No live Firestore, MT5, webhook, Firebase Rules, Vercel environment, browser, mobile or build verification is claimed. Those checks remain in the agreed final QA stage.
+
+### 42.7 Change boundary
+
+- New files: src/components/AccountDashboard.tsx, src/components/AccountDashboard.module.css, src/lib/server/trading-tool-access.ts, src/app/account-dashboard/page.tsx.
+- Updated: src/app/t/[name]/page.tsx, src/terminal/meta.ts, src/components/Nav.tsx.
+- Not modified: src/terminal/pages/akun.ts, backup files, src/app/layout.tsx, src/lib/auth/AuthProvider.tsx, src/lib/firebase/client.ts, MT5 webhook routes, command service, Firestore writers, database documents, Firebase rules and existing login/session endpoints.
