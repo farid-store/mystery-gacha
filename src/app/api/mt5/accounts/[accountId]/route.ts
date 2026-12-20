@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mt5SourceDb } from "@/lib/firebase/mt5-source-admin";
-import { getVerifiedMt5AccountIds, verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
+import { getLinkedMt5AccountIds, verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,7 @@ export async function GET(
 
   try {
     if (!access.isAdmin) {
-      const allowedIds = await getVerifiedMt5AccountIds(access.uid);
+      const allowedIds = await getLinkedMt5AccountIds(access.uid);
       if (!allowedIds.includes(accountId)) {
         return NextResponse.json({ error: "forbidden" }, { status: 403 });
       }
