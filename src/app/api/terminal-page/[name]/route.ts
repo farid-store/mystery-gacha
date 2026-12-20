@@ -742,6 +742,101 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   </style>`;
   output = output.replace("</head>", toolRedesign + "</head>");
 
+  // Account Dashboard editorial pass: presentation-only CSS. Keep every runtime
+  // node, ID, listener, data source, and calculation in the original account HTML.
+  if (mod.key === "account-dashboard") {
+    const accountDashboardPolish = `<style id="gb-account-dashboard-editorial">
+      .app[data-gb-tool="account-dashboard"]>.hud{
+        gap:9px;padding:10px clamp(12px,2vw,22px);
+        background:linear-gradient(180deg,#101a29 0%,#0c1522 100%);
+        border-bottom:1px solid rgba(148,163,184,.14)
+      }
+      .app[data-gb-tool="account-dashboard"]>.hud>.res{display:none!important}
+      .app[data-gb-tool="account-dashboard"]>.hud>.top-actions{
+        min-height:42px;padding:7px 9px;border:1px solid rgba(148,163,184,.14);
+        border-radius:9px;background:rgba(17,28,43,.82)
+      }
+      .app[data-gb-tool="account-dashboard"]>.hud>.top-actions .status{gap:9px}
+      .app[data-gb-tool="account-dashboard"]>.hud>.top-actions .status b{
+        color:#e8edf5;font:650 11px/1.3 "DM Sans",system-ui,sans-serif
+      }
+      .app[data-gb-tool="account-dashboard"]>.hud>.top-actions .status small{
+        color:#91a0b4;font:400 10px/1.4 "DM Sans",system-ui,sans-serif
+      }
+      .app[data-gb-tool="account-dashboard"]>.account-strip{
+        display:flex;align-items:center;gap:7px 18px;padding:9px clamp(14px,2vw,24px);
+        background:#0d1725;border-bottom:1px solid rgba(148,163,184,.10);
+        color:#8798ae;font:500 10px/1.45 "DM Sans",system-ui,sans-serif
+      }
+      .app[data-gb-tool="account-dashboard"]>.account-strip span{display:inline-flex;gap:5px;align-items:baseline}
+      .app[data-gb-tool="account-dashboard"]>.account-strip b{color:#d5deea;font-weight:600}
+      .app[data-gb-tool="account-dashboard"] .layout{width:min(calc(100% - 40px),1320px);margin:20px auto 42px}
+      .app[data-gb-tool="account-dashboard"] #view-overview>.section-head{margin:18px 0 11px!important}
+      .app[data-gb-tool="account-dashboard"] #view-overview>.section-head h2{
+        color:#e8edf5;font:650 16px/1.35 "DM Sans",system-ui,sans-serif;letter-spacing:-.02em
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview>.section-head p{
+        color:#91a0b4;font:400 11px/1.55 "DM Sans",system-ui,sans-serif
+      }
+      .app[data-gb-tool="account-dashboard"] #accountKpis{
+        display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px
+      }
+      .app[data-gb-tool="account-dashboard"] #accountKpis>.kpi{
+        display:grid;gap:7px;min-width:0;padding:15px 16px;
+        border:1px solid rgba(148,163,184,.14);border-radius:11px;
+        background:linear-gradient(145deg,#142237 0%,#101b2b 100%);
+        box-shadow:0 8px 22px rgba(0,0,0,.12)
+      }
+      .app[data-gb-tool="account-dashboard"] #accountKpis>.kpi .label{
+        color:#91a0b4;font:600 10px/1.35 "DM Sans",system-ui,sans-serif;letter-spacing:.045em
+      }
+      .app[data-gb-tool="account-dashboard"] #accountKpis>.kpi .value{
+        color:#e8edf5;font:650 clamp(17px,1.7vw,23px)/1.2 "JetBrains Mono",monospace;
+        overflow-wrap:anywhere;font-variant-numeric:tabular-nums
+      }
+      .app[data-gb-tool="account-dashboard"] #accountKpis>.kpi .sub{
+        color:#8191a7;font:400 10px/1.45 "DM Sans",system-ui,sans-serif
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview>.grid2:has(#equityChart){margin-top:14px!important}
+      .app[data-gb-tool="account-dashboard"] #view-overview #equityChart{
+        min-height:250px;max-height:390px;overflow:hidden
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview .card.panel{
+        padding:15px;border-color:rgba(148,163,184,.14);
+        background:linear-gradient(155deg,#142237 0%,#101a29 100%)
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview .panel-title{
+        padding-bottom:10px;border-bottom:1px solid rgba(148,163,184,.10)
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview .panel-title h3{
+        color:#dfe7f2;font:650 11px/1.4 "DM Sans",system-ui,sans-serif
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview .rng button{
+        min-width:35px;min-height:27px;border-radius:6px;
+        border:1px solid rgba(148,163,184,.16);background:#0c1725;color:#9eacc0;
+        font:600 9px/1 "DM Sans",system-ui,sans-serif
+      }
+      .app[data-gb-tool="account-dashboard"] #view-overview .rng button.active{
+        color:#e5c77f;border-color:rgba(197,164,109,.38);background:rgba(197,164,109,.10)
+      }
+      @media(max-width:760px){
+        .app[data-gb-tool="account-dashboard"]>.hud{padding:8px 10px}
+        .app[data-gb-tool="account-dashboard"]>.account-strip{gap:6px 12px;padding:8px 11px}
+        .app[data-gb-tool="account-dashboard"]>.account-strip span{font-size:9px}
+        .app[data-gb-tool="account-dashboard"] .layout{width:calc(100% - 20px);margin:13px auto 26px}
+        .app[data-gb-tool="account-dashboard"] #accountKpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+        .app[data-gb-tool="account-dashboard"] #accountKpis>.kpi{padding:12px;gap:6px}
+        .app[data-gb-tool="account-dashboard"] #accountKpis>.kpi .value{font-size:16px}
+        .app[data-gb-tool="account-dashboard"] #view-overview #equityChart{min-height:210px}
+        .app[data-gb-tool="account-dashboard"] #view-overview .card.panel{padding:11px}
+      }
+      @media(max-width:390px){
+        .app[data-gb-tool="account-dashboard"] #accountKpis>.kpi .value{font-size:14px}
+      }
+    </style>`;
+    output = output.replace("</head>", accountDashboardPolish + "</head>");
+  }
+
 
   // Terminal Chart inner workspace: inject presentation-only overrides into its
   // same-origin srcdoc after each reload/theme refresh. No terminal logic or data
