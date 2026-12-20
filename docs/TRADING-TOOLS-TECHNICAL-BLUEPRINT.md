@@ -909,3 +909,49 @@ Dokumentasi telah menutup lebih banyak detail untuk formula Backtest, feed/anali
 5. Runtime test untuk akses, polling/reconnect, writes, error branches dan rendering semua view.
 
 Semua butir tersebut adalah dependency evidence, bukan pekerjaan yang dapat diisi dengan asumsi dari tampilan UI.
+
+
+## 35. Account Dashboard — audit lanjutan Command Intel, Portfolio, Risk dan Analytics
+
+Audit ini membaca runtime HTML yang dibundel di `src/terminal/pages/akun.ts`. File menyatakan dirinya dihasilkan otomatis dari dashboard source; perubahan UI berikutnya harus mengikuti source of truth/build process, bukan mengedit bundle generated secara manual.
+
+### 35.1 Command Intel — integritas dan kelangsungan akun
+- Panel membaca state melalui `window.__FX`: account, history, stats, coverage. Jika object/state belum tersedia, renderer berhenti dan tidak membangun panel.
+- Status koneksi diambil dari label UI snapshot; klasifikasi teks yang mengandung `live` menjadi OK, `stale` menjadi warning, selainnya bad. Ini adalah klasifikasi tampilan, bukan ping independen ke EA.
+- Kelengkapan history menampilkan jumlah trade, jumlah hari, tanggal awal; status coverage berasal dari perhitungan rekonstruksi modal.
+- Rekonstruksi modal: `recStart = current balance − sum(dailyPnl)`. Selisih `gap = recStart − startingBalance`; toleransi = maksimum 5 unit mata uang atau 1% modal awal. Deposit/withdrawal dapat menjelaskan selisih dan tidak otomatis berarti data corrupt.
+- Survival cards membaca `dailyLossPct`, `overallLossPct`, loss limits dan remaining money dari snapshot EA. Ambang visual: penggunaan ≥60% warning dan ≥80% bad.
+- Eksposur berjalan menghitung jumlah posisi, agregat floating P/L dari `profit ?? netProfit`, serta menjumlahkan riskMoney/riskAmount hanya pada posisi yang memiliki field tersebut. Risk total yang tidak lengkap tidak boleh dianggap nol risiko.
+- Alignment table menampilkan M5/M15/M30/H1/H4/D1/W1; arah dari `mtf[].dir`, setup dari `buy.valid` / `sell.valid`, jumlah sinyal valid dari `sig[].valid`. Panel menyatakan scanner tidak mengeksekusi order.
+- Performance cards menghitung Net P/L, win rate, profit factor, expectancy, best/worst dari history yang tersedia. Profit factor = gross win / absolute gross loss; bila tidak ada gross loss dan gross win positif, tampil infinity. R-multiple tidak direkonstruksi bila initial risk tidak tersedia.
+
+### 35.2 Portfolio curve dan coverage
+- Daily balance map diurutkan berdasarkan key tanggal; total daily P/L dijumlahkan untuk mengestimasi balance awal: `base = currentBalance − sum(dailyPnl)`.
+- Bila coverage menunjukkan gap, chart menambahkan titik awal berpenanda gap agar periode sebelum history tersinkron tidak tampak sebagai data historis terverifikasi.
+- Balance curve menambahkan daily P/L secara kumulatif dan menyesuaikan titik terakhir dengan current balance bila tanggalnya sama; jika berbeda, membuat titik hari ini.
+- Portfolio KPI: modal acuan EA, equity saat ini, Net P/L all-time, return/modal awal, drawdown saat ini, max drawdown, trading days dan closed trades.
+- Drawdown dihitung dari puncak balance pada kurva (bukan selalu equity intraday); panel harus dilabeli sesuai basisnya. Titik yang ditandai gap tidak masuk kalkulasi drawdown.
+- Kurva memerlukan sekurangnya dua titik; bila data kurang, UI menampilkan empty state dan rujukan ke diagnosa history. Jangan mengarang titik harian dari snapshot saja.
+
+### 35.3 Risk Monitor — prioritas field EA dan fallback
+- Margin level dibaca dari account snapshot dan hanya dianggap relevan ketika `marginOk(account)` menyatakan ada kondisi margin yang dapat dihitung. UI threshold: <100% merah, <200% amber, selainnya hijau; bar divisualisasikan dengan skala 500%.
+- Jika `dailyLossPct` dan `dailyRoomMoney` tersedia, dashboard memakai metrik loss yang dikirim EA. Jika tidak, fallback menghitung daily P/L dari dailyPnl hari ini ditambah floating P/L, memakai `dayStartBalance` atau balance sebagai basis.
+- Fallback daily loss limit memakai nilai account atau default 5%; nominal limit = day-start balance × limit%. Sisa ruang menambahkan nilai negatif P/L harian ke nominal limit; daily usage dihitung dari absolute negative P/L relatif terhadap nominal limit.
+- Fallback overall loss memakai equity − startingBalance, dengan limit account atau default 10%; sisa ruang dan usage dihitung dari nominal allowance.
+- Fallback tersebut hanya estimasi dashboard. Untuk status LIVE, nilai dari EA lebih otoritatif. Field hilang harus tetap dibedakan dari nilai nol.
+
+### 35.4 Analytics — statistik dari closed history
+- Sumber utama `historyCache`; jika kosong, fungsi statistik mengembalikan `currentAccount.stats` sebagai fallback.
+- Win = netProfit > 0; loss = netProfit < 0; trade netProfit = 0 tidak dihitung sebagai win atau loss pada chart hasil.
+- Win rate = wins / seluruh history × 100. Average trade/expectancy tampilan = jumlah netProfit / jumlah trade.
+- Profit factor = gross positive netProfit / absolute gross negative netProfit; bila gross loss nol, hasil mengikuti helper fallback (gross profit bila ada).
+- Average duration = rata-rata durationSec; best/worst trade dari nilai netProfit maksimum/minimum; total volume = jumlah volume.
+- Nilai `Average R proxy` pada panel kualitas dihitung sebagai average win / average loss, bukan rata-rata R-multiple trade. Jangan menamainya actual R:R atau actual average R pada desain baru.
+
+### 35.5 Implikasi redesign yang wajib dipertahankan
+- Pisahkan visual status snapshot, coverage history, dan konsistensi modal; ketiganya mengukur hal berbeda.
+- Jangan mengubah fallback Risk menjadi sumber kebenaran EA.
+- Tampilkan label basis balance vs equity pada drawdown.
+- Eksposur risiko yang tidak lengkap harus berstatus unavailable/partial, bukan 0.
+- Pertahankan empty state untuk history/curve yang belum cukup dan jelaskan asal metrik statistik.
+
