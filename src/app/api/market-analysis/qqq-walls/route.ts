@@ -4,7 +4,7 @@ import { verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
 export const dynamic = "force-dynamic";
 
 type DepthRow = [string, string];
-type TradeRow = { price: string; qty: string; buyerMaker: boolean; time: number };
+type TradeRow = { p: string; q: string; m: boolean; T: number };
 type CandleRow = [number, string, string, string, string, string, number];
 
 function finite(value: unknown) { const n = Number(value); return Number.isFinite(n) ? n : 0; }
@@ -32,7 +32,7 @@ export async function GET() {
     const get = (p: number) => { const key = bucket(p, bucketSize); if (!levels.has(key)) levels.set(key, { bidDepth: 0, askDepth: 0, buyTrades: 0, sellTrades: 0, volume: 0, buyReaction: 0, sellReaction: 0 }); return levels.get(key)!; };
     for (const [p,q] of depth.bids) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) get(price).bidDepth += price * qty; }
     for (const [p,q] of depth.asks) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) get(price).askDepth += price * qty; }
-    for (const trade of trades) { const p = finite(trade.price), notional = p * finite(trade.qty); if (!(p > 0 && notional > 0)) continue; const level = get(p); level.volume += notional; if (trade.buyerMaker) level.sellTrades += notional; else level.buyTrades += notional; }
+    for (const trade of trades) { const p = finite(trade.p), notional = p * finite(trade.q); if (!(p > 0 && notional > 0)) continue; const level = get(p); level.volume += notional; if (trade.m) level.sellTrades += notional; else level.buyTrades += notional; }
     for (const candle of candles) {
       const high = finite(candle[2]), low = finite(candle[3]), close = finite(candle[4]);
       if (!(high > 0 && low > 0 && close > 0)) continue;
