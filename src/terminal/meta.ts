@@ -19,12 +19,13 @@ export type TerminalModule = {
  */
 export const MODULES: TerminalModule[] = [
   {
-    key: "terminal-chart",
-    title: "Terminal Chart",
+    key: "account-dashboard",
+    title: "Account Dashboard",
     iconName: "candles",
-    desc: "Chart multi-timeframe, multi-pair, macro radar, heatmap, kalender ekonomi, dan AI workspace.",
-    minLevel: "member",
+    desc: "Ringkasan kondisi akun, performa utama, dan status koneksi MT5.",
+    minLevel: "verified",
     ready: true,
+    href: "/account-dashboard",
   },
   {
     key: "market-analysis",
@@ -35,21 +36,20 @@ export const MODULES: TerminalModule[] = [
     ready: true,
   },
   {
+    key: "terminal-chart",
+    title: "Terminal Chart",
+    iconName: "candles",
+    desc: "Chart multi-timeframe, multi-pair, macro radar, heatmap, kalender ekonomi, dan AI workspace.",
+    minLevel: "member",
+    ready: true,
+  },
+  {
     key: "backtest-lab",
     title: "Backtest Lab",
     iconName: "flask",
     desc: "Historical backtest, candle replay, entry/SL/TP, risk-reward, statistik, equity curve, drawdown, dan report.",
     minLevel: "member",
     ready: true,
-  },
-  {
-    key: "account-dashboard",
-    title: "Account Dashboard",
-    iconName: "candles",
-    desc: "Ringkasan kondisi akun, performa utama, dan status koneksi MT5.",
-    minLevel: "verified",
-    ready: true,
-    href: "/account-dashboard",
   },
 ];
 
