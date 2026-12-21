@@ -74,7 +74,7 @@ export async function GET(request: Request) {
         .filter((bar): bar is NonNullable<ReturnType<typeof cleanBar>> => !!bar)
         .filter((bar) => symbolMatches(bar) && bar.timeframe === tf)
         .sort((a, b) => a.time - b.time);
-      if (tfBars.length < 20) return [tf, { direction: "insufficient", sample: tfBars.length, last: tfBars.at(-1)?.close ?? null, changePct: null }];
+      if (tfBars.length < 20) return [tf, { direction: "insufficient", sample: tfBars.length, last: tfBars[tfBars.length - 1]?.close ?? null, changePct: null }];
       const recent = tfBars.slice(-20);
       const last = recent[recent.length - 1].close;
       const mean = recent.reduce((sum, bar) => sum + bar.close, 0) / recent.length;
