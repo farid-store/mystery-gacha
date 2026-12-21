@@ -134,7 +134,7 @@ export default function MarketAnalysisWorkspace() {
         <label>INSTRUMENT<select value={symbol} onChange={e=>setSymbol(e.target.value)}>{(source==="binance"?["XAUUSD","QQQUSD"]:["XAUUSD","EURUSD","GBPUSD","USDJPY","US100","BTCUSD"]).map(x=><option key={x} value={x}>{source==="binance"?(x==="XAUUSD"?"XAUUSDT":"QQQUSDT"):x}</option>)}</select></label>
         <label>TIMEFRAME<select value={timeframe} onChange={e=>setTimeframe(e.target.value)}>{TF_LIST.map(x=><option key={x}>{x}</option>)}</select></label>
         <div className="ma-source"><span>ACTIVE FEED</span><strong>{sourceLabel}</strong></div>
-        <div className="ma-source"><span>SELECTED ACCOUNT</span><strong>{accountLabel}</strong></div>
+        <div className="ma-source"><span>{source==="binance"?"MARKET FEED":"SELECTED ACCOUNT"}</span><strong>{accountLabel}</strong></div>
         <div className="ma-source"><span>OHLC RECORDS</span><strong>{bars.length} bars {loadingBars?"· syncing":""}</strong></div>
       </section>
       <section className="ma-grid">
@@ -147,7 +147,7 @@ export default function MarketAnalysisWorkspace() {
         <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">07 / KEY LEVELS</span><h2>Price Reference Map</h2></div><span className="ma-tag">60-BAR RANGE</span></div>{analysis?<div className="ma-levels"><div><span>Range high · resistance reference</span><b>{fmt(analysis.high)}</b></div><div><span>Confirmed swing high</span><b>{analysis.lastPivotHigh?fmt(analysis.lastPivotHigh.price):"Unavailable"}</b></div><div><span>Equilibrium · 50%</span><b>{fmt(analysis.midpoint)}</b></div><div><span>Confirmed swing low</span><b>{analysis.lastPivotLow?fmt(analysis.lastPivotLow.price):"Unavailable"}</b></div><div><span>Range low · support reference</span><b>{fmt(analysis.low)}</b></div><p className="ma-structure-note">Reference levels dihitung dari 60 candle terakhir dan pivot terkonfirmasi. Ini bukan order level broker atau rekomendasi entry.</p></div>:<div className="ma-empty compact"><h3>Awaiting OHLC</h3><p>Key levels need valid candle history.</p></div>}</article>
         <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">08 / ORDER FLOW</span><h2>Order Book</h2></div></div><div className="ma-empty compact"><h3>Depth feed not available</h3><p>marketBars stores OHLC only. Level II bid/ask depth requires a separate broker depth source.</p></div></article>
       </section>
-      <footer className="ma-foot"><span>FEED STATUS: {feedLabel} · {bars.length} VALID BARS</span><span>{updatedAt?"Last data update "+new Date(updatedAt).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB":"No data update received"}</span></footer>
+      <footer className="ma-foot"><span>FEED STATUS: {feedLabel} · {bars.length} VALID BARS</span><span>{updatedAt?"Last data update "+new Date(updatedAt).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB":source==="binance"?"No Binance candle update":"No MT5 heartbeat received"}</span></footer>
       <style jsx>{`
         .ma-shell{min-height:calc(100dvh - 108px);padding:clamp(18px,2.4vw,36px);background:#0b111b;color:#e8edf5;font-family:Arial,sans-serif}
         .ma-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin:0 auto 24px;max-width:1680px}
