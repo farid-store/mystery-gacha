@@ -27,6 +27,8 @@ const CATS = [
   ["pdf_module", "PDF Module"],
   ["membership_vip", "Membership / VIP"],
   ["rewards_gacha", "Gacha & Rewards"],
+  ["price_alert", "Price Alert"],
+  ["market_analysis", "Market Analysis"],
 ];
 
 export default function AdminNotificationsPage() {
