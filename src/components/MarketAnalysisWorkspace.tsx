@@ -2,101 +2,119 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type Account = Record<string, unknown> & { id: string };
+type Bar = { time: number; open: number; high: number; low: number; close: number; symbol: string; timeframe: string };
 type FeedState = "loading" | "live" | "stale" | "offline" | "error";
+type MarketPayload = { bars?: Bar[]; status?: FeedState; receivedAt?: number | null; account?: { label?: string } | null; error?: string };
 
-function timeValue(value: unknown): number {
-  if (value && typeof value === "object") {
-    const item = value as { seconds?: number; _seconds?: number; toMillis?: () => number };
-    if (typeof item.toMillis === "function") return item.toMillis();
-    if (typeof item.seconds === "number") return item.seconds * 1000;
-    if (typeof item._seconds === "number") return item._seconds * 1000;
-  }
-  if (typeof value === "number") return value < 1e12 ? value * 1000 : value;
-  if (typeof value === "string") return Date.parse(value) || 0;
-  return 0;
+const TF_LIST = ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1"];
+const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 5 });
+const timeFmt = (n: number) => new Date(n * 1000).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" });
+
+function CandleChart({ bars }: { bars: Bar[] }) {
+  const visible = bars.slice(-90);
+  if (!visible.length) return <div className="ma-empty"><div className="ma-cross">⌁</div><h3>Belum ada candle untuk instrumen ini</h3><p>Feed MT5 terhubung, tetapi marketBars belum memiliki OHLC valid untuk simbol dan timeframe yang dipilih.</p></div>;
+  const width = 920, height = 390, pad = { top: 20, right: 78, bottom: 28, left: 12 };
+  const lo = Math.min(...visible.map(b => b.low)), hi = Math.max(...visible.map(b => b.high));
+  const span = Math.max(hi - lo, 1e-8), y = (v: number) => pad.top + (hi - v) / span * (height - pad.top - pad.bottom);
+  const step = (width - pad.left - pad.right) / visible.length, bodyW = Math.max(2, Math.min(8, step * .62));
+  const last = visible[visible.length - 1];
+  return <div className="ma-chart-wrap">
+    <div className="ma-chart-meta"><span>{visible.length} candles · {timeFmt(visible[0].time)} — {timeFmt(last.time)} WIB</span><strong className={last.close >= last.open ? "up" : "down"}>{fmt(last.close)}</strong></div>
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Grafik candlestick OHLC dari feed MT5 Admin">
+      {[0,1,2,3,4].map(i => { const yy = pad.top + i * (height-pad.top-pad.bottom)/4; const value = hi - i*span/4; return <g key={i}><line x1={pad.left} x2={width-pad.right+4} y1={yy} y2={yy} stroke="#263448" strokeDasharray="3 5"/><text x={width-pad.right+9} y={yy+4} fill="#8e9bad" fontSize="10">{fmt(value)}</text></g>; })}
+      {visible.map((b,i) => { const x=pad.left+i*step+step/2, up=b.close>=b.open, top=y(Math.max(b.open,b.close)), bottom=y(Math.min(b.open,b.close)); return <g key={b.time}><line x1={x} x2={x} y1={y(b.high)} y2={y(b.low)} stroke={up?"#49c99a":"#df747d"} strokeWidth="1.2"/><rect x={x-bodyW/2} y={top} width={bodyW} height={Math.max(1.5,bottom-top)} fill={up?"#49c99a":"#df747d"} rx=".5"/></g>; })}
+    </svg>
+    <div className="ma-chart-legend"><span><i className="bull"/> Bullish</span><span><i className="bear"/> Bearish</span><span>Source: Admin MT5 marketBars</span></div>
+  </div>;
 }
 
 export default function MarketAnalysisWorkspace() {
-  const [accounts, setAccounts] = useState<Account[]>([]);
   const [state, setState] = useState<FeedState>("loading");
-  const [updatedAt, setUpdatedAt] = useState<number>(0);
+  const [updatedAt, setUpdatedAt] = useState(0);
+  const [accountLabel, setAccountLabel] = useState("—");
   const [symbol, setSymbol] = useState("XAUUSD");
   const [timeframe, setTimeframe] = useState("M15");
+  const [bars, setBars] = useState<Bar[]>([]);
+  const [loadingBars, setLoadingBars] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    let timer: ReturnType<typeof setInterval>;
+    let timer: ReturnType<typeof setInterval> | undefined;
     const load = async () => {
+      setLoadingBars(true);
       try {
-        const response = await fetch("/api/market-analysis/source", { cache: "no-store" });
-        if (!response.ok) throw new Error("MT5 source unavailable");
-        const data = await response.json();
-        const rows = Array.isArray(data.accounts) ? data.accounts as Account[] : [];
-        const newest = rows.reduce((max, row) => Math.max(max, timeValue(row.receivedAt)), 0);
-        const age = newest ? Date.now() - newest : Number.POSITIVE_INFINITY;
+        const query = new URLSearchParams({ symbol, timeframe });
+        const response = await fetch("/api/market-analysis/bars?" + query.toString(), { cache: "no-store" });
+        const data = await response.json() as MarketPayload;
+        if (!response.ok) throw new Error(data.error || "Market feed unavailable");
         if (!active) return;
-        setAccounts(rows);
-        setUpdatedAt(newest);
-        setState(age <= 20_000 ? "live" : age <= 60_000 ? "stale" : "offline");
-      } catch {
-        if (active) setState("error");
-      }
+        setBars(Array.isArray(data.bars) ? data.bars : []);
+        setState(data.status || "offline");
+        setUpdatedAt(data.receivedAt || 0);
+        setAccountLabel(data.account?.label || "Admin MT5");
+        setError("");
+      } catch (e) {
+        if (active) { setState("error"); setError(e instanceof Error ? e.message : "Source unavailable"); }
+      } finally { if (active) setLoadingBars(false); }
     };
     void load();
-    timer = setInterval(load, 15_000);
-    return () => { active = false; clearInterval(timer); };
-  }, []);
+    timer = setInterval(load, 30_000);
+    return () => { active = false; if (timer) clearInterval(timer); };
+  }, [symbol, timeframe]);
 
-  const feedLabel = useMemo(() => ({
-    loading: "CONNECTING",
-    live: "ADMIN MT5 LIVE",
-    stale: "DATA DELAYED",
-    offline: "MT5 OFFLINE",
-    error: "SOURCE UNAVAILABLE",
-  }[state]), [state]);
+  const analysis = useMemo(() => {
+    if (bars.length < 10) return null;
+    const recent = bars.slice(-60), highs = recent.map(b=>b.high), lows = recent.map(b=>b.low);
+    const high = Math.max(...highs), low = Math.min(...lows), last = recent[recent.length-1].close;
+    const mean = recent.slice(-20).reduce((s,b)=>s+b.close,0) / Math.min(20,recent.length);
+    const direction = last > mean ? "Bullish" : last < mean ? "Bearish" : "Neutral";
+    const range = high-low;
+    const swings = recent.slice(-12);
+    const localHigh = Math.max(...swings.map(b=>b.high)), localLow = Math.min(...swings.map(b=>b.low));
+    const fib = [0.236,0.382,0.5,0.618,0.786].map(level=>({level,price:high-range*level}));
+    return { high, low, last, mean, direction, localHigh, localLow, fib };
+  }, [bars]);
+
+  const feedLabel = ({ loading: "CONNECTING", live: "ADMIN MT5 LIVE", stale: "DATA DELAYED", offline: "MT5 OFFLINE", error: "SOURCE UNAVAILABLE" } as Record<FeedState,string>)[state];
 
   return (
     <main className="ma-shell">
-      <header className="ma-head">
-        <div><div className="ma-eyebrow">GOLDEN BREAK CAPITAL / INTELLIGENCE</div><h1>Market Analysis</h1><p>Multi-timeframe market context powered by the shared Admin MT5 source.</p></div>
-        <div className={"ma-status " + state}><i />{feedLabel}</div>
-      </header>
-
+      <header className="ma-head"><div><div className="ma-eyebrow">GOLDEN BREAK CAPITAL / INTELLIGENCE</div><h1>Market Analysis</h1><p>Market structure and price context from the shared Admin MT5 candle feed.</p></div><div className={"ma-status "+state}><i/>{feedLabel}</div></header>
       <section className="ma-toolbar">
-        <label>INSTRUMENT<select value={symbol} onChange={e => setSymbol(e.target.value)}><option>XAUUSD</option><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>US100</option><option>BTCUSD</option></select></label>
-        <label>TIMEFRAME<select value={timeframe} onChange={e => setTimeframe(e.target.value)}>{["M1","M5","M15","M30","H1","H4","D1","W1"].map(x => <option key={x}>{x}</option>)}</select></label>
-        <div className="ma-source"><span>DATA SOURCE</span><strong>Admin MT5 · Shared feed</strong></div>
-        <div className="ma-source"><span>ACCOUNT FEED</span><strong>{accounts.length} account snapshot{accounts.length === 1 ? "" : "s"}</strong></div>
+        <label>INSTRUMENT<select value={symbol} onChange={e=>setSymbol(e.target.value)}><option>XAUUSD</option><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>US100</option><option>BTCUSD</option></select></label>
+        <label>TIMEFRAME<select value={timeframe} onChange={e=>setTimeframe(e.target.value)}>{TF_LIST.map(x=><option key={x}>{x}</option>)}</select></label>
+        <div className="ma-source"><span>DATA SOURCE</span><strong>Admin MT5 · marketBars</strong></div>
+        <div className="ma-source"><span>SELECTED ACCOUNT</span><strong>{accountLabel}</strong></div>
+        <div className="ma-source"><span>OHLC RECORDS</span><strong>{bars.length} bars {loadingBars?"· syncing":""}</strong></div>
       </section>
-
       <section className="ma-grid">
-        <article className="ma-panel ma-chart"><div className="ma-panel-head"><div><span className="ma-kicker">01 / PRICE ACTION</span><h2>{symbol} · {timeframe}</h2></div><span className="ma-tag">MT5 CANDLE FEED REQUIRED</span></div><div className="ma-empty"><div className="ma-cross">⌁</div><h3>Waiting for MT5 OHLC feed</h3><p>Account snapshots are connected, but the current API does not expose historical candle data. Chart and derived analysis are intentionally held back rather than showing a different provider or simulated prices.</p></div></article>
-        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">02 / TREND MATRIX</span><h2>Multi-Timeframe Trend</h2></div></div><div className="ma-placeholder">{["M5","M15","M30","H1","H4","D1"].map(x => <div key={x}><b>{x}</b><span>Awaiting candles</span><em>—</em></div>)}</div></article>
-        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">03 / LIQUIDITY</span><h2>Liquidity Map</h2></div></div><div className="ma-empty compact"><h3>Not calculated</h3><p>BSL, SSL, swing liquidity and equal highs/lows require verified OHLC history.</p></div></article>
-        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">04 / STRUCTURE</span><h2>Market Structure</h2></div></div><div className="ma-empty compact"><h3>Not calculated</h3><p>BOS, CHoCH, swing points and trend bias will appear after candle feed integration.</p></div></article>
-        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">05 / KEY LEVELS</span><h2>Fibonacci & Key Levels</h2></div></div><div className="ma-empty compact"><h3>Awaiting confirmed swing points</h3><p>Fibonacci levels will be derived from actual MT5 candle extremes, not manually fabricated values.</p></div></article>
-        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">06 / ORDER FLOW</span><h2>Order Book</h2></div></div><div className="ma-empty compact"><h3>Depth feed not available</h3><p>MT5 account snapshots do not contain Level II market depth. This panel requires a supported broker depth feed.</p></div></article>
+        <article className="ma-panel ma-chart"><div className="ma-panel-head"><div><span className="ma-kicker">01 / PRICE ACTION</span><h2>{symbol} · {timeframe}</h2></div><span className="ma-tag">ADMIN MT5 OHLC</span></div><CandleChart bars={bars}/>{error?<p className="ma-error">{error}</p>:null}</article>
+        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">02 / TREND CONTEXT</span><h2>{timeframe} Bias</h2></div></div>{analysis?<div className="ma-metrics"><div><span>Directional bias</span><b className={analysis.direction==="Bullish"?"up":analysis.direction==="Bearish"?"down":""}>{analysis.direction}</b></div><div><span>Last close</span><b>{fmt(analysis.last)}</b></div><div><span>20-bar mean</span><b>{fmt(analysis.mean)}</b></div><div><span>Sample</span><b>{Math.min(60,bars.length)} bars</b></div></div>:<div className="ma-empty compact"><h3>Insufficient candle history</h3><p>Minimal 10 candle untuk membaca bias awal.</p></div>}</article>
+        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">03 / LIQUIDITY RANGE</span><h2>Recent High / Low</h2></div></div>{analysis?<div className="ma-levels"><div><span>Recent swing high</span><b>{fmt(analysis.localHigh)}</b></div><div><span>Recent swing low</span><b>{fmt(analysis.localLow)}</b></div><div><span>60-bar high</span><b>{fmt(analysis.high)}</b></div><div><span>60-bar low</span><b>{fmt(analysis.low)}</b></div></div>:<div className="ma-empty compact"><h3>Not calculated</h3><p>Menunggu histori OHLC yang cukup.</p></div>}</article>
+        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">04 / MARKET STRUCTURE</span><h2>Structure Monitor</h2></div></div>{analysis?<div className="ma-empty compact"><h3>Basic range context ready</h3><p>Harga terakhir dibandingkan mean 20 bar. BOS/CHoCH dan pivot confirmation belum diaktifkan agar tidak salah memberi label tanpa algoritma swing tervalidasi.</p></div>:<div className="ma-empty compact"><h3>Awaiting OHLC</h3><p>Structure requires valid candle history.</p></div>}</article>
+        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">05 / FIBONACCI</span><h2>Range Retracement</h2></div></div>{analysis?<div className="ma-fib">{analysis.fib.map(x=><div key={x.level}><span>{x.level.toFixed(3)}</span><b>{fmt(x.price)}</b></div>)}</div>:<div className="ma-empty compact"><h3>Awaiting confirmed range</h3><p>Fibonacci is derived from the latest 60-bar high-low range.</p></div>}</article>
+        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">06 / ORDER FLOW</span><h2>Order Book</h2></div></div><div className="ma-empty compact"><h3>Depth feed not available</h3><p>marketBars stores OHLC only. Level II bid/ask depth requires a separate broker depth source.</p></div></article>
       </section>
-      <footer className="ma-foot"><span>FEED STATUS: {feedLabel}</span><span>{updatedAt ? "Last heartbeat " + new Date(updatedAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB" : "No MT5 heartbeat received"}</span></footer>
-
+      <footer className="ma-foot"><span>FEED STATUS: {feedLabel} · {bars.length} VALID BARS</span><span>{updatedAt?"Last heartbeat "+new Date(updatedAt).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB":"No MT5 heartbeat received"}</span></footer>
       <style jsx>{`
         .ma-shell{min-height:calc(100dvh - 108px);padding:clamp(18px,2.4vw,36px);background:#0b111b;color:#e8edf5;font-family:Arial,sans-serif}
         .ma-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin:0 auto 24px;max-width:1680px}
         .ma-eyebrow,.ma-kicker,.ma-source span{font-size:10px;letter-spacing:1.5px;color:#9aabc1;font-weight:700}
-        h1{font-size:clamp(27px,3vw,40px);letter-spacing:-1.2px;margin:9px 0 6px;font-weight:650} .ma-head p{color:#8e9bad;margin:0;font-size:13px}
+        h1{font-size:clamp(27px,3vw,40px);letter-spacing:-1.2px;margin:9px 0 6px;font-weight:650}.ma-head p{color:#8e9bad;margin:0;font-size:13px}
         .ma-status{display:flex;align-items:center;gap:9px;border:1px solid #273448;border-radius:7px;padding:10px 13px;font-size:10px;letter-spacing:1px;font-weight:700;white-space:nowrap}
         .ma-status i{width:7px;height:7px;border-radius:50%;background:#8391a4}.ma-status.live i{background:#4cc99a;box-shadow:0 0 10px #4cc99a}.ma-status.error i,.ma-status.offline i{background:#d87979}.ma-status.stale i{background:#d5a65c}
         .ma-toolbar{max-width:1680px;margin:0 auto 18px;padding:14px 16px;display:flex;align-items:end;gap:16px;flex-wrap:wrap;background:#101a28;border:1px solid #223047;border-radius:9px}
         label{display:grid;gap:7px;color:#9aabc1;font-size:9px;letter-spacing:1.1px;font-weight:700}select{min-width:120px;background:#0b1421;color:#e8edf5;border:1px solid #2a3a50;border-radius:5px;padding:10px 30px 10px 11px;font-size:12px}
         .ma-source{display:grid;gap:7px;padding:0 12px;border-left:1px solid #29384b}.ma-source strong{font-size:12px;font-weight:600;color:#d9e1ec}
-        .ma-grid{max-width:1680px;margin:auto;display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.ma-panel{min-width:0;background:#101a28;border:1px solid #223047;border-radius:9px;padding:17px;min-height:240px}
+        .ma-grid{max-width:1680px;margin:auto;display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.ma-panel{min-width:0;background:#101a28;border:1px solid #223047;border-radius:9px;padding:17px;min-height:220px}
         .ma-chart{grid-row:span 2;min-height:510px}.ma-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid #233147}
         .ma-panel h2{font-size:15px;margin:6px 0 0;font-weight:600}.ma-tag{font-size:9px;color:#d2ac6c;border:1px solid #59492f;border-radius:4px;padding:6px 8px;letter-spacing:.6px}
+        .ma-chart-wrap{padding-top:14px}.ma-chart-meta{display:flex;justify-content:space-between;gap:12px;color:#8e9bad;font-size:10px;margin-bottom:8px}.ma-chart-meta strong{font-size:14px}.ma-chart-wrap svg{width:100%;height:auto;display:block;overflow:visible}.ma-chart-legend{display:flex;gap:15px;flex-wrap:wrap;color:#8493a7;font-size:10px;padding-top:8px}.ma-chart-legend span{display:flex;align-items:center;gap:6px}.ma-chart-legend i{width:8px;height:8px;border-radius:2px}.bull{background:#49c99a}.bear{background:#df747d}
         .ma-empty{height:390px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;max-width:480px;margin:auto;padding:22px}.ma-empty h3{font-size:15px;margin:12px 0 7px}.ma-empty p{font-size:12px;line-height:1.7;color:#8e9bad;margin:0}.ma-cross{font-size:44px;color:#c6a36b}.ma-empty.compact{height:150px;padding:14px}.ma-empty.compact h3{font-size:13px}
-        .ma-placeholder{padding-top:8px}.ma-placeholder>div{display:grid;grid-template-columns:48px 1fr 18px;align-items:center;padding:10px 4px;border-bottom:1px solid #1d2a3c;font-size:11px}.ma-placeholder b{color:#d8b678}.ma-placeholder span{color:#8e9bad}.ma-placeholder em{font-style:normal;color:#69788d}
+        .ma-metrics,.ma-levels{padding-top:8px}.ma-metrics>div,.ma-levels>div,.ma-fib>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 3px;border-bottom:1px solid #1d2a3c;font-size:11px}.ma-metrics span,.ma-levels span,.ma-fib span{color:#8e9bad}.ma-metrics b,.ma-levels b,.ma-fib b{font-size:12px;color:#e3eaf3;font-weight:600}.up{color:#49c99a!important}.down{color:#df747d!important}.ma-error{font-size:11px;color:#df8a8f}
         .ma-foot{max-width:1680px;margin:14px auto 0;display:flex;justify-content:space-between;gap:12px;color:#78879b;font-size:10px;flex-wrap:wrap}
-        @media(max-width:850px){.ma-grid{grid-template-columns:1fr}.ma-chart{grid-row:auto;min-height:390px}.ma-empty{height:270px}.ma-toolbar{align-items:stretch}.ma-source{padding:7px 0;border:0}}
+        @media(max-width:850px){.ma-grid{grid-template-columns:1fr}.ma-chart{grid-row:auto;min-height:0}.ma-empty{height:270px}.ma-toolbar{align-items:stretch}.ma-source{padding:7px 0;border:0}}
       `}</style>
     </main>
   );
