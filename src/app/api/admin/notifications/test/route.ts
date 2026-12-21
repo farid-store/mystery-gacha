@@ -20,6 +20,8 @@ const CATEGORY_LABELS: Record<(typeof NOTIF_CATEGORIES)[number], string> = {
   pdf_module: "PDF Module",
   membership_vip: "Membership / VIP",
   rewards_gacha: "Gacha & Rewards",
+  price_alert: "Price Alert",
+  market_analysis: "Market Analysis",
 };
 
 export async function POST(req: Request) {
