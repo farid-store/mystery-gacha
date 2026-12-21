@@ -56,8 +56,8 @@ export async function GET(request: Request) {
     const bars = all.map(cleanBar).filter((bar): bar is NonNullable<ReturnType<typeof cleanBar>> => !!bar)
       .filter((bar) => {
         const s = normalized(bar.symbol);
-        const symbolMatch = !s || s === symbol || (Math.min(s.length, symbol.length) >= 6 && (s.startsWith(symbol) || symbol.startsWith(s)));
-        return symbolMatch && (!bar.timeframe || bar.timeframe === timeframe);
+        const symbolMatch = !!s && (s === symbol || (Math.min(s.length, symbol.length) >= 6 && (s.startsWith(symbol) || symbol.startsWith(s))));
+        return symbolMatch && bar.timeframe === timeframe;
       })
       .sort((a, b) => a.time - b.time).slice(-300);
     const received = millis(selected.receivedAt);
