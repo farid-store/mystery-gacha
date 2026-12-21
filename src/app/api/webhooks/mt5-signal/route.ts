@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { dispatchMarketAnalysisAlerts } from "@/lib/marketAnalysisAlerts";
 import {
   fetchRealtimeSignalsFromFj,
   syncAndDispatchVipAlerts,
@@ -85,6 +86,7 @@ export async function POST(req: Request) {
       accountId,
       stateHash: typeof body.stateHash === "string" ? body.stateHash.slice(0, 64) : null,
       eventsDispatched,
+      marketAnalysisAlertsDispatched,
       connectionStatus: payload.connectionStatus,
     });
   } catch (error) {
