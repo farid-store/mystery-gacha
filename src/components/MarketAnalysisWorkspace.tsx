@@ -58,7 +58,7 @@ export default function MarketAnalysisWorkspace() {
         setState(data.status || "offline");
         setUpdatedAt(data.receivedAt || 0);
         setAccountLabel(data.account?.label || (source === "binance" ? "Public Binance Futures feed" : "Admin MT5"));
-        setSourceLabel(data.sourceLabel || (source === "binance" ? "Binance USDⓈ-M Perpetual" : "Admin MT5 · marketBars"));
+        setSourceLabel(data.sourceLabel || (source === "binance" ? "Binance USDⓈ-M TradFi Perpetual" : "Admin MT5 · marketBars"));
         setError("");
       } catch (e) {
         if (active) { setState("error"); setError(e instanceof Error ? e.message : "Source unavailable"); }
@@ -68,7 +68,7 @@ export default function MarketAnalysisWorkspace() {
     setBars([]);
     setMtf({});
     setError("");
-    setSourceLabel(source === "binance" ? "Binance USDⓈ-M Perpetual" : "Admin MT5 · marketBars");
+    setSourceLabel(source === "binance" ? "Binance USDⓈ-M TradFi Perpetual" : "Admin MT5 · marketBars");
     void load();
     timer = setInterval(load, 60_000);
     return () => { active = false; if (timer) clearInterval(timer); };
