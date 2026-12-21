@@ -50,7 +50,7 @@ async function getBinanceBars(symbol: string, timeframe: string): Promise<CleanB
     time: Math.floor(Number(row?.[0]) / 1000),
     open: Number(row?.[1]), high: Number(row?.[2]), low: Number(row?.[3]), close: Number(row?.[4]),
     symbol, timeframe,
-  })).filter((bar: CleanBar) => bar.time > 0 && [bar.open, bar.high, bar.low, bar.close].every(Number.isFinite) && bar.high >= Math.max(bar.open, bar.close, bar.low) && bar.low <= Math.min(bar.open, bar.close, bar.high)).sort((a: CleanBar,b: CleanBar)=>a.time-b.time);
+  })).filter((bar: CleanBar, index: number) => Number(rows[index]?.[6]) < Date.now() && bar.time > 0 && [bar.open, bar.high, bar.low, bar.close].every(Number.isFinite) && bar.high >= Math.max(bar.open, bar.close, bar.low) && bar.low <= Math.min(bar.open, bar.close, bar.high)).sort((a: CleanBar,b: CleanBar)=>a.time-b.time);
 }
 async function getBinancePayload(symbol: string, timeframe: string) {
   const exchangeResponse = await fetch("https://fapi.binance.com/fapi/v1/exchangeInfo", {
