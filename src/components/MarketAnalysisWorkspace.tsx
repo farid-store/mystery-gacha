@@ -6,6 +6,9 @@ type Bar = { time: number; open: number; high: number; low: number; close: numbe
 type FeedState = "loading" | "live" | "stale" | "offline" | "error";
 type MtfRow = { direction: "bullish" | "bearish" | "neutral" | "insufficient"; sample: number; last: number | null; mean?: number; changePct: number | null };
 type MarketPayload = { bars?: Bar[]; mtf?: Record<string, MtfRow>; status?: FeedState; receivedAt?: number | null; account?: { label?: string } | null; error?: string; source?: string; sourceLabel?: string };
+type WallLevel = { price: number; score: number; depthNotional: number; tradeNotional: number; reactionCount: number };
+type WallPayload = { symbol?: string; spot?: number; bucketSize?: number; asOf?: number; tradeCount?: number; depthLevels?: number; buyWalls?: WallLevel[]; sellWalls?: WallLevel[]; error?: string };
+
 
 const TF_LIST = ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1"];
 const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 5 });
@@ -41,6 +44,9 @@ export default function MarketAnalysisWorkspace() {
   const [mtf, setMtf] = useState<Record<string, MtfRow>>({});
   const [loadingBars, setLoadingBars] = useState(false);
   const [error, setError] = useState("");
+  const [wallData, setWallData] = useState<WallPayload | null>(null);
+  const [wallLoading, setWallLoading] = useState(false);
+  const [wallError, setWallError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -73,6 +79,29 @@ export default function MarketAnalysisWorkspace() {
     timer = setInterval(load, 60_000);
     return () => { active = false; if (timer) clearInterval(timer); };
   }, [symbol, timeframe, source]);
+
+
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const loadWalls = async () => {
+      if (source !== "binance" || symbol !== "QQQUSD") {
+        setWallData(null); setWallError(""); setWallLoading(false); return;
+      }
+      setWallLoading(true);
+      try {
+        const response = await fetch("/api/market-analysis/qqq-walls", { cache: "no-store" });
+        const data = await response.json() as WallPayload;
+        if (!response.ok) throw new Error(data.error || "Liquidity wall feed unavailable");
+        if (active) { setWallData(data); setWallError(""); }
+      } catch (e) {
+        if (active) { setWallData(null); setWallError(e instanceof Error ? e.message : "Liquidity wall feed unavailable"); }
+      } finally { if (active) setWallLoading(false); }
+    };
+    void loadWalls();
+    timer = setInterval(loadWalls, 60_000);
+    return () => { active = false; if (timer) clearInterval(timer); };
+  }, [source, symbol]);
 
   const analysis = useMemo(() => {
     if (bars.length < 10) return null;
@@ -146,6 +175,19 @@ export default function MarketAnalysisWorkspace() {
         <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">06 / FIBONACCI</span><h2>Range Retracement</h2></div></div>{analysis?<div className="ma-fib">{analysis.fib.map(x=><div key={x.level}><span>{x.level.toFixed(3)}</span><b>{fmt(x.price)}</b></div>)}</div>:<div className="ma-empty compact"><h3>Awaiting confirmed range</h3><p>Fibonacci is derived from the latest 60-bar high-low range.</p></div>}</article>
         <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">07 / KEY LEVELS</span><h2>Price Reference Map</h2></div><span className="ma-tag">60-BAR RANGE</span></div>{analysis?<div className="ma-levels"><div><span>Range high · resistance reference</span><b>{fmt(analysis.high)}</b></div><div><span>Confirmed swing high</span><b>{analysis.lastPivotHigh?fmt(analysis.lastPivotHigh.price):"Unavailable"}</b></div><div><span>Equilibrium · 50%</span><b>{fmt(analysis.midpoint)}</b></div><div><span>Confirmed swing low</span><b>{analysis.lastPivotLow?fmt(analysis.lastPivotLow.price):"Unavailable"}</b></div><div><span>Range low · support reference</span><b>{fmt(analysis.low)}</b></div><p className="ma-structure-note">Reference levels dihitung dari 60 candle terakhir dan pivot terkonfirmasi. Ini bukan order level broker atau rekomendasi entry.</p></div>:<div className="ma-empty compact"><h3>Awaiting OHLC</h3><p>Key levels need valid candle history.</p></div>}</article>
         <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">08 / ORDER FLOW</span><h2>Order Book</h2></div></div><div className="ma-empty compact"><h3>Depth feed not available</h3><p>marketBars stores OHLC only. Level II bid/ask depth requires a separate broker depth source.</p></div></article>
+
+        {source === "binance" && symbol === "QQQUSD" ? <article className="ma-panel ma-walls">
+          <div className="ma-panel-head"><div><span className="ma-kicker">09 / SYNTHETIC LIQUIDITY MODEL</span><h2>QQQ Liquidity &amp; Wall Intelligence</h2></div><span className="ma-tag">BINANCE MARKET DATA</span></div>
+          <p className="ma-structure-note">Estimasi zona konsentrasi likuiditas dari order-book depth, transaksi agregat, volume transaksi per harga, dan reaksi candle. Ini bukan options Open Interest/Gamma Wall.</p>
+          {wallLoading && !wallData ? <div className="ma-empty compact"><h3>Calculating price-level concentration</h3><p>Mengambil snapshot depth dan transaksi pasar QQQUSDT.</p></div> : wallError ? <div className="ma-empty compact"><h3>Wall model unavailable</h3><p>{wallError}</p></div> : wallData ? <>
+            <div className="ma-wall-summary"><div><span>REFERENCE PRICE · QQQUSDT</span><b>{wallData.spot ? fmt(wallData.spot) : "—"}</b></div><div><span>TRADE PRINTS</span><b>{wallData.tradeCount ?? 0}</b></div><div><span>DEPTH LEVELS</span><b>{wallData.depthLevels ?? 0}</b></div><div><span>BUCKET SIZE</span><b>{wallData.bucketSize ? fmt(wallData.bucketSize) : "—"}</b></div></div>
+            <div className="ma-wall-columns">
+              <div><div className="ma-wall-title up">ESTIMATED PUT / BUY WALL</div>{(wallData.buyWalls || []).length ? wallData.buyWalls!.map(w=><div className="ma-wall-row" key={"b"+w.price}><div><b>{fmt(w.price)}</b><small>Depth {Math.round(w.depthNotional).toLocaleString("en-US")} · Trades {Math.round(w.tradeNotional).toLocaleString("en-US")}</small></div><div className="ma-wall-meter"><i style={{width:w.score+"%"}}/></div><strong>{w.score}</strong></div>) : <p className="ma-structure-note">Belum ada buy wall yang memenuhi ambang model.</p>}</div>
+              <div><div className="ma-wall-title down">ESTIMATED CALL / SELL WALL</div>{(wallData.sellWalls || []).length ? wallData.sellWalls!.map(w=><div className="ma-wall-row" key={"s"+w.price}><div><b>{fmt(w.price)}</b><small>Depth {Math.round(w.depthNotional).toLocaleString("en-US")} · Trades {Math.round(w.tradeNotional).toLocaleString("en-US")}</small></div><div className="ma-wall-meter sell"><i style={{width:w.score+"%"}}/></div><strong>{w.score}</strong></div>) : <p className="ma-structure-note">Belum ada sell wall yang memenuhi ambang model.</p>}</div>
+            </div>
+            <p className="ma-structure-note">Snapshot: {wallData.asOf ? new Date(wallData.asOf).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB" : "—"}. Skor relatif 0–100 dalam snapshot ini, bukan probabilitas. Order book dapat berubah/dibatalkan; data hanya estimasi dan bukan identifikasi whale.</p>
+          </> : <div className="ma-empty compact"><h3>Waiting for QQQ market data</h3><p>Wall model hanya aktif pada Binance Futures · QQQUSDT.</p></div>}
+        </article> : null}
       </section>
       <footer className="ma-foot"><span>FEED STATUS: {feedLabel} · {bars.length} VALID BARS</span><span>{updatedAt?"Last data update "+new Date(updatedAt).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB":source==="binance"?"No Binance candle update":"No MT5 heartbeat received"}</span></footer>
       <style jsx>{`
@@ -164,8 +206,8 @@ export default function MarketAnalysisWorkspace() {
         .ma-chart-wrap{padding-top:14px}.ma-chart-meta{display:flex;justify-content:space-between;gap:12px;color:#8e9bad;font-size:10px;margin-bottom:8px}.ma-chart-meta strong{font-size:14px}.ma-chart-wrap svg{width:100%;height:auto;display:block;overflow:visible}.ma-chart-legend{display:flex;gap:15px;flex-wrap:wrap;color:#8493a7;font-size:10px;padding-top:8px}.ma-chart-legend span{display:flex;align-items:center;gap:6px}.ma-chart-legend i{width:8px;height:8px;border-radius:2px}.bull{background:#49c99a}.bear{background:#df747d}
         .ma-empty{height:390px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;max-width:480px;margin:auto;padding:22px}.ma-empty h3{font-size:15px;margin:12px 0 7px}.ma-empty p{font-size:12px;line-height:1.7;color:#8e9bad;margin:0}.ma-cross{font-size:44px;color:#c6a36b}.ma-empty.compact{height:150px;padding:14px}.ma-empty.compact h3{font-size:13px}
         .ma-metrics,.ma-levels{padding-top:8px}.ma-metrics>div,.ma-levels>div,.ma-fib>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 3px;border-bottom:1px solid #1d2a3c;font-size:11px}.ma-metrics span,.ma-levels span,.ma-fib span{color:#8e9bad}.ma-metrics b,.ma-levels b,.ma-fib b{font-size:12px;color:#e3eaf3;font-weight:600}.up{color:#49c99a!important}.down{color:#df747d!important}.ma-mtf-list{padding-top:8px}.ma-mtf-row{display:grid;grid-template-columns:48px 1fr 100px 72px;align-items:center;gap:8px;padding:11px 3px;border-bottom:1px solid #1d2a3c;font-size:11px}.ma-mtf-row>b{color:#d9e1ec}.ma-mtf-row>span{font-weight:700}.ma-mtf-row>small{text-align:right;color:#9aa8ba;font-size:10px}.ma-structure-note{font-size:10px;line-height:1.6;color:#8796aa;margin:12px 2px 0}.ma-error{font-size:11px;color:#df8a8f}
-        .ma-foot{max-width:1680px;margin:14px auto 0;display:flex;justify-content:space-between;gap:12px;color:#78879b;font-size:10px;flex-wrap:wrap}
-        @media(max-width:850px){.ma-grid{grid-template-columns:1fr}.ma-chart{grid-row:auto;min-height:0}.ma-empty{height:270px}.ma-toolbar{align-items:stretch}.ma-source{padding:7px 0;border:0}.ma-mtf-row{grid-template-columns:42px 1fr 86px 62px;gap:5px}}
+        .ma-wall-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}.ma-wall-summary>div{background:#0b1421;border:1px solid #223047;border-radius:6px;padding:10px}.ma-wall-summary span{display:block;color:#8796aa;font-size:9px;letter-spacing:.8px}.ma-wall-summary b{display:block;margin-top:6px;font-size:14px}.ma-wall-columns{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:16px}.ma-wall-title{font-size:10px;font-weight:800;letter-spacing:1px;margin-bottom:8px}.ma-wall-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(70px,1fr) 30px;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid #1d2a3c}.ma-wall-row>div:first-child{display:grid;gap:4px}.ma-wall-row b{font-size:12px}.ma-wall-row small{font-size:9px;color:#8796aa}.ma-wall-row strong{text-align:right;font-size:11px}.ma-wall-meter{height:6px;background:#253448;border-radius:8px;overflow:hidden}.ma-wall-meter i{display:block;height:100%;background:#49c99a;border-radius:8px}.ma-wall-meter.sell i{background:#df747d}.ma-foot{max-width:1680px;margin:14px auto 0;display:flex;justify-content:space-between;gap:12px;color:#78879b;font-size:10px;flex-wrap:wrap}
+        @media(max-width:850px){.ma-grid{grid-template-columns:1fr}.ma-wall-columns{grid-template-columns:1fr}.ma-wall-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.ma-chart{grid-row:auto;min-height:0}.ma-empty{height:270px}.ma-toolbar{align-items:stretch}.ma-source{padding:7px 0;border:0}.ma-mtf-row{grid-template-columns:42px 1fr 86px 62px;gap:5px}}
       `}</style>
     </main>
   );
