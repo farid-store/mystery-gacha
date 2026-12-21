@@ -276,3 +276,12 @@ Commit lanjutan:
 - QQQ wall candle-reaction input now uses the same standard Futures `klines` endpoint; order-book and aggTrades inputs are unchanged.
 - No paid API, API key, cron, or funded-journey repository changes.
 - Runtime/build verification still required after deployment; Binance endpoint availability can vary by instrument and market session.
+
+
+### Global navigation loading — Trading Tools (22 Desember 2026)
+- Menambahkan indikator progress tipis beraksen gold pada navigasi internal same-origin; indikator selesai setelah pathname berubah dan memiliki timeout pengaman 15 detik agar tidak tertinggal jika navigasi gagal.
+- Mendukung klik menu/link internal, browser Back/Forward, serta menghormati modifier-click, tab baru, link eksternal, dan download.
+- Menambahkan skeleton workspace responsif untuk route dinamis `/t/[name]`, halaman hub `/terminal`, dan `/account-dashboard`. Header/footer/navbar global tetap dipertahankan oleh root layout; tidak membuat navigasi duplikat.
+- Skeleton menggunakan placeholder berukuran mendekati struktur dashboard/chart, bukan spinner layar kosong. Aksesibilitas `aria-busy`/status dan preferensi reduced-motion diperhatikan.
+- Tidak mengubah API, kalkulasi trading, webhook, sumber data, atau repo `farid-store/funded-journey`.
+- Belum ada build, browser navigation test, atau verifikasi runtime; deployment Vercel juga belum dikonfirmasi.
