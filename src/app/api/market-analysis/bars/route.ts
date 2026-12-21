@@ -38,31 +38,38 @@ function mtfSummary(bars: CleanBar[]) {
 async function getBinanceBars(symbol: string, timeframe: string): Promise<CleanBar[]> {
   const interval = BINANCE_INTERVALS[timeframe];
   if (!interval) throw new Error("unsupported_binance_timeframe");
-  const params = new URLSearchParams({ pair: symbol, contractType: "TRADIFI_PERPETUAL", interval, limit: "300" });
-  const response = await fetch("https://fapi.binance.com/fapi/v1/continuousKlines?" + params.toString(), {
-    headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(10000),
-    next: { revalidate: 15 },
-  });
-  if (!response.ok) throw new Error(response.status === 400 ? "binance_symbol_or_interval_unavailable" : "binance_ohlc_unavailable");
-  const rows = await response.json() as unknown;
-  if (!Array.isArray(rows)) throw new Error("invalid_binance_ohlc_payload");
-  return rows.map((row: any) => ({
-    time: Math.floor(Number(row?.[0]) / 1000),
-    open: Number(row?.[1]), high: Number(row?.[2]), low: Number(row?.[3]), close: Number(row?.[4]),
-    symbol, timeframe,
-  })).filter((bar: CleanBar, index: number) => Number(rows[index]?.[6]) < Date.now() && bar.time > 0 && [bar.open, bar.high, bar.low, bar.close].every(Number.isFinite) && bar.high >= Math.max(bar.open, bar.close, bar.low) && bar.low <= Math.min(bar.open, bar.close, bar.high)).sort((a: CleanBar,b: CleanBar)=>a.time-b.time);
+  // Match QDOM's proven public-data path: query standard Futures klines directly.
+  // Do not gate OHLC behind exchangeInfo; metadata can fail independently of market data.
+  const urls = [
+    "https://fapi.binance.com/fapi/v1/klines?" + new URLSearchParams({ symbol, interval, limit: "300" }).toString(),
+    "https://fapi.binance.com/fapi/v1/continuousKlines?" + new URLSearchParams({ pair: symbol, contractType: "TRADIFI_PERPETUAL", interval, limit: "300" }).toString(),
+  ];
+  let lastError = "binance_ohlc_unavailable";
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+        next: { revalidate: 15 },
+      });
+      if (!response.ok) {
+        lastError = response.status === 400 ? "binance_symbol_or_interval_unavailable" : "binance_ohlc_unavailable";
+        continue;
+      }
+      const rows = await response.json() as unknown;
+      if (!Array.isArray(rows) || rows.length === 0) { lastError = "invalid_binance_ohlc_payload"; continue; }
+      const bars = rows.map((row: any) => ({
+        time: Math.floor(Number(row?.[0]) / 1000),
+        open: Number(row?.[1]), high: Number(row?.[2]), low: Number(row?.[3]), close: Number(row?.[4]),
+        symbol, timeframe,
+      })).filter((bar: CleanBar, index: number) => Number(rows[index]?.[6]) < Date.now() && bar.time > 0 && [bar.open, bar.high, bar.low, bar.close].every(Number.isFinite) && bar.high >= Math.max(bar.open, bar.close, bar.low) && bar.low <= Math.min(bar.open, bar.close, bar.high)).sort((a: CleanBar,b: CleanBar)=>a.time-b.time);
+      if (bars.length) return bars;
+      lastError = "invalid_binance_ohlc_payload";
+    } catch { lastError = "binance_ohlc_unavailable"; }
+  }
+  throw new Error(lastError);
 }
 async function getBinancePayload(symbol: string, timeframe: string) {
-  const exchangeResponse = await fetch("https://fapi.binance.com/fapi/v1/exchangeInfo", {
-    headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(10000),
-    next: { revalidate: 60 },
-  });
-  if (!exchangeResponse.ok) throw new Error("binance_contract_status_unavailable");
-  const exchangeInfo = await exchangeResponse.json() as { symbols?: Array<{ symbol: string; status: string; contractType: string; quoteAsset: string }> };
-  const contract = exchangeInfo.symbols?.find(item => item.symbol === symbol && item.status === "TRADING" && item.contractType === "TRADIFI_PERPETUAL" && item.quoteAsset === "USDT");
-  if (!contract) throw new Error("binance_tradfi_contract_not_trading");
   const frames = Array.from(new Set([timeframe, ...MTF_FRAMES]));
   const results = await Promise.all(frames.map(async tf => [tf, await getBinanceBars(symbol, tf)] as const));
   const byFrame = Object.fromEntries(results);
