@@ -41,6 +41,7 @@ async function getBinanceBars(symbol: string, timeframe: string): Promise<CleanB
   const params = new URLSearchParams({ symbol, interval, limit: "300" });
   const response = await fetch("https://fapi.binance.com/fapi/v1/klines?" + params.toString(), {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(10000),
     next: { revalidate: 15 },
   });
   if (!response.ok) throw new Error(response.status === 400 ? "binance_symbol_or_interval_unavailable" : "binance_ohlc_unavailable");
@@ -55,6 +56,7 @@ async function getBinanceBars(symbol: string, timeframe: string): Promise<CleanB
 async function getBinancePayload(symbol: string, timeframe: string) {
   const exchangeResponse = await fetch("https://fapi.binance.com/fapi/v1/exchangeInfo", {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(10000),
     next: { revalidate: 60 },
   });
   if (!exchangeResponse.ok) throw new Error("binance_contract_status_unavailable");
@@ -67,7 +69,7 @@ async function getBinancePayload(symbol: string, timeframe: string) {
   return {
     bars: byFrame[timeframe] ?? [],
     mtf: Object.fromEntries(MTF_FRAMES.map(tf => [tf, mtfSummary(byFrame[tf] ?? [])])),
-    status: "live",
+    status: (byFrame[timeframe] ?? []).length > 0 ? "live" : "offline",
     account: null,
     receivedAt: Date.now(),
     available: (byFrame[timeframe] ?? []).length > 0,
