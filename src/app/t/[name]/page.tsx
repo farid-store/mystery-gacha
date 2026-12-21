@@ -1,6 +1,7 @@
 import { TerminalFrame } from "@/components/TerminalFrame";
 import TerminalChartWorkspace from "@/components/TerminalChartWorkspace";
 import AccountDashboard from "@/components/AccountDashboard";
+import MarketAnalysisWorkspace from "@/components/MarketAnalysisWorkspace";
 import { requireTradingToolAccess } from "@/lib/server/trading-tool-access";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,11 @@ export default async function TradingToolPage({ params }: { params: Promise<{ na
   if (name === "terminal-chart") {
     await requireTradingToolAccess(name);
     return <TerminalChartWorkspace />;
+  }
+
+  if (name === "market-analysis") {
+    await requireTradingToolAccess(name);
+    return <MarketAnalysisWorkspace />;
   }
 
   if (name === "account-dashboard") {
