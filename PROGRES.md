@@ -244,7 +244,7 @@ Commit lanjutan:
 - Kalkulasi tanpa API options berbayar/key: mengambil Binance USDⓈ-M market depth QQQUSDT, aggregated trades, ticker reference, dan candle 1 menit.
 - Harga dikelompokkan ke bucket dinamis (0,05% dari harga referensi; minimum 0,01). Skor relatif 0–100 menggabungkan order-book depth 35%, aggressive trade flow 30%, traded-volume profile 20%, dan reaksi candle 15%.
 - Buy-side candidates diberi label Estimated Put/Buy Wall; sell-side candidates Estimated Call/Sell Wall. Maksimum lima level per sisi ditampilkan menurut skor relatif.
-- UI menampilkan harga, skor, notional depth/trade, jumlah transaksi, level depth, ukuran bucket, dan timestamp snapshot. Hanya aktif pada sumber Binance dan instrumen QQQUSDT; mode MT5 dan instrumen lain tidak berubah.
+- UI menampilkan harga, skor, notional depth/trade, jumlah transaksi, level depth, ukuran bucket, dan timestamp snapshot. Level teratas yang berada dalam rentang chart digambar sebagai garis put-wall proxy (hijau) dan call-wall proxy (merah). Hanya aktif pada sumber Binance dan instrumen QQQUSDT; mode MT5 dan instrumen lain tidak berubah.
 - Label menjelaskan bahwa model adalah synthetic liquidity, bukan options Open Interest/Gamma Exposure, bukan identifikasi whale, dan tidak menjamin level akan bertahan. Order book hanya snapshot dan dapat berubah/dibatalkan.
 - Data diambil dari endpoint publik Binance tanpa API key. UI refresh 60 detik; fetch memakai revalidation 15 detik. Tidak memakai cron atau scheduler.
 - Build, TypeScript, endpoint runtime, validasi QQQUSDT TradFi perpetual depth/aggTrades availability, dan browser test belum dijalankan. Jika Binance tidak menyediakan salah satu endpoint untuk kontrak ini, panel akan menampilkan unavailable tanpa membuat data pengganti.
