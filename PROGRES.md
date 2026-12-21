@@ -285,3 +285,14 @@ Commit lanjutan:
 - Skeleton menggunakan placeholder berukuran mendekati struktur dashboard/chart, bukan spinner layar kosong. Aksesibilitas `aria-busy`/status dan preferensi reduced-motion diperhatikan.
 - Tidak mengubah API, kalkulasi trading, webhook, sumber data, atau repo `farid-store/funded-journey`.
 - Belum ada build, browser navigation test, atau verifikasi runtime; deployment Vercel juga belum dikonfirmasi.
+
+
+### Market Analyst — QDOM chart data-fetch parity (22 Desember 2026)
+- Market Analyst OHLC now follows QDOM's public chart-data retrieval order: Binance USDⓈ-M Futures `/fapi/v1/klines` first, then Binance Spot `/api/v3/klines`, then the public `data-api.binance.vision` mirror.
+- Removed the separate `continuousKlines` fallback from this chart path; no UI, layout, styling, or QDOM components were copied.
+- Kline parsing keeps valid returned candles in chronological order, including the current in-progress candle, matching QDOM's chart feed behavior.
+- The selected timeframe remains mandatory; auxiliary MTF timeframe failures do not prevent the selected chart from loading.
+- Source label now identifies the Futures → Spot fallback policy accurately. No paid API/key, cron, or changes to `farid-store/funded-journey`.
+- Build, endpoint runtime, and browser validation remain pending; previous Vercel build-rate-limit status means deployment is not yet confirmed.
+
+| 2026-12-22 | Market Analysis | Samakan metode pengambilan OHLC chart dengan QDOM tanpa mengambil UI/UX | `a249b02` + follow-up source-label commit | Source committed; deployment/runtime validation pending |
