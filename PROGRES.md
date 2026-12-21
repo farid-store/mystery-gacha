@@ -314,11 +314,11 @@ Workspace: `src/components/BacktestLabWorkspace.tsx` + scoped stylesheet `Backte
 - [ ] Belum ada multi-session manager (buat/rename/duplikasi beberapa backtest terpisah); saat ini satu sesi default per akun.
 | Fitur Backtest Lab | Status | Catatan |
 |---|---|---|
-| Firestore cloud save/restore | Selesai (source) | Menggunakan sesi login Golden Break yang sama; data terisolasi per UID server-side. |
-| Pending orders dan multi-position | Belum | Belum diimplementasikan; posisi aktif masih single-position. |
-| Drawing dan indikator chart | Belum | Chart saat ini candlestick dasar; belum ada drawing/indikator overlay. |
-| Prop firm rule engine | Belum | Belum ada enforcement daily loss, max drawdown, profit target, atau trade limit. |
-| Build dan pengujian desktop/mobile | Belum | Menunggu Vercel build slot dan pengujian runtime. |
+| Firestore cloud save/restore | Selesai (source) | Menggunakan sesi login Golden Break yang sama; data terisolasi per UID server-side. State posisi, pending order, chart studies, dan rule settings ikut disimpan. |
+| Pending orders dan multi-position | Source selesai | Multi posisi aktif bersamaan; market, limit, dan stop orders; pending order dapat dibatalkan; replay memproses setiap candle termasuk saat step +10. |
+| Drawing dan indikator chart | Source selesai | SMA 20/50 dan horizontal price levels manual dengan label, tampil di chart dan tersimpan pada sesi. |
+| Prop firm rule engine | Source selesai (guardrail) | Blokir order baru saat daily closed-P/L loss limit, max closed-equity drawdown, profit target, atau max closed trades/day tercapai. Belum meniru semua variasi aturan firm (equity intraday, trailing drawdown, reset timezone, floating loss, news/weekend rules). |
+| Build dan pengujian desktop/mobile | Menunggu CI/browser | Workflow GitHub Actions ditambahkan untuk TypeScript dan Next.js production build. Pengujian browser desktop/mobile belum dilakukan; deployment tidak diklaim. |
 
 
 - [ ] Belum ada pengujian build/TypeScript, browser desktop/mobile, akurasi eksekusi terhadap tick/intrabar, dan production deployment. Candle OHLC saja tidak mengungkap urutan tick di dalam candle; asumsi SL-first menghindari hasil optimistis saat kedua level tersentuh.
@@ -340,3 +340,15 @@ Workspace: `src/components/BacktestLabWorkspace.tsx` + scoped stylesheet `Backte
 
 ### Cloud identity and ownership
 Backtest Lab does not create a separate login. It reuses the existing Golden Break Firebase Auth session. The browser sends its Firebase ID token; API routes verify it through `requireUser`, derive `user.uid` on the server, and only access that UID's `users/{uid}/backtestLabSessions` subcollection. Client-supplied UID is ignored/not accepted. Each member can only read, write, and delete their own Backtest Lab session through the authenticated API.
+
+### Backtest Lab — multi-position, pending orders, chart studies & rule guardrails (22 Desember 2026)
+- Menambahkan dukungan beberapa posisi aktif pada waktu bersamaan; masing-masing posisi memiliki ID, side, entry, SL, TP, dan lot sendiri, serta dapat ditutup manual secara terpisah.
+- Menambahkan pending LIMIT dan STOP untuk BUY/SELL. Pending dapat dibatalkan dan akan aktif saat rentang candle menyentuh level entry. Simulasi mengevaluasi seluruh candle yang dilewati, termasuk saat replay melompat +10 candle; jika SL dan TP sama-sama tersentuh pada candle yang sama, SL-first tetap dipakai.
+- Chart menampilkan SMA 20 dan SMA 50 yang dapat diaktif/nonaktifkan, serta horizontal price level manual dengan label dan remove action.
+- Menambahkan prop firm guardrails yang dapat dikonfigurasi: daily closed-P/L loss limit, max drawdown, profit target, dan maksimum trade tertutup per hari. Order baru diblokir ketika salah satu batas terpicu.
+- Semua posisi aktif, pending orders, drawings, indikator, dan rule settings dimasukkan ke local autosave dan cloud session Firestore menggunakan sesi Golden Break yang sama.
+- Batasan: daily loss saat ini berdasarkan trade tertutup pada tanggal WIB aktif; drawdown berdasarkan equity dari trade tertutup. Floating loss, equity intraday, trailing drawdown, reset day timezone khusus tiap firm, serta aturan news/weekend belum disimulasikan.
+- Workflow .github/workflows/backtest-lab-validation.yml ditambahkan untuk npm install, npx tsc --noEmit, dan npm run build. Hasil CI dan browser desktop/mobile masih menunggu; source commit bukan bukti build atau deployment sukses.
+- Tidak ada perubahan pada repository farid-store/funded-journey.
+
+| 2026-12-22 | Backtest Lab | Multi-position, LIMIT/STOP pending orders, SMA 20/50, horizontal drawings, prop firm guardrails, CI workflow | f070831, feac406, c78b444, e5ec6b2, eb6fe70 | Source committed; CI/browser/deployment validation pending |
