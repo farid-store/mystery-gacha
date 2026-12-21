@@ -268,3 +268,11 @@ Commit lanjutan:
 - Build, TypeScript, Binance endpoint runtime, Firestore transaction, dan browser test belum dijalankan; Vercel sebelumnya terkena build rate limit.
 
 | 2026-12-22 | Market Analysis | Tambah deteksi liquidity withdrawal, status wall, dan kandidat absorption QQQ | `7aef81c`, `926c06b` | Source commit; build/runtime/browser validation pending |
+
+
+## 2026-12-22 — Binance OHLC compatibility fix
+- Market Analysis no longer blocks candle retrieval on `/fapi/v1/exchangeInfo` or strict `TRADIFI_PERPETUAL` metadata matching. This removes the `binance_contract_status_unavailable` failure mode when metadata is unreachable while market-data endpoints remain available.
+- OHLC now follows the same direct public Futures kline path used by QDOM: `/fapi/v1/klines?symbol=...&interval=...`, with `continuousKlines` as fallback.
+- QQQ wall candle-reaction input now uses the same standard Futures `klines` endpoint; order-book and aggTrades inputs are unchanged.
+- No paid API, API key, cron, or funded-journey repository changes.
+- Runtime/build verification still required after deployment; Binance endpoint availability can vary by instrument and market session.
