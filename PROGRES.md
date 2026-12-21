@@ -321,5 +321,7 @@ Workspace: `src/components/BacktestLabWorkspace.tsx` + scoped stylesheet `Backte
 - `4ee3b25` — wire protected `/t/backtest-lab` route.
 - `451c38d` — register Backtest Lab in trading tools.
 - `5062c05` — use supported module icon.
+- `fa68d09` — normalize dotted MT5 date values and preserve same-candle SL-first explanation.
+- `d6ef9cb` — align currently registered tools with the documented roadmap order.
 
 | 2026-12-22 | Backtest Lab | Standalone CSV-driven replay workspace, execution ticket, core stats/equity and local autosave | `e48688f`, `c263801`, `4ee3b25`, `451c38d`, `5062c05` | Source committed; build, browser, data-accuracy and deployment validation pending |
