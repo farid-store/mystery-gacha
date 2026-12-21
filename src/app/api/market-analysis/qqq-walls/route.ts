@@ -79,7 +79,7 @@ export async function GET() {
     };
     const candidates = Array.from(levels.entries()).map(([price,v]) => ({ price, v }));
     const build = (side: "buy" | "sell") => candidates
-      .filter(({price,v}) => side === "buy" ? price < spot && (v.bidDepth > 0 || v.buyTrades > 0) : price > spot && (v.askDepth > 0 || v.sellTrades > 0))
+      .filter(({price,v}) => side === "buy" ? price < spot && (v.bidDepth > 0 || v.sellTrades > 0) : price > spot && (v.askDepth > 0 || v.buyTrades > 0))
       .map(({price,v}) => ({ price, score: score(v,side), depthNotional: side === "buy" ? v.bidDepth : v.askDepth, tradeNotional: side === "buy" ? v.sellTrades : v.buyTrades, reactionCount: side === "buy" ? v.buyReaction : v.sellReaction, persistence: side === "buy" ? v.bidPersistence : v.askPersistence }))
       .filter(row => row.score >= 18).sort((a,b) => b.score - a.score).slice(0,5)
       .sort((a,b) => side === "buy" ? b.price - a.price : a.price - b.price);
