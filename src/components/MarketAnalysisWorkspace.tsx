@@ -62,7 +62,7 @@ export default function MarketAnalysisWorkspace() {
       } finally { if (active) setLoadingBars(false); }
     };
     void load();
-    timer = setInterval(load, 30_000);
+    timer = setInterval(load, 60_000);
     return () => { active = false; if (timer) clearInterval(timer); };
   }, [symbol, timeframe]);
 
