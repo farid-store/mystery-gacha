@@ -232,3 +232,6 @@ Commit lanjutan:
 - OHLC Binance diambil dari endpoint publik USDⓈ-M Futures klines tanpa API key. Respons exchangeInfo di-cache 60 detik dan klines 15 detik; UI tetap refresh 60 detik. Tidak menambah cron, scheduler, atau mengubah repo `funded-journey`.
 - Status feed dan label sumber mengikuti sumber terpilih. Kegagalan Binance ditampilkan sebagai error, tanpa fallback diam-diam ke MT5.
 - Build, typecheck, browser, API runtime, serta validasi simbol/timeframe pada deployment masih perlu diuji.
+
+- Hardening lanjutan: request Binance memiliki timeout 10 detik; status feed menjadi offline jika respons candle kosong; UI membedakan label market feed Binance dari akun MT5; teks heartbeat diganti menjadi data update agar tidak menyesatkan saat memakai Binance. JSX literal newline yang sempat tersisip juga sudah dibersihkan.
+- Verifikasi kode melalui pembacaan ulang file: source selector, mapping QQQUSDT/XAUUSDT, candle-only-closed filter, MTF selected source, dan label chart ditemukan pada `main`. Belum ada GitHub Actions workflow run untuk commit ini; build Next.js/TypeScript dan browser runtime tetap belum teruji.
