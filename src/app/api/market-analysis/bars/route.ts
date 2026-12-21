@@ -71,15 +71,30 @@ async function getBinanceBars(symbol: string, timeframe: string): Promise<CleanB
 }
 async function getBinancePayload(symbol: string, timeframe: string) {
   const frames = Array.from(new Set([timeframe, ...MTF_FRAMES]));
-  const results = await Promise.all(frames.map(async tf => [tf, await getBinanceBars(symbol, tf)] as const));
-  const byFrame = Object.fromEntries(results);
+  // A failure on an auxiliary timeframe must not take down the selected chart.
+  // Only the timeframe explicitly requested by the user is mandatory.
+  const settled = await Promise.allSettled(frames.map(tf => getBinanceBars(symbol, tf)));
+  const byFrame: Record<string, CleanBar[]> = {};
+  let requestedError: unknown = null;
+  settled.forEach((result, index) => {
+    const tf = frames[index];
+    if (result.status === "fulfilled") byFrame[tf] = result.value;
+    else {
+      byFrame[tf] = [];
+      if (tf === timeframe) requestedError = result.reason;
+      console.warn("[Market Analysis] Binance auxiliary timeframe unavailable:", { symbol, timeframe: tf, error: result.reason });
+    }
+  });
+  if (requestedError) throw requestedError;
+  const selectedBars = byFrame[timeframe] ?? [];
+  if (!selectedBars.length) throw new Error("binance_ohlc_unavailable");
   return {
-    bars: byFrame[timeframe] ?? [],
+    bars: selectedBars,
     mtf: Object.fromEntries(MTF_FRAMES.map(tf => [tf, mtfSummary(byFrame[tf] ?? [])])),
-    status: (byFrame[timeframe] ?? []).length > 0 ? "live" : "offline",
+    status: "live",
     account: null,
     receivedAt: Date.now(),
-    available: (byFrame[timeframe] ?? []).length > 0,
+    available: true,
     requested: { symbol, timeframe },
     source: "binance-usdm-perpetual",
     sourceLabel: "Binance USDⓈ-M TradFi Perpetual",
