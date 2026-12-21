@@ -34,9 +34,9 @@ export async function GET() {
     const spot = finite(priceData?.price);
     if (!(spot > 0) || !Array.isArray(depth.bids) || !Array.isArray(depth.asks) || !Array.isArray(trades) || !Array.isArray(candles)) throw new Error("invalid_binance_qqq_liquidity_payload");
     const bucketSize = 0.25; // Fixed price bucket keeps snapshot keys stable across small spot moves.
-    type Aggregate = { bidDepth: number; askDepth: number; buyTrades: number; sellTrades: number; volume: number; buyReaction: number; sellReaction: number; bidPersistence: number; askPersistence: number };
+    type Aggregate = { bidDepth: number; askDepth: number; buyTrades: number; sellTrades: number; volume: number; buyReaction: number; sellReaction: number; bidPersistence: number; askPersistence: number; bidDepthChangePct: number | null; askDepthChangePct: number | null };
     const levels = new Map<number, Aggregate>();
-    const get = (p: number) => { const key = bucket(p, bucketSize); if (!levels.has(key)) levels.set(key, { bidDepth: 0, askDepth: 0, buyTrades: 0, sellTrades: 0, volume: 0, buyReaction: 0, sellReaction: 0, bidPersistence: 0, askPersistence: 0 }); return levels.get(key)!; };
+    const get = (p: number) => { const key = bucket(p, bucketSize); if (!levels.has(key)) levels.set(key, { bidDepth: 0, askDepth: 0, buyTrades: 0, sellTrades: 0, volume: 0, buyReaction: 0, sellReaction: 0, bidPersistence: 0, askPersistence: 0, bidDepthChangePct: null, askDepthChangePct: null }); return levels.get(key)!; };
     for (const [p,q] of depth.bids) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) get(price).bidDepth += price * qty; }
     for (const [p,q] of depth.asks) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) get(price).askDepth += price * qty; }
     for (const trade of trades) { const p = finite(trade.p), notional = p * finite(trade.q); if (!(p > 0 && notional > 0)) continue; const level = get(p); level.volume += notional; if (trade.m) level.sellTrades += notional; else level.buyTrades += notional; }
@@ -68,15 +68,21 @@ export async function GET() {
       const priorValues = persisted.priorSnapshots.map(snapshot => finite(snapshot[side]?.[key])).filter(value => value > 0);
       if (!priorValues.length) return 0;
       const stability = priorValues.reduce((sum, prior) => sum + Math.min(prior, currentNotional) / Math.max(prior, currentNotional), 0) / priorValues.length;
-      return Math.min(1, (priorValues.length / persisted.priorSnapshots.length) * stability);
+      return Math.min(1, ((priorValues.length + 1) / (persisted.priorSnapshots.length + 1)) * stability);
     };
     for (const [key, notional] of Object.entries(currentDepth.bids)) {
       const levelPrice = Number(key) * bucketSize;
-      get(levelPrice).bidPersistence = persistenceFor("bids", key, notional);
+      const prior = persisted.priorSnapshots.length ? finite(persisted.priorSnapshots[persisted.priorSnapshots.length - 1].bids?.[key]) : 0;
+      const level = get(levelPrice);
+      level.bidPersistence = persistenceFor("bids", key, notional);
+      level.bidDepthChangePct = prior > 0 ? Math.round(((notional - prior) / prior) * 100) : null;
     }
     for (const [key, notional] of Object.entries(currentDepth.asks)) {
       const levelPrice = Number(key) * bucketSize;
-      get(levelPrice).askPersistence = persistenceFor("asks", key, notional);
+      const prior = persisted.priorSnapshots.length ? finite(persisted.priorSnapshots[persisted.priorSnapshots.length - 1].asks?.[key]) : 0;
+      const level = get(levelPrice);
+      level.askPersistence = persistenceFor("asks", key, notional);
+      level.askDepthChangePct = prior > 0 ? Math.round(((notional - prior) / prior) * 100) : null;
     }
 
     for (const candle of candles) {
@@ -103,7 +109,7 @@ export async function GET() {
     const candidates = Array.from(levels.entries()).map(([price,v]) => ({ price, v }));
     const build = (side: "buy" | "sell") => candidates
       .filter(({price,v}) => side === "buy" ? price < spot && (v.bidDepth > 0 || v.sellTrades > 0) : price > spot && (v.askDepth > 0 || v.buyTrades > 0))
-      .map(({price,v}) => ({ price, score: score(v,side), depthNotional: side === "buy" ? v.bidDepth : v.askDepth, tradeNotional: side === "buy" ? v.sellTrades : v.buyTrades, reactionCount: side === "buy" ? v.buyReaction : v.sellReaction, persistence: side === "buy" ? v.bidPersistence : v.askPersistence }))
+      .map(({price,v}) => ({ price, score: score(v,side), depthNotional: side === "buy" ? v.bidDepth : v.askDepth, tradeNotional: side === "buy" ? v.sellTrades : v.buyTrades, reactionCount: side === "buy" ? v.buyReaction : v.sellReaction, persistence: side === "buy" ? v.bidPersistence : v.askPersistence, depthChangePct: side === "buy" ? v.bidDepthChangePct : v.askDepthChangePct }))
       .filter(row => row.score >= 18).sort((a,b) => b.score - a.score).slice(0,5)
       .sort((a,b) => side === "buy" ? b.price - a.price : a.price - b.price);
     const latestTradeAt = trades.reduce((latest, trade) => Math.max(latest, finite(trade.T)), 0);
