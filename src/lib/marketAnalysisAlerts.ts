@@ -79,7 +79,7 @@ export async function dispatchMarketAnalysisAlerts(payload: RealtimeSignalsPaylo
       category: "market_analysis",
       title: `Liquidity Sweep · ${event.symbol}`,
       body: `${directionLabel} sweep pada ${event.timeframe}. Level ${event.level}; candle close ${event.close}. Ini informasi struktur pasar, bukan sinyal entry.`,
-      deepLink: "/dashboard/trading-tools/market-analysis",
+      deepLink: "/terminal",
     });
     await ref.set({ status: "dispatched", dispatchedAt: new Date().toISOString() }, { merge: true });
     dispatched += 1;
