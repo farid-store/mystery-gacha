@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 type Bar = { time: number; open: number; high: number; low: number; close: number; symbol: string; timeframe: string };
 type FeedState = "loading" | "live" | "stale" | "offline" | "error";
 type MtfRow = { direction: "bullish" | "bearish" | "neutral" | "insufficient"; sample: number; last: number | null; mean?: number; changePct: number | null };
-type MarketPayload = { bars?: Bar[]; mtf?: Record<string, MtfRow>; status?: FeedState; receivedAt?: number | null; account?: { label?: string } | null; error?: string };
+type MarketPayload = { bars?: Bar[]; mtf?: Record<string, MtfRow>; status?: FeedState; receivedAt?: number | null; account?: { label?: string } | null; error?: string; source?: string; sourceLabel?: string };
 
 const TF_LIST = ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1"];
 const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 5 });
@@ -21,11 +21,11 @@ function CandleChart({ bars }: { bars: Bar[] }) {
   const last = visible[visible.length - 1];
   return <div className="ma-chart-wrap">
     <div className="ma-chart-meta"><span>{visible.length} candles · {timeFmt(visible[0].time)} — {timeFmt(last.time)} WIB</span><strong className={last.close >= last.open ? "up" : "down"}>{fmt(last.close)}</strong></div>
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Grafik candlestick OHLC dari feed MT5 Admin">
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Grafik candlestick OHLC dari {sourceLabel}">
       {[0,1,2,3,4].map(i => { const yy = pad.top + i * (height-pad.top-pad.bottom)/4; const value = hi - i*span/4; return <g key={i}><line x1={pad.left} x2={width-pad.right+4} y1={yy} y2={yy} stroke="#263448" strokeDasharray="3 5"/><text x={width-pad.right+9} y={yy+4} fill="#8e9bad" fontSize="10">{fmt(value)}</text></g>; })}
       {visible.map((b,i) => { const x=pad.left+i*step+step/2, up=b.close>=b.open, top=y(Math.max(b.open,b.close)), bottom=y(Math.min(b.open,b.close)); return <g key={b.time}><line x1={x} x2={x} y1={y(b.high)} y2={y(b.low)} stroke={up?"#49c99a":"#df747d"} strokeWidth="1.2"/><rect x={x-bodyW/2} y={top} width={bodyW} height={Math.max(1.5,bottom-top)} fill={up?"#49c99a":"#df747d"} rx=".5"/></g>; })}
     </svg>
-    <div className="ma-chart-legend"><span><i className="bull"/> Bullish</span><span><i className="bear"/> Bearish</span><span>Source: Admin MT5 marketBars</span></div>
+    <div className="ma-chart-legend"><span><i className="bull"/> Bullish</span><span><i className="bear"/> Bearish</span><span>Source: {sourceLabel}</span></div>
   </div>;
 }
 
@@ -34,6 +34,8 @@ export default function MarketAnalysisWorkspace() {
   const [updatedAt, setUpdatedAt] = useState(0);
   const [accountLabel, setAccountLabel] = useState("—");
   const [symbol, setSymbol] = useState("XAUUSD");
+  const [source, setSource] = useState<"mt5" | "binance">("mt5");
+  const [sourceLabel, setSourceLabel] = useState("Admin MT5 · marketBars");
   const [timeframe, setTimeframe] = useState("M15");
   const [bars, setBars] = useState<Bar[]>([]);
   const [mtf, setMtf] = useState<Record<string, MtfRow>>({});
@@ -46,7 +48,7 @@ export default function MarketAnalysisWorkspace() {
     const load = async () => {
       setLoadingBars(true);
       try {
-        const query = new URLSearchParams({ symbol, timeframe });
+        const query = new URLSearchParams({ symbol, timeframe, source });
         const response = await fetch("/api/market-analysis/bars?" + query.toString(), { cache: "no-store" });
         const data = await response.json() as MarketPayload;
         if (!response.ok) throw new Error(data.error || "Market feed unavailable");
@@ -55,7 +57,8 @@ export default function MarketAnalysisWorkspace() {
         setMtf(data.mtf && typeof data.mtf === "object" ? data.mtf : {});
         setState(data.status || "offline");
         setUpdatedAt(data.receivedAt || 0);
-        setAccountLabel(data.account?.label || "Admin MT5");
+        setAccountLabel(data.account?.label || (source === "binance" ? "Public Binance Futures feed" : "Admin MT5"));
+        setSourceLabel(data.sourceLabel || (source === "binance" ? "Binance USDⓈ-M Perpetual" : "Admin MT5 · marketBars"));
         setError("");
       } catch (e) {
         if (active) { setState("error"); setError(e instanceof Error ? e.message : "Source unavailable"); }
@@ -64,7 +67,7 @@ export default function MarketAnalysisWorkspace() {
     void load();
     timer = setInterval(load, 60_000);
     return () => { active = false; if (timer) clearInterval(timer); };
-  }, [symbol, timeframe]);
+  }, [symbol, timeframe, source]);
 
   const analysis = useMemo(() => {
     if (bars.length < 10) return null;
@@ -115,22 +118,22 @@ export default function MarketAnalysisWorkspace() {
     return { high, low, last, mean, direction, localHigh, localLow, fib, lastPivotHigh, lastPivotLow, priorPivotHigh, priorPivotLow, breakState, structureTrend, equalHighs, equalLows, tolerance, sweptHigh, sweptLow, highPool, lowPool, midpoint, premiumDiscount };
   }, [bars]);
 
-  const feedLabel = ({ loading: "CONNECTING", live: "ADMIN MT5 LIVE", stale: "DATA DELAYED", offline: "MT5 OFFLINE", error: "SOURCE UNAVAILABLE" } as Record<FeedState,string>)[state];
+  const feedLabel = source === "binance" ? ({ loading: "CONNECTING", live: "BINANCE FUTURES LIVE", stale: "DATA DELAYED", offline: "BINANCE OFFLINE", error: "SOURCE UNAVAILABLE" } as Record<FeedState,string>)[state] : ({ loading: "CONNECTING", live: "ADMIN MT5 LIVE", stale: "DATA DELAYED", offline: "MT5 OFFLINE", error: "SOURCE UNAVAILABLE" } as Record<FeedState,string>)[state];
 
   return (
     <main className="ma-shell">
-      <header className="ma-head"><div><div className="ma-eyebrow">GOLDEN BREAK CAPITAL / INTELLIGENCE</div><h1>Market Analysis</h1><p>Market structure and price context from the shared Admin MT5 candle feed.</p></div><div className={"ma-status "+state}><i/>{feedLabel}</div></header>
+      <header className="ma-head"><div><div className="ma-eyebrow">GOLDEN BREAK CAPITAL / INTELLIGENCE</div><h1>Market Analysis</h1><p>Market structure and price context from Admin MT5 or Binance USDⓈ-M perpetual OHLC.</p></div><div className={"ma-status "+state}><i/>{feedLabel}</div></header>
       <section className="ma-toolbar">
-        <label>INSTRUMENT<select value={symbol} onChange={e=>setSymbol(e.target.value)}><option>XAUUSD</option><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>US100</option><option>BTCUSD</option></select></label>
+        <label>DATA SOURCE<select value={source} onChange={e=>{setSource(e.target.value as "mt5"|"binance");setSymbol("XAUUSD");}}><option value="mt5">Admin MT5</option><option value="binance">Binance Futures</option></select></label>\n        <label>INSTRUMENT<select value={symbol} onChange={e=>setSymbol(e.target.value)}>{(source==="binance"?["XAUUSD","QQQUSD"]:["XAUUSD","EURUSD","GBPUSD","USDJPY","US100","BTCUSD"]).map(x=><option key={x} value={x}>{source==="binance"?(x==="XAUUSD"?"XAUUSDT":"QQQUSDT"):x}</option>)}</select></label>
         <label>TIMEFRAME<select value={timeframe} onChange={e=>setTimeframe(e.target.value)}>{TF_LIST.map(x=><option key={x}>{x}</option>)}</select></label>
-        <div className="ma-source"><span>DATA SOURCE</span><strong>Admin MT5 · marketBars</strong></div>
+        <div className="ma-source"><span>DATA SOURCE</span><strong>{sourceLabel}</strong></div>
         <div className="ma-source"><span>SELECTED ACCOUNT</span><strong>{accountLabel}</strong></div>
         <div className="ma-source"><span>OHLC RECORDS</span><strong>{bars.length} bars {loadingBars?"· syncing":""}</strong></div>
       </section>
       <section className="ma-grid">
-        <article className="ma-panel ma-chart"><div className="ma-panel-head"><div><span className="ma-kicker">01 / PRICE ACTION</span><h2>{symbol} · {timeframe}</h2></div><span className="ma-tag">ADMIN MT5 OHLC</span></div><CandleChart bars={bars}/>{error?<p className="ma-error">{error}</p>:null}</article>
+        <article className="ma-panel ma-chart"><div className="ma-panel-head"><div><span className="ma-kicker">01 / PRICE ACTION</span><h2>{symbol} · {timeframe}</h2></div><span className="ma-tag">{source==="binance"?"BINANCE FUTURES OHLC":"ADMIN MT5 OHLC"}</span></div><CandleChart bars={bars}/>{error?<p className="ma-error">{error}</p>:null}</article>
         <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">02 / TREND CONTEXT</span><h2>{timeframe} Bias</h2></div></div>{analysis?<div className="ma-metrics"><div><span>Directional bias</span><b className={analysis.direction==="Bullish"?"up":analysis.direction==="Bearish"?"down":""}>{analysis.direction}</b></div><div><span>Last close</span><b>{fmt(analysis.last)}</b></div><div><span>20-bar mean</span><b>{fmt(analysis.mean)}</b></div><div><span>Sample</span><b>{Math.min(60,bars.length)} bars</b></div></div>:<div className="ma-empty compact"><h3>Insufficient candle history</h3><p>Minimal 10 candle untuk membaca bias awal.</p></div>}</article>
-        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">03 / MULTI-TIMEFRAME</span><h2>Trend Alignment</h2></div><span className="ma-tag">ADMIN MT5</span></div><div className="ma-mtf-list">{["M5","M15","M30","H1","H4","D1"].map(tf=>{const row=mtf[tf];const label=row?.direction==="bullish"?"Bullish":row?.direction==="bearish"?"Bearish":row?.direction==="neutral"?"Neutral":"Insufficient data";return <div className="ma-mtf-row" key={tf}><b>{tf}</b><span className={row?.direction==="bullish"?"up":row?.direction==="bearish"?"down":""}>{label}</span><small>{row?.last!=null?fmt(row.last):"—"}</small><small>{row?.changePct!=null?(row.changePct>0?"+":"")+row.changePct.toFixed(2)+"%":(row?.sample??0)+" / 20+ bars"}</small></div>})}</div><p className="ma-structure-note">Bias dihitung per timeframe dari close terakhir terhadap mean 20 candle. Setiap timeframe dibaca terpisah dari akun Admin yang sama; data kurang dari 20 candle tidak diberi arah.</p></article>
+        <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">03 / MULTI-TIMEFRAME</span><h2>Trend Alignment</h2></div><span className="ma-tag">{source==="binance"?"BINANCE FUTURES":"ADMIN MT5"}</span></div><div className="ma-mtf-list">{["M5","M15","M30","H1","H4","D1"].map(tf=>{const row=mtf[tf];const label=row?.direction==="bullish"?"Bullish":row?.direction==="bearish"?"Bearish":row?.direction==="neutral"?"Neutral":"Insufficient data";return <div className="ma-mtf-row" key={tf}><b>{tf}</b><span className={row?.direction==="bullish"?"up":row?.direction==="bearish"?"down":""}>{label}</span><small>{row?.last!=null?fmt(row.last):"—"}</small><small>{row?.changePct!=null?(row.changePct>0?"+":"")+row.changePct.toFixed(2)+"%":(row?.sample??0)+" / 20+ bars"}</small></div>})}</div><p className="ma-structure-note">Bias dihitung per timeframe dari close terakhir terhadap mean 20 candle. Setiap timeframe dibaca terpisah dari akun Admin yang sama; data kurang dari 20 candle tidak diberi arah.</p></article>
         <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">04 / LIQUIDITY RANGE</span><h2>Recent High / Low</h2></div></div>{analysis?<div className="ma-levels"><div><span>Recent swing high</span><b>{fmt(analysis.localHigh)}</b></div><div><span>Recent swing low</span><b>{fmt(analysis.localLow)}</b></div><div><span>Equal-high pool candidates</span><b>{analysis.equalHighs.length ? fmt(Math.max(...analysis.equalHighs.map((p:any)=>p.price)))+" · "+analysis.equalHighs.length+" pivots" : "Not detected"}</b></div><div><span>Equal-low pool candidates</span><b>{analysis.equalLows.length ? fmt(Math.min(...analysis.equalLows.map((p:any)=>p.price)))+" · "+analysis.equalLows.length+" pivots" : "Not detected"}</b></div><div><span>60-bar high / low</span><b>{fmt(analysis.high)} / {fmt(analysis.low)}</b></div><div><span>Range midpoint (EQ)</span><b>{fmt(analysis.midpoint)}</b></div><div><span>Current range zone</span><b className={analysis.premiumDiscount==="Premium"?"down":analysis.premiumDiscount==="Discount"?"up":""}>{analysis.premiumDiscount}</b></div><div><span>Liquidity sweep validation</span><b className={analysis.sweptHigh||analysis.sweptLow?"up":""}>{analysis.sweptHigh?"Buy-side sweep confirmed":analysis.sweptLow?"Sell-side sweep confirmed":"No confirmed sweep"}</b></div></div>:<div className="ma-empty compact"><h3>Not calculated</h3><p>Menunggu histori OHLC yang cukup.</p></div>}</article>
         <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">05 / MARKET STRUCTURE</span><h2>Structure Monitor</h2></div></div>{analysis?<div className="ma-levels"><div><span>Latest confirmed swing high</span><b>{analysis.lastPivotHigh?fmt(analysis.lastPivotHigh.price):"Insufficient pivots"}</b></div><div><span>Latest confirmed swing low</span><b>{analysis.lastPivotLow?fmt(analysis.lastPivotLow.price):"Insufficient pivots"}</b></div><div><span>Previous swing high</span><b>{analysis.priorPivotHigh?fmt(analysis.priorPivotHigh.price):"—"}</b></div><div><span>Previous swing low</span><b>{analysis.priorPivotLow?fmt(analysis.priorPivotLow.price):"—"}</b></div><div><span>Structure sequence</span><b className={analysis.structureTrend==="Bullish structure"?"up":analysis.structureTrend==="Bearish structure"?"down":""}>{analysis.structureTrend}</b></div><div><span>Close validation</span><b className={analysis.breakState.startsWith("Bullish")?"up":analysis.breakState.startsWith("Bearish")?"down":""}>{analysis.breakState}</b></div><p className="ma-structure-note">BOS/CHoCH memakai urutan dua swing high dan dua swing low yang telah terkonfirmasi. Break valid jika close candle terakhir melewati pivot terakhir. Equal-high/low sweep hanya dikonfirmasi jika wick menembus pool dan candle yang sama ditutup kembali di sisi dalam level.</p></div>:<div className="ma-empty compact"><h3>Awaiting OHLC</h3><p>Structure requires valid candle history.</p></div>}</article>
         <article className="ma-panel"><div className="ma-panel-head"><div><span className="ma-kicker">06 / FIBONACCI</span><h2>Range Retracement</h2></div></div>{analysis?<div className="ma-fib">{analysis.fib.map(x=><div key={x.level}><span>{x.level.toFixed(3)}</span><b>{fmt(x.price)}</b></div>)}</div>:<div className="ma-empty compact"><h3>Awaiting confirmed range</h3><p>Fibonacci is derived from the latest 60-bar high-low range.</p></div>}</article>
