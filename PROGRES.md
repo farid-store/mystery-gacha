@@ -215,3 +215,10 @@ Commit lanjutan:
 - Build, typecheck, Firestore transaction runtime, dan push delivery test tetap perlu dijalankan; Vercel sebelumnya terkena build rate limit.
 
 | 2026-12-22 | Notifications / Market Analysis | Tambah hasil delivery, retry untuk event gagal, dan isolasi error dari VIP | `6d45908`, `5036ac7`, `ac217fe`, `4c9e641`, `831c960` | Build/runtime/push belum diuji |
+
+### Market Analysis — Idempotent notification duplicate handling (22 Desember 2026)
+- Pemeriksaan duplicate ID pada broadcast inbox kini mengenali kode Firestore/Admin SDK dalam bentuk angka maupun string: `6`, `409`, `already-exists`, dan variasi underscore.
+- Error lain tetap dilempar ke penanganan kegagalan delivery; tidak disamakan sebagai duplicate. Ini mencegah retry event menganggap konflik ID sebagai kegagalan hanya karena format kode SDK berbeda.
+- Tidak mengubah payload FCM, penerima, token, atau alur webhook. Build dan runtime test masih perlu dijalankan.
+
+| 2026-12-22 | Notifications | Perkuat deteksi duplicate Firestore ID untuk retry broadcast idempotent | `237daa0` | Source commit; build/runtime/push belum diuji |
