@@ -133,7 +133,10 @@ Static source audit menemukan feed candle yang sebelumnya belum teridentifikasi:
 - Pivot swing terkonfirmasi ditambahkan dengan aturan 2 candle kiri + 2 candle kanan; level swing high/low terbaru dan sebelumnya ditampilkan.
 - Structure Monitor kini menandai close di atas/bawah pivot terkonfirmasi. Label BOS/CHoCH belum diberikan karena klasifikasi arah struktur sebelumnya belum divalidasi.
 - Liquidity Range kini mendeteksi kandidat equal-high/equal-low dari pivot berulang dengan toleransi berbasis range; ini hanya kandidat pool, bukan sinyal entry atau konfirmasi sweep.
-- MTF matrix penuh, klasifikasi BOS/CHoCH, validasi liquidity sweep, dan pengujian browser masih belum selesai.
+- Multi-Timeframe Trend Alignment kini membaca M5, M15, M30, H1, H4, dan D1 dari akun Admin dan simbol yang sama. Bias dihitung dari close terakhir vs mean 20 candle; minimal 20 candle per timeframe, selain itu status insufficient.
+- Query timeframe dipisah agar candle M1 tidak menyingkirkan candle H1/H4/D1 dari hasil terbatas. Pembacaan dibatasi 300 candle untuk timeframe chart terpilih dan 50 dokumen per timeframe MTF; refresh UI menjadi 60 detik untuk mengendalikan beban baca.
+- Catatan kompatibilitas: query MTF saat ini memakai field Firestore `timeframe`; jika EA hanya menulis alias `tf`, perlu penyesuaian query setelah diverifikasi dari dokumen aktual.
+- Klasifikasi BOS/CHoCH, validasi liquidity sweep, integrasi Level II, dan pengujian browser masih belum selesai.
 
 Commit lanjutan:
 - `1b80333816e857a93f64d1e9013367cabdc16cf5` — endpoint membaca Admin MT5 marketBars.
@@ -144,3 +147,6 @@ Commit lanjutan:
 
 
 | 2026-12-22 | Market Analysis | Pivot swing terkonfirmasi, close-break monitor, dan kandidat equal-high/equal-low liquidity pools | `5935b54` | Commit tersimpan; build/browser belum diuji |
+
+
+| 2026-12-22 | Market Analysis | MTF trend alignment M5–D1, query candle terpisah per timeframe, pembatasan read dan refresh | `bfb5eec`, `fdec21b`, `cc30d29`, `c8a9c71`, `60c5a68`, `1bea302`, `ae4d2b5` | Commit tersimpan; build/browser dan validasi skema dokumen aktual belum diuji |
