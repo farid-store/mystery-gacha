@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       const s = normalized(bar.symbol);
       return !!s && (s === symbol || (Math.min(s.length, symbol.length) >= 6 && (s.startsWith(symbol) || symbol.startsWith(s))));
     };
-    const snapshot = await barsRef.orderBy("time", "desc").limit(300).get();
+    const snapshot = await barsRef.where("timeframe", "==", timeframe).limit(300).get();
     const all = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as Row[];
     const bars = all.map(cleanBar).filter((bar): bar is NonNullable<ReturnType<typeof cleanBar>> => !!bar)
       .filter((bar) => symbolMatches(bar) && bar.timeframe === timeframe)
