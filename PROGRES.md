@@ -237,3 +237,17 @@ Commit lanjutan:
 - Verifikasi kode melalui pembacaan ulang file: source selector, mapping QQQUSDT/XAUUSDT, candle-only-closed filter, MTF selected source, dan label chart ditemukan pada `main`. Belum ada GitHub Actions workflow run untuk commit ini; build Next.js/TypeScript dan browser runtime tetap belum teruji.
 
 - Koreksi integrasi Binance setelah audit dokumentasi produk: XAUUSDT dan QQQUSDT termasuk TradFi perpetual (`TRADIFI_PERPETUAL`), bukan kontrak `PERPETUAL` crypto standar. Validasi exchangeInfo sekarang mensyaratkan `TRADIFI_PERPETUAL` berstatus TRADING dan quote USDT; OHLC diambil dari `/fapi/v1/continuousKlines` dengan `contractType=TRADIFI_PERPETUAL`. Ini menggantikan endpoint `/fapi/v1/klines` yang tidak tepat untuk kedua instrumen tersebut.
+
+
+### Market Analysis — QQQ Synthetic Liquidity Wall Estimator (22 Desember 2026)
+- Menambahkan endpoint internal /api/market-analysis/qqq-walls, dilindungi akses tool market-analysis.
+- Kalkulasi tanpa API options berbayar/key: mengambil Binance USDⓈ-M market depth QQQUSDT, aggregated trades, ticker reference, dan candle 1 menit.
+- Harga dikelompokkan ke bucket dinamis (0,05% dari harga referensi; minimum 0,01). Skor relatif 0–100 menggabungkan order-book depth 35%, aggressive trade flow 30%, traded-volume profile 20%, dan reaksi candle 15%.
+- Buy-side candidates diberi label Estimated Put/Buy Wall; sell-side candidates Estimated Call/Sell Wall. Maksimum lima level per sisi ditampilkan menurut skor relatif.
+- UI menampilkan harga, skor, notional depth/trade, jumlah transaksi, level depth, ukuran bucket, dan timestamp snapshot. Hanya aktif pada sumber Binance dan instrumen QQQUSDT; mode MT5 dan instrumen lain tidak berubah.
+- Label menjelaskan bahwa model adalah synthetic liquidity, bukan options Open Interest/Gamma Exposure, bukan identifikasi whale, dan tidak menjamin level akan bertahan. Order book hanya snapshot dan dapat berubah/dibatalkan.
+- Data diambil dari endpoint publik Binance tanpa API key. UI refresh 60 detik; fetch memakai revalidation 15 detik. Tidak memakai cron atau scheduler.
+- Build, TypeScript, endpoint runtime, validasi QQQUSDT TradFi perpetual depth/aggTrades availability, dan browser test belum dijalankan. Jika Binance tidak menyediakan salah satu endpoint untuk kontrak ini, panel akan menampilkan unavailable tanpa membuat data pengganti.
+- Tidak ada perubahan pada repo farid-store/funded-journey.
+
+| 2026-12-22 | Market Analysis | Implement QQQ synthetic liquidity wall estimator from Binance depth, aggTrades, volume profile and candle reactions | Pending commit | Build/runtime/browser validation pending |
