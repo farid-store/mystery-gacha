@@ -312,7 +312,15 @@ Workspace: `src/components/BacktestLabWorkspace.tsx` + scoped stylesheet `Backte
 - [x] Autosave dan pemulihan sesi lokal melalui localStorage browser.
 - [x] Cloud save/restore Firestore lintas perangkat memakai Firebase Auth Golden Break yang sudah login (tanpa login kedua): API memverifikasi Firebase ID token, mengambil UID dari token server-side, lalu menyimpan di `users/{uid}/backtestLabSessions/default`. Tidak menerima UID dari client. Local fallback juga dipisahkan per UID.
 - [ ] Belum ada multi-session manager (buat/rename/duplikasi beberapa backtest terpisah); saat ini satu sesi default per akun.
-- [ ] Belum ada pending order, multi-position, drawing tools, indikator, multi-timeframe aggregation, atau prop-firm rule engine pada workspace baru.
+| Fitur Backtest Lab | Status | Catatan |
+|---|---|---|
+| Firestore cloud save/restore | Selesai (source) | Menggunakan sesi login Golden Break yang sama; data terisolasi per UID server-side. |
+| Pending orders dan multi-position | Belum | Belum diimplementasikan; posisi aktif masih single-position. |
+| Drawing dan indikator chart | Belum | Chart saat ini candlestick dasar; belum ada drawing/indikator overlay. |
+| Prop firm rule engine | Belum | Belum ada enforcement daily loss, max drawdown, profit target, atau trade limit. |
+| Build dan pengujian desktop/mobile | Belum | Menunggu Vercel build slot dan pengujian runtime. |
+
+
 - [ ] Belum ada pengujian build/TypeScript, browser desktop/mobile, akurasi eksekusi terhadap tick/intrabar, dan production deployment. Candle OHLC saja tidak mengungkap urutan tick di dalam candle; asumsi SL-first menghindari hasil optimistis saat kedua level tersentuh.
 - [ ] Contract size, spread, dan komisi harus dikonfigurasi sesuai spesifikasi broker/simbol. Default hanya nilai awal simulasi, bukan spesifikasi universal.
 
