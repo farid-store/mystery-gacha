@@ -2392,3 +2392,30 @@ The first overview intentionally does not subscribe to signals, dailyPnl, newsEv
 - New files: src/components/AccountDashboard.tsx, src/components/AccountDashboard.module.css, src/lib/server/trading-tool-access.ts, src/app/account-dashboard/page.tsx.
 - Updated: src/app/t/[name]/page.tsx, src/terminal/meta.ts, src/components/Nav.tsx.
 - Not modified: src/terminal/pages/akun.ts, backup files, src/app/layout.tsx, src/lib/auth/AuthProvider.tsx, src/lib/firebase/client.ts, MT5 webhook routes, command service, Firestore writers, database documents, Firebase rules and existing login/session endpoints.
+
+## 42. External MT5 OHLC producer — Market Analysis dependency
+
+The OHLC writer is outside this repository. Source audit located:
+- EA artifact in the user's Library: `FaridFX_FiboManager_EA_MaxFL_v4.16.mq5`.
+- Webhook source in the separate repository `farid-store/funded-journey`, file `api/webhook.js`.
+- Flow: MT5 EA `BuildChartBarsJson()` → POST `chartBars` to `/api/webhook` → webhook validation/filter/dedup → Firestore `accounts/{login}/marketBars` → this repository's `/api/market-analysis/bars` reader.
+
+EA observations:
+- `BuildChartBarsJson()` calls `CopyRates(_Symbol, InpShareChartTF, 1, wanted, rates)`; position 1 intentionally excludes the currently forming candle. The default `InpShareChartTF` is M5.
+- It sends the initial requested history and then only bars newer than `g_lastChartBarSentTime`. It also appends per-trade context candles, which can include other symbols.
+- EA advances its last-sent timestamp only after parsing the webhook's `marketBarsWritten` acknowledgement; an acknowledgement lower than `g_pendingChartBarsCount` produces an OHLC ACK error and retry.
+
+Webhook observations:
+- `api/webhook.js` defines `MARKET_BARS_MODE` from ENV, defaulting to `trade_only` when no override is supplied.
+- In `trade_only`, accepted bars are restricted to windows around active positions and recently closed trades. Bars outside those windows are not written to `accounts/{login}/marketBars`.
+- Writes use deterministic document IDs derived from symbol, timeframe and bar timestamp, then read existing docs and merge-write changed OHLC values. The handler tracks `lastMarketBarTs` per symbol/timeframe.
+- Therefore this collection is not guaranteed to be a continuous market-history feed. The deployed ENV may override the default; source inspection cannot establish its current value.
+- A saved EA journal from 17 Dec 2026 records repeated HTTP 200 responses where `marketBarsWritten` was 1–2 while dozens of chart candles were pending, followed by EA OHLC ACK ERROR/retry. This supports a filtering/acknowledgement mismatch, but does not prove the current deployment state.
+
+Market Analysis implications:
+- The current reader is correctly tied to the shared Admin MT5 account, but the usable history/MTF sample is bounded by what the external writer actually persists.
+- Do not infer complete M5–D1 history or enable automated BOS/CHoCH/liquidity alerts from sparse trade-context bars.
+- Any future event dispatch must originate from a newly closed bar that has passed webhook validation and persistence, and must be idempotent by account + symbol + timeframe + bar timestamp + alert type. Use the existing notification inbox/FCM pipeline; do not add cron or client polling.
+- Before wiring dispatch, verify deployed `MARKET_BARS_MODE`, EA's active chart timeframe, actual symbols/timeframes persisted, and the webhook ACK behavior. The external EA/webhook repo has not been modified in this audit.
+
+Verification status: source traced; deployment ENV, live Firestore coverage, MT5 delivery and push delivery remain unverified.
