@@ -80,10 +80,18 @@ export async function POST(req: Request) {
     }
 
     const { eventsDispatched } = await syncAndDispatchVipAlerts(payload, rawAccountData);
-    const marketAnalysisAlertsDispatched = await dispatchMarketAnalysisAlerts(
-      payload,
-      String(rawAccountData?.priceSymbol || rawAccountData?.symbol || "XAUUSD")
-    );
+    let marketAnalysisAlertsDispatched = 0;
+    let marketAnalysisAlertError = false;
+    try {
+      marketAnalysisAlertsDispatched = await dispatchMarketAnalysisAlerts(
+        payload,
+        String(rawAccountData?.priceSymbol || rawAccountData?.symbol || "XAUUSD")
+      );
+    } catch (alertError) {
+      // Market Analysis alerts must never block the established VIP signal flow.
+      marketAnalysisAlertError = true;
+      console.error("[mt5-signal] Market Analysis alert dispatch failed:", alertError);
+    }
 
     return Response.json({
       ok: true,
@@ -91,6 +99,7 @@ export async function POST(req: Request) {
       stateHash: typeof body.stateHash === "string" ? body.stateHash.slice(0, 64) : null,
       eventsDispatched,
       marketAnalysisAlertsDispatched,
+      marketAnalysisAlertError,
       connectionStatus: payload.connectionStatus,
     });
   } catch (error) {
