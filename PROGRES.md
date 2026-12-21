@@ -203,7 +203,7 @@ Commit lanjutan:
 - Deteksi memakai 20 candle historis sebelum candle tertutup terakhir; bullish sweep = wick menembus prior low lalu close kembali di atas level, bearish sweep = wick menembus prior high lalu close kembali di bawah level.
 - Event diberi ID deterministik dari account, symbol, timeframe, timestamp candle, dan arah; Firestore transaction mencegah event yang sama diklaim dua kali.
 - Notifikasi memakai kategori `market_analysis` dan helper FCM/inbox yang sudah ada. Isi pesan menegaskan bahwa sweep adalah informasi struktur pasar, bukan sinyal entry.
-- Pemicu hanya berjalan ketika endpoint snapshot MT5 yang sudah ada dipanggil. Karena producer eksternal tidak diubah, frekuensi/cakupan alert tetap mengikuti callback dan cakupan OHLC yang benar-benar dikirim; mode producer `trade_only` dapat membatasi histori.
-- Tidak ada perubahan pada `farid-store/funded-journey`, EA, atau endpoint cron. Build, lint, runtime Firestore, dan push delivery belum diuji.
+- Pemicu hanya berjalan ketika endpoint `mt5-signal` yang sudah ada dipanggil. Audit read-only pada producer menunjukkan callback ini terkait perubahan state hash sinyal VIP, bukan callback setiap candle. Karena producer eksternal tidak diubah, alert ini bersifat opportunistic saat callback tersebut berjalan, bukan jaminan notifikasi setiap candle baru. Cakupan OHLC juga dibatasi mode `trade_only` yang dapat membatasi histori.
+- Tidak ada perubahan pada `farid-store/funded-journey`, EA, atau endpoint cron. Producer hanya dibaca untuk memverifikasi perilaku callback. Build, lint, runtime Firestore, dan push delivery belum diuji.
 
 | 2026-12-22 | Market Analysis | Tambah event-driven liquidity sweep alert dengan deduplikasi dan FCM existing | `e3b6cea`, `0a74c63`, `568ac9c` | Implementasi source tersimpan; build/runtime/push test pending |
