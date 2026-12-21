@@ -32,7 +32,7 @@ export async function GET() {
     const [depth, trades, priceData, candles] = await Promise.all([depthResponse.json(), tradesResponse.json(), priceResponse.json(), candlesResponse.json()]) as [{ bids?: DepthRow[]; asks?: DepthRow[] }, TradeRow[], { price?: string }, CandleRow[]];
     const spot = finite(priceData?.price);
     if (!(spot > 0) || !Array.isArray(depth.bids) || !Array.isArray(depth.asks) || !Array.isArray(trades) || !Array.isArray(candles)) throw new Error("invalid_binance_qqq_liquidity_payload");
-    const bucketSize = Math.max(spot * 0.0005, 0.01);
+    const bucketSize = 0.25; // Fixed price bucket keeps snapshot keys stable across small spot moves.
     type Aggregate = { bidDepth: number; askDepth: number; buyTrades: number; sellTrades: number; volume: number; buyReaction: number; sellReaction: number; bidPersistence: number; askPersistence: number };
     const levels = new Map<number, Aggregate>();
     const get = (p: number) => { const key = bucket(p, bucketSize); if (!levels.has(key)) levels.set(key, { bidDepth: 0, askDepth: 0, buyTrades: 0, sellTrades: 0, volume: 0, buyReaction: 0, sellReaction: 0, bidPersistence: 0, askPersistence: 0 }); return levels.get(key)!; };
@@ -42,8 +42,8 @@ export async function GET() {
 
     const capturedAt = Date.now();
     const currentDepth: StoredDepth = { capturedAt, bids: {}, asks: {} };
-    for (const [p,q] of depth.bids) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) { const key = String(bucket(price,bucketSize)); currentDepth.bids[key] = (currentDepth.bids[key] || 0) + price * qty; } }
-    for (const [p,q] of depth.asks) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) { const key = String(bucket(price,bucketSize)); currentDepth.asks[key] = (currentDepth.asks[key] || 0) + price * qty; } }
+    for (const [p,q] of depth.bids) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) { const key = String(Math.round(bucket(price,bucketSize) / bucketSize)); currentDepth.bids[key] = (currentDepth.bids[key] || 0) + price * qty; } }
+    for (const [p,q] of depth.asks) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) { const key = String(Math.round(bucket(price,bucketSize) / bucketSize)); currentDepth.asks[key] = (currentDepth.asks[key] || 0) + price * qty; } }
 
     // Persist only aggregated price buckets (no account/user data) so snapshots survive serverless cold starts.
     // Throttle writes to one update per 30 seconds across all members.
@@ -61,11 +61,11 @@ export async function GET() {
     const hasPriorSnapshot = persisted.compare;
     if (hasPriorSnapshot) {
       for (const [levelPrice, notional] of Object.entries(currentDepth.bids)) {
-        const prior = finite(persisted.priorBids[levelPrice]);
+        const prior = finite(persisted.priorBids[String(Math.round(finite(levelPrice) / bucketSize))]);
         if (prior > 0) get(finite(levelPrice)).bidPersistence = Math.min(1, Math.min(prior, notional) / Math.max(prior, notional));
       }
       for (const [levelPrice, notional] of Object.entries(currentDepth.asks)) {
-        const prior = finite(persisted.priorAsks[levelPrice]);
+        const prior = finite(persisted.priorAsks[String(Math.round(finite(levelPrice) / bucketSize))]);
         if (prior > 0) get(finite(levelPrice)).askPersistence = Math.min(1, Math.min(prior, notional) / Math.max(prior, notional));
       }
     }
