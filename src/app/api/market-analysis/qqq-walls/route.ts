@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
+import { adminDb } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
 
 type CachedWallResponse = { expiresAt: number; payload: Record<string, unknown> };
-type DepthMemory = { at: number; bids: Map<number, number>; asks: Map<number, number> };
+type StoredDepth = { capturedAt: number; bids: Record<string, number>; asks: Record<string, number> };
 let responseCache: CachedWallResponse | null = null;
-let previousDepth: DepthMemory | null = null;
 
 type DepthRow = [string, string];
 type TradeRow = { p: string; q: string; m: boolean; T: number };
@@ -40,21 +40,35 @@ export async function GET() {
     for (const [p,q] of depth.asks) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) get(price).askDepth += price * qty; }
     for (const trade of trades) { const p = finite(trade.p), notional = p * finite(trade.q); if (!(p > 0 && notional > 0)) continue; const level = get(p); level.volume += notional; if (trade.m) level.sellTrades += notional; else level.buyTrades += notional; }
 
-    const currentDepth: DepthMemory = { at: Date.now(), bids: new Map(), asks: new Map() };
-    for (const [p,q] of depth.bids) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) currentDepth.bids.set(bucket(price,bucketSize), (currentDepth.bids.get(bucket(price,bucketSize)) || 0) + price * qty); }
-    for (const [p,q] of depth.asks) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) currentDepth.asks.set(bucket(price,bucketSize), (currentDepth.asks.get(bucket(price,bucketSize)) || 0) + price * qty); }
-    const hasPriorSnapshot = !!previousDepth && currentDepth.at - previousDepth.at >= 10_000 && currentDepth.at - previousDepth.at <= 180_000;
-    if (hasPriorSnapshot && previousDepth) {
-      for (const [levelPrice, notional] of currentDepth.bids) {
-        const prior = previousDepth.bids.get(levelPrice) || 0;
-        if (prior > 0) get(levelPrice).bidPersistence = Math.min(1, Math.min(prior, notional) / Math.max(prior, notional));
+    const capturedAt = Date.now();
+    const currentDepth: StoredDepth = { capturedAt, bids: {}, asks: {} };
+    for (const [p,q] of depth.bids) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) { const key = String(bucket(price,bucketSize)); currentDepth.bids[key] = (currentDepth.bids[key] || 0) + price * qty; } }
+    for (const [p,q] of depth.asks) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) { const key = String(bucket(price,bucketSize)); currentDepth.asks[key] = (currentDepth.asks[key] || 0) + price * qty; } }
+
+    // Persist only aggregated price buckets (no account/user data) so snapshots survive serverless cold starts.
+    // Throttle writes to one update per 30 seconds across all members.
+    const stateRef = adminDb().collection("marketAnalysisState").doc("qqq-usdt-depth");
+    const persisted = await adminDb().runTransaction(async (tx) => {
+      const stateSnap = await tx.get(stateRef);
+      const prior = stateSnap.exists ? stateSnap.data() as Partial<StoredDepth> : null;
+      const priorAt = finite(prior?.capturedAt);
+      const age = priorAt ? capturedAt - priorAt : 0;
+      const compare = !!prior && age >= 10_000 && age <= 180_000;
+      const shouldWrite = !priorAt || age >= 30_000 || age > 180_000;
+      if (shouldWrite) tx.set(stateRef, currentDepth);
+      return { compare, priorBids: compare ? prior?.bids || {} : {}, priorAsks: compare ? prior?.asks || {} : {}, capturedAt: priorAt };
+    });
+    const hasPriorSnapshot = persisted.compare;
+    if (hasPriorSnapshot) {
+      for (const [levelPrice, notional] of Object.entries(currentDepth.bids)) {
+        const prior = finite(persisted.priorBids[levelPrice]);
+        if (prior > 0) get(finite(levelPrice)).bidPersistence = Math.min(1, Math.min(prior, notional) / Math.max(prior, notional));
       }
-      for (const [levelPrice, notional] of currentDepth.asks) {
-        const prior = previousDepth.asks.get(levelPrice) || 0;
-        if (prior > 0) get(levelPrice).askPersistence = Math.min(1, Math.min(prior, notional) / Math.max(prior, notional));
+      for (const [levelPrice, notional] of Object.entries(currentDepth.asks)) {
+        const prior = finite(persisted.priorAsks[levelPrice]);
+        if (prior > 0) get(finite(levelPrice)).askPersistence = Math.min(1, Math.min(prior, notional) / Math.max(prior, notional));
       }
     }
-    previousDepth = currentDepth;
 
     for (const candle of candles) {
       const high = finite(candle[2]), low = finite(candle[3]), close = finite(candle[4]);
@@ -84,7 +98,7 @@ export async function GET() {
       .filter(row => row.score >= 18).sort((a,b) => b.score - a.score).slice(0,5)
       .sort((a,b) => side === "buy" ? b.price - a.price : a.price - b.price);
     const latestTradeAt = trades.reduce((latest, trade) => Math.max(latest, finite(trade.T)), 0);
-    const payload = { symbol: "QQQUSDT", spot, bucketSize, asOf: Date.now(), latestTradeAt, tradeAgeSeconds: latestTradeAt ? Math.max(0, Math.round((Date.now() - latestTradeAt) / 1000)) : null, tradeCount: trades.length, depthLevels: depth.bids.length + depth.asks.length, snapshotCount: hasPriorSnapshot ? 2 : 1, buyWalls: build("buy"), sellWalls: build("sell"), model: "synthetic-liquidity-v1.1", methodology: hasPriorSnapshot ? { orderBookDepth: 25, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 10, depthPersistence: 15 } : { orderBookDepth: 35, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 15 }, caveat: "Not options OI/GEX. Recent depth snapshots are process-local and may reset on cold starts; spoofing/cancellations can distort displayed liquidity." };
+    const payload = { symbol: "QQQUSDT", spot, bucketSize, asOf: Date.now(), latestTradeAt, tradeAgeSeconds: latestTradeAt ? Math.max(0, Math.round((Date.now() - latestTradeAt) / 1000)) : null, tradeCount: trades.length, depthLevels: depth.bids.length + depth.asks.length, snapshotCount: hasPriorSnapshot ? 2 : 1, buyWalls: build("buy"), sellWalls: build("sell"), model: "synthetic-liquidity-v1.1", methodology: hasPriorSnapshot ? { orderBookDepth: 25, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 10, depthPersistence: 15 } : { orderBookDepth: 35, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 15 }, caveat: "Not options OI/GEX. Aggregated depth snapshots persist in the application Firestore database; order cancellations/spoofing and server timing can still distort the estimate." };
     responseCache = { expiresAt: Date.now() + 15_000, payload };
     return NextResponse.json(payload, { headers: { "Cache-Control": "private, max-age=10" } });
   } catch (error) {
