@@ -64,6 +64,11 @@ export default function MarketAnalysisWorkspace() {
         if (active) { setState("error"); setError(e instanceof Error ? e.message : "Source unavailable"); }
       } finally { if (active) setLoadingBars(false); }
     };
+    setState("loading");
+    setBars([]);
+    setMtf({});
+    setError("");
+    setSourceLabel(source === "binance" ? "Binance USDⓈ-M Perpetual" : "Admin MT5 · marketBars");
     void load();
     timer = setInterval(load, 60_000);
     return () => { active = false; if (timer) clearInterval(timer); };
@@ -126,7 +131,7 @@ export default function MarketAnalysisWorkspace() {
       <section className="ma-toolbar">
         <label>DATA SOURCE<select value={source} onChange={e=>{setSource(e.target.value as "mt5"|"binance");setSymbol("XAUUSD");}}><option value="mt5">Admin MT5</option><option value="binance">Binance Futures</option></select></label>\n        <label>INSTRUMENT<select value={symbol} onChange={e=>setSymbol(e.target.value)}>{(source==="binance"?["XAUUSD","QQQUSD"]:["XAUUSD","EURUSD","GBPUSD","USDJPY","US100","BTCUSD"]).map(x=><option key={x} value={x}>{source==="binance"?(x==="XAUUSD"?"XAUUSDT":"QQQUSDT"):x}</option>)}</select></label>
         <label>TIMEFRAME<select value={timeframe} onChange={e=>setTimeframe(e.target.value)}>{TF_LIST.map(x=><option key={x}>{x}</option>)}</select></label>
-        <div className="ma-source"><span>DATA SOURCE</span><strong>{sourceLabel}</strong></div>
+        <div className="ma-source"><span>ACTIVE FEED</span><strong>{sourceLabel}</strong></div>
         <div className="ma-source"><span>SELECTED ACCOUNT</span><strong>{accountLabel}</strong></div>
         <div className="ma-source"><span>OHLC RECORDS</span><strong>{bars.length} bars {loadingBars?"· syncing":""}</strong></div>
       </section>
