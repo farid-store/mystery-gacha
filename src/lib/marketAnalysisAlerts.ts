@@ -83,6 +83,7 @@ export async function dispatchMarketAnalysisAlerts(payload: RealtimeSignalsPaylo
     const directionLabel = event.direction === "BULLISH" ? "Bullish" : "Bearish";
     const delivered = await notifyAllUsers({
       category: "market_analysis",
+      notificationId: `ma_${event.id}`,
       title: `Liquidity Sweep · ${event.symbol}`,
       body: `${directionLabel} sweep pada ${event.timeframe}. Level ${event.level}; candle close ${event.close}. Ini informasi struktur pasar, bukan sinyal entry.`,
       deepLink: "/terminal",
