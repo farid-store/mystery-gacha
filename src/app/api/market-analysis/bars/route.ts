@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { mt5SourceDb } from "@/lib/firebase/mt5-source-admin";
-import { adminDb } from "@/lib/firebase/admin";
 import { verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
 
 export const dynamic = "force-dynamic";
