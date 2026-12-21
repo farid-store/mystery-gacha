@@ -123,13 +123,15 @@ export default function MarketAnalysisWorkspace() {
     return { high, low, last, mean, direction, localHigh, localLow, fib, lastPivotHigh, lastPivotLow, priorPivotHigh, priorPivotLow, breakState, structureTrend, equalHighs, equalLows, tolerance, sweptHigh, sweptLow, highPool, lowPool, midpoint, premiumDiscount };
   }, [bars]);
 
-  const displaySymbol = source === "binance" ? (symbol === "XAUUSD" ? "XAUUSDT" : "QQQUSDT") : symbol;\n  const feedLabel = source === "binance" ? ({ loading: "CONNECTING", live: "BINANCE FUTURES LIVE", stale: "DATA DELAYED", offline: "BINANCE OFFLINE", error: "SOURCE UNAVAILABLE" } as Record<FeedState,string>)[state] : ({ loading: "CONNECTING", live: "ADMIN MT5 LIVE", stale: "DATA DELAYED", offline: "MT5 OFFLINE", error: "SOURCE UNAVAILABLE" } as Record<FeedState,string>)[state];
+  const displaySymbol = source === "binance" ? (symbol === "XAUUSD" ? "XAUUSDT" : "QQQUSDT") : symbol;
+  const feedLabel = source === "binance" ? ({ loading: "CONNECTING", live: "BINANCE FUTURES LIVE", stale: "DATA DELAYED", offline: "BINANCE OFFLINE", error: "SOURCE UNAVAILABLE" } as Record<FeedState,string>)[state] : ({ loading: "CONNECTING", live: "ADMIN MT5 LIVE", stale: "DATA DELAYED", offline: "MT5 OFFLINE", error: "SOURCE UNAVAILABLE" } as Record<FeedState,string>)[state];
 
   return (
     <main className="ma-shell">
       <header className="ma-head"><div><div className="ma-eyebrow">GOLDEN BREAK CAPITAL / INTELLIGENCE</div><h1>Market Analysis</h1><p>Market structure and price context from Admin MT5 or Binance USDⓈ-M perpetual OHLC.</p></div><div className={"ma-status "+state}><i/>{feedLabel}</div></header>
       <section className="ma-toolbar">
-        <label>DATA SOURCE<select value={source} onChange={e=>{setSource(e.target.value as "mt5"|"binance");setSymbol("XAUUSD");}}><option value="mt5">Admin MT5</option><option value="binance">Binance Futures</option></select></label>\n        <label>INSTRUMENT<select value={symbol} onChange={e=>setSymbol(e.target.value)}>{(source==="binance"?["XAUUSD","QQQUSD"]:["XAUUSD","EURUSD","GBPUSD","USDJPY","US100","BTCUSD"]).map(x=><option key={x} value={x}>{source==="binance"?(x==="XAUUSD"?"XAUUSDT":"QQQUSDT"):x}</option>)}</select></label>
+        <label>DATA SOURCE<select value={source} onChange={e=>{setSource(e.target.value as "mt5"|"binance");setSymbol("XAUUSD");}}><option value="mt5">Admin MT5</option><option value="binance">Binance Futures</option></select></label>
+        <label>INSTRUMENT<select value={symbol} onChange={e=>setSymbol(e.target.value)}>{(source==="binance"?["XAUUSD","QQQUSD"]:["XAUUSD","EURUSD","GBPUSD","USDJPY","US100","BTCUSD"]).map(x=><option key={x} value={x}>{source==="binance"?(x==="XAUUSD"?"XAUUSDT":"QQQUSDT"):x}</option>)}</select></label>
         <label>TIMEFRAME<select value={timeframe} onChange={e=>setTimeframe(e.target.value)}>{TF_LIST.map(x=><option key={x}>{x}</option>)}</select></label>
         <div className="ma-source"><span>ACTIVE FEED</span><strong>{sourceLabel}</strong></div>
         <div className="ma-source"><span>SELECTED ACCOUNT</span><strong>{accountLabel}</strong></div>
