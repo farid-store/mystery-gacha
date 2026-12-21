@@ -185,3 +185,15 @@ Commit lanjutan:
 - Build, browser, dan push delivery test belum dijalankan.
 
 | 2026-12-22 | Notifications | Daftarkan kategori Market Analysis dan Price Alert pada validator, admin settings, composer, dan push test | `213c5fe`, `f0ae244`, `45d50f9`, `cf2f7a3`, `c653674` | Commit tersimpan; build/browser/push test pending |
+
+### Market Analysis — Trace producer OHLC & alert readiness (22 Desember 2026)
+- Producer eksternal ditemukan di repo terpisah `farid-store/funded-journey`, file `api/webhook.js`. EA yang ditemukan di Library: `FaridFX_FiboManager_EA_MaxFL_v4.16.mq5`.
+- EA membangun `chartBars` melalui `BuildChartBarsJson()` memakai `CopyRates(_Symbol, InpShareChartTF, 1, ...)`; start position 1 berarti candle berjalan dilewati dan hanya candle tertutup dikirim. Default `InpShareChartTF` adalah M5. EA mengirim histori awal lalu candle baru berdasarkan `g_lastChartBarSentTime`; payload juga dapat memuat candle konteks trade dari `AppendTradeBars()`.
+- Webhook menyimpan ke `accounts/{login}/marketBars`, dengan deduplikasi berdasarkan simbol/timeframe/timestamp dan pemeriksaan perubahan OHLC.
+- Batas penting: `MARKET_BARS_MODE` default di webhook adalah `trade_only` (kecuali ENV deployment mengubahnya). Dalam mode ini, OHLC hanya ditulis di jendela posisi aktif atau trade yang baru ditutup; candle chart di luar jendela tersebut dibuang. Karena itu koleksi bukan feed historis/continuous yang dijamin.
+- EA log yang tersimpan pada Library menunjukkan respons HTTP 200 dengan `marketBarsWritten` hanya 1–2 saat puluhan candle dikirim; EA lalu mencatat ACK ERROR dan mencoba ulang. Ini konsisten dengan filter trade-only, tetapi penyebab setiap kejadian perlu diverifikasi pada deployment/ENV aktual.
+- Market Analysis saat ini membaca koleksi yang sama, jadi status MTF dan struktur hanya valid jika sampel OHLC cukup. Jangan mengklaim full-market live coverage dari data ini.
+- Alert otomatis belum dihubungkan. Rancangan aman berikutnya: event hanya dari candle tertutup yang benar-benar diterima/ditulis, dedup per account+symbol+timeframe+bar timestamp+alert type, lalu push melalui FCM yang sudah ada. Sebelum implementasi, perlu pastikan mode ENV deployment, cakupan simbol/timeframe, dan apakah writer menerima semua candle yang diperlukan. Tidak memakai cron atau polling baru.
+- Tidak ada perubahan pada repo `funded-journey` atau EA dalam tahap audit ini. Build, runtime Firestore, dan delivery push masih pending.
+
+| 2026-12-22 | Market Analysis | Trace EA → webhook → Firestore marketBars; temukan batas trade_only dan risiko ACK OHLC | Audit source `funded-journey/api/webhook.js` + EA v4.16 | Source traced; deployment ENV dan runtime coverage belum diverifikasi |
