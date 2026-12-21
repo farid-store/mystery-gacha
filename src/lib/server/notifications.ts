@@ -84,11 +84,11 @@ export async function notifyAdmins(input: Omit<Notice, "userId" | "createInbox" 
   }
 }
 
-export async function notifyAllUsers(input: Omit<Notice, "userId" | "createInbox" | "notificationId">): Promise<void> {
+export async function notifyAllUsers(input: Omit<Notice, "userId" | "createInbox" | "notificationId">): Promise<boolean> {
   try {
     const db = adminDb();
     const settings = (await db.collection("notificationSettings").doc("global").get()).data();
-    if (settings?.categories?.[input.category] === false) return;
+    if (settings?.categories?.[input.category] === false) return false;
     const url = safePath(input.deepLink);
     const ref = await db.collection("notifications").add({
       audience: "all", userId: null, title: input.title.slice(0, 100),
@@ -123,7 +123,9 @@ export async function notifyAllUsers(input: Omit<Notice, "userId" | "createInbox
       }
       if (users.size < 500) break;
     }
+    return true;
   } catch (error) {
     console.error("[notifyAllUsers] delivery failed", error);
+    return false;
   }
 }
