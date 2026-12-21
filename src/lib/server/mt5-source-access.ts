@@ -11,8 +11,8 @@ export type Mt5ApiAccess =
   | { ok: true; uid: string; isAdmin: boolean }
   | { ok: false; status: 401 | 403; error: string };
 
-export async function verifyMt5ApiAccess(): Promise<Mt5ApiAccess> {
-  const module = MODULES.find((item) => item.key === "account-dashboard");
+export async function verifyMt5ApiAccess(moduleKey = "account-dashboard"): Promise<Mt5ApiAccess> {
+  const module = MODULES.find((item) => item.key === moduleKey);
   if (!module || !module.ready) return { ok: false, status: 403, error: "forbidden" };
 
   const cookieStore = await cookies();
