@@ -27,7 +27,7 @@ export async function GET() {
       fetch(base + "depth?symbol=QQQUSDT&limit=500", options),
       fetch(base + "aggTrades?symbol=QQQUSDT&limit=1000", options),
       fetch(base + "ticker/price?symbol=QQQUSDT", options),
-      fetch(base + "continuousKlines?pair=QQQUSDT&contractType=TRADIFI_PERPETUAL&interval=1m&limit=120", options),
+      fetch(base + "klines?symbol=QQQUSDT&interval=1m&limit=120", options),
     ]);
     if (![depthResponse, tradesResponse, priceResponse, candlesResponse].every(r => r.ok)) throw new Error("binance_qqq_liquidity_data_unavailable");
     const [depth, trades, priceData, candles] = await Promise.all([depthResponse.json(), tradesResponse.json(), priceResponse.json(), candlesResponse.json()]) as [{ bids?: DepthRow[]; asks?: DepthRow[] }, TradeRow[], { price?: string }, CandleRow[]];
