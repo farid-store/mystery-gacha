@@ -119,3 +119,22 @@ Implemented in this first pass:
 - `26376536b84472498099bb32ab9d2b0d3ed6b69a` — connect workspace to scoped source endpoint.
 
 | 2026-12-21 | Market Analysis | Initial workspace, module route, Admin MT5 heartbeat endpoint; candle and depth analysis remain explicitly pending | `6138434`, `ead21ef`, `a4f2ad9`, `b30b5d5`, `2684a73`, `2637653` | Build/browser test/deploy pending |
+
+
+### Market Analysis — OHLC feed integration update (22 Desember 2026)
+Static source audit menemukan feed candle yang sebelumnya belum teridentifikasi:
+- Data OHLC disimpan EA/webhook pada `accounts/{accountId}/marketBars`.
+- Field normalisasi yang didukung: `time/ts/t/date`, `open/o`, `high/h`, `low/l`, `close/c`, `symbol`, `timeframe/tf`.
+- Pemilihan akun mengikuti prioritas yang sama dengan Account Dashboard: LIVE (heartbeat ≤20 detik), recently offline (≤60 detik), lalu heartbeat terbaru, kemudian updatedAt dan ID.
+- API baru membaca maksimum 500 marketBars dari akun Admin terpilih, memvalidasi OHLC, memfilter simbol dan timeframe secara ketat, lalu mengirim maksimum 300 candle yang valid.
+- Workspace sekarang menggambar candlestick SVG dari candle MT5 dan menghitung konteks awal: bias harga vs mean 20 bar, range high/low 60 bar, swing range 12 bar, dan Fibonacci retracement dari range 60 bar.
+- Data simbol/timeframe kosong atau tidak cocok sengaja dikecualikan agar chart tidak mencampur candle lintas instrumen/timeframe.
+- Order Book/Level II tetap belum tersedia karena koleksi `marketBars` adalah OHLC, bukan market depth.
+- MTF matrix penuh, pivot/BOS/CHoCH tervalidasi, liquidity sweep/pool, dan pengujian browser masih belum selesai.
+
+Commit lanjutan:
+- `1b80333816e857a93f64d1e9013367cabdc16cf5` — endpoint membaca Admin MT5 marketBars.
+- `8eabf49dd68b9a9c2df78e9a9a5e17ac5fb42ec8` — chart candlestick dan kalkulasi konteks awal.
+- `de00bf29b25aa42fabe45888e6c83d683746ae3d` — filter ketat agar OHLC tanpa symbol/timeframe tidak tercampur.
+
+| 2026-12-22 | Market Analysis | Integrasi awal candle MT5 marketBars, candlestick chart, basic range/bias/Fibonacci; MTF lanjutan dan depth masih pending | `1b80333`, `8eabf49`, `de00bf2` | Vercel pending; browser/build belum diuji |
