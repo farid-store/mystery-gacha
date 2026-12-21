@@ -235,3 +235,5 @@ Commit lanjutan:
 
 - Hardening lanjutan: request Binance memiliki timeout 10 detik; status feed menjadi offline jika respons candle kosong; UI membedakan label market feed Binance dari akun MT5; teks heartbeat diganti menjadi data update agar tidak menyesatkan saat memakai Binance. JSX literal newline yang sempat tersisip juga sudah dibersihkan.
 - Verifikasi kode melalui pembacaan ulang file: source selector, mapping QQQUSDT/XAUUSDT, candle-only-closed filter, MTF selected source, dan label chart ditemukan pada `main`. Belum ada GitHub Actions workflow run untuk commit ini; build Next.js/TypeScript dan browser runtime tetap belum teruji.
+
+- Koreksi integrasi Binance setelah audit dokumentasi produk: XAUUSDT dan QQQUSDT termasuk TradFi perpetual (`TRADIFI_PERPETUAL`), bukan kontrak `PERPETUAL` crypto standar. Validasi exchangeInfo sekarang mensyaratkan `TRADIFI_PERPETUAL` berstatus TRADING dan quote USDT; OHLC diambil dari `/fapi/v1/continuousKlines` dengan `contractType=TRADIFI_PERPETUAL`. Ini menggantikan endpoint `/fapi/v1/klines` yang tidak tepat untuk kedua instrumen tersebut.
