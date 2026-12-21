@@ -27,11 +27,10 @@ function detectSweeps(payload: RealtimeSignalsPayload, symbol: string): SweepEve
     if (!Array.isArray(closed) || closed.length < 5 || history.length < LOOKBACK) continue;
 
     const candleTime = Number(closed[0]);
-    const open = Number(closed[1]);
     const high = Number(closed[2]);
     const low = Number(closed[3]);
     const close = Number(closed[4]);
-    if (![candleTime, open, high, low, close].every(Number.isFinite) || candleTime <= 0) continue;
+    if (![candleTime, high, low, close].every(Number.isFinite) || candleTime <= 0) continue;
 
     const poolHigh = Math.max(...history.map((bar) => Number(bar[2])).filter(Number.isFinite));
     const poolLow = Math.min(...history.map((bar) => Number(bar[3])).filter(Number.isFinite));
