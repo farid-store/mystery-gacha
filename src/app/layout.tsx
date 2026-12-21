@@ -9,6 +9,7 @@ import { SessionSync } from "@/components/SessionSync";
 import { PushMessageHandler } from "@/components/PushMessageHandler";
 import { PushOptInReminder } from "@/components/PushOptInReminder";
 import { Nav } from "@/components/Nav";
+import { GlobalNavigationLoading } from "@/components/GlobalNavigationLoading";
 import { Footer } from "@/components/Footer";
 import { LiveChatWidget } from "@/components/LiveChatWidget";
 import { BRAND } from "@/lib/brand";
@@ -76,6 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <SessionSync />
             <PushMessageHandler />
             <PushOptInReminder />
+            <GlobalNavigationLoading />
             <div className="gb-shell">
               <Nav />
               <main className="container gb-main">{children}</main>
