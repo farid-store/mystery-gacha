@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       const s = normalized(bar.symbol);
       return !!s && (s === symbol || (Math.min(s.length, symbol.length) >= 6 && (s.startsWith(symbol) || symbol.startsWith(s))));
     };
-    const snapshot = await barsRef.where("timeframe", "==", timeframe).limit(300).get();
+    const snapshot = await barsRef.where("timeframe", "==", timeframe).get();
     const all = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as Row[];
     const bars = all.map(cleanBar).filter((bar): bar is NonNullable<ReturnType<typeof cleanBar>> => !!bar)
       .filter((bar) => symbolMatches(bar) && bar.timeframe === timeframe)
@@ -66,14 +66,14 @@ export async function GET(request: Request) {
     // reads avoid mixing intervals or letting M1 bars crowd out higher TFs.
     const mtfFrames = ["M5", "M15", "M30", "H1", "H4", "D1"];
     const mtfSnapshots = await Promise.all(mtfFrames.map((tf) =>
-      barsRef.where("timeframe", "==", tf).limit(50).get()
+      barsRef.where("timeframe", "==", tf).get()
     ));
     const mtf = Object.fromEntries(mtfFrames.map((tf, index) => {
       const tfBars = mtfSnapshots[index].docs
         .map((doc) => cleanBar({ id: doc.id, ...doc.data() } as Row))
         .filter((bar): bar is NonNullable<ReturnType<typeof cleanBar>> => !!bar)
         .filter((bar) => symbolMatches(bar) && bar.timeframe === tf)
-        .sort((a, b) => a.time - b.time);
+        .sort((a, b) => a.time - b.time).slice(-50);
       if (tfBars.length < 20) return [tf, { direction: "insufficient", sample: tfBars.length, last: tfBars[tfBars.length - 1]?.close ?? null, changePct: null }];
       const recent = tfBars.slice(-20);
       const last = recent[recent.length - 1].close;
