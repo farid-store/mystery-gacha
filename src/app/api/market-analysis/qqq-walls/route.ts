@@ -3,6 +3,11 @@ import { verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
 
 export const dynamic = "force-dynamic";
 
+type CachedWallResponse = { expiresAt: number; payload: Record<string, unknown> };
+type DepthMemory = { at: number; bids: Map<number, number>; asks: Map<number, number> };
+let responseCache: CachedWallResponse | null = null;
+let previousDepth: DepthMemory | null = null;
+
 type DepthRow = [string, string];
 type TradeRow = { p: string; q: string; m: boolean; T: number };
 type CandleRow = [number, string, string, string, string, string, number];
@@ -11,13 +16,14 @@ function finite(value: unknown) { const n = Number(value); return Number.isFinit
 function bucket(price: number, size: number) { return Math.round(price / size) * size; }
 
 export async function GET() {
+  if (responseCache && responseCache.expiresAt > Date.now()) return NextResponse.json(responseCache.payload, { headers: { "Cache-Control": "private, max-age=10" } });
   const access = await verifyMt5ApiAccess("market-analysis");
   if (!access.ok) return NextResponse.json({ error: access.error }, { status: access.status });
   try {
     const base = "https://fapi.binance.com/fapi/v1/";
     const options = { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000), next: { revalidate: 15 } };
     const [depthResponse, tradesResponse, priceResponse, candlesResponse] = await Promise.all([
-      fetch(base + "depth?symbol=QQQUSDT&limit=1000", options),
+      fetch(base + "depth?symbol=QQQUSDT&limit=500", options),
       fetch(base + "aggTrades?symbol=QQQUSDT&limit=1000", options),
       fetch(base + "ticker/price?symbol=QQQUSDT", options),
       fetch(base + "continuousKlines?pair=QQQUSDT&contractType=TRADIFI_PERPETUAL&interval=1m&limit=120", options),
@@ -27,12 +33,29 @@ export async function GET() {
     const spot = finite(priceData?.price);
     if (!(spot > 0) || !Array.isArray(depth.bids) || !Array.isArray(depth.asks) || !Array.isArray(trades) || !Array.isArray(candles)) throw new Error("invalid_binance_qqq_liquidity_payload");
     const bucketSize = Math.max(spot * 0.0005, 0.01);
-    type Aggregate = { bidDepth: number; askDepth: number; buyTrades: number; sellTrades: number; volume: number; buyReaction: number; sellReaction: number };
+    type Aggregate = { bidDepth: number; askDepth: number; buyTrades: number; sellTrades: number; volume: number; buyReaction: number; sellReaction: number; bidPersistence: number; askPersistence: number };
     const levels = new Map<number, Aggregate>();
-    const get = (p: number) => { const key = bucket(p, bucketSize); if (!levels.has(key)) levels.set(key, { bidDepth: 0, askDepth: 0, buyTrades: 0, sellTrades: 0, volume: 0, buyReaction: 0, sellReaction: 0 }); return levels.get(key)!; };
+    const get = (p: number) => { const key = bucket(p, bucketSize); if (!levels.has(key)) levels.set(key, { bidDepth: 0, askDepth: 0, buyTrades: 0, sellTrades: 0, volume: 0, buyReaction: 0, sellReaction: 0, bidPersistence: 0, askPersistence: 0 }); return levels.get(key)!; };
     for (const [p,q] of depth.bids) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) get(price).bidDepth += price * qty; }
     for (const [p,q] of depth.asks) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) get(price).askDepth += price * qty; }
     for (const trade of trades) { const p = finite(trade.p), notional = p * finite(trade.q); if (!(p > 0 && notional > 0)) continue; const level = get(p); level.volume += notional; if (trade.m) level.sellTrades += notional; else level.buyTrades += notional; }
+
+    const currentDepth: DepthMemory = { at: Date.now(), bids: new Map(), asks: new Map() };
+    for (const [p,q] of depth.bids) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) currentDepth.bids.set(bucket(price,bucketSize), (currentDepth.bids.get(bucket(price,bucketSize)) || 0) + price * qty); }
+    for (const [p,q] of depth.asks) { const price = finite(p), qty = finite(q); if (price > 0 && qty > 0) currentDepth.asks.set(bucket(price,bucketSize), (currentDepth.asks.get(bucket(price,bucketSize)) || 0) + price * qty); }
+    const hasPriorSnapshot = !!previousDepth && currentDepth.at - previousDepth.at >= 10_000 && currentDepth.at - previousDepth.at <= 180_000;
+    if (hasPriorSnapshot && previousDepth) {
+      for (const [levelPrice, notional] of currentDepth.bids) {
+        const prior = previousDepth.bids.get(levelPrice) || 0;
+        if (prior > 0) get(levelPrice).bidPersistence = Math.min(1, Math.min(prior, notional) / Math.max(prior, notional));
+      }
+      for (const [levelPrice, notional] of currentDepth.asks) {
+        const prior = previousDepth.asks.get(levelPrice) || 0;
+        if (prior > 0) get(levelPrice).askPersistence = Math.min(1, Math.min(prior, notional) / Math.max(prior, notional));
+      }
+    }
+    previousDepth = currentDepth;
+
     for (const candle of candles) {
       const high = finite(candle[2]), low = finite(candle[3]), close = finite(candle[4]);
       if (!(high > 0 && low > 0 && close > 0)) continue;
@@ -44,19 +67,25 @@ export async function GET() {
     const max = (selector: (v: Aggregate) => number) => Math.max(1, ...Array.from(levels.values(), selector));
     const maxBid = max(v => v.bidDepth), maxAsk = max(v => v.askDepth), maxBuy = max(v => v.buyTrades), maxSell = max(v => v.sellTrades);
     const maxVolume = max(v => v.volume), maxBuyReact = max(v => v.buyReaction), maxSellReact = max(v => v.sellReaction);
+    const maxBidPersistence = max(v => v.bidPersistence), maxAskPersistence = max(v => v.askPersistence);
     const score = (v: Aggregate, side: "buy" | "sell") => {
       const depth = side === "buy" ? v.bidDepth / maxBid : v.askDepth / maxAsk;
-      const flow = side === "buy" ? v.buyTrades / maxBuy : v.sellTrades / maxSell;
+      // Aggressor-side flow: sell-initiated trades hitting bids support a buy-wall hypothesis;
+      // buy-initiated trades lifting asks support a sell-wall hypothesis.
+      const flow = side === "buy" ? v.sellTrades / maxSell : v.buyTrades / maxBuy;
       const reaction = side === "buy" ? v.buyReaction / maxBuyReact : v.sellReaction / maxSellReact;
-      return Math.round((depth * 35 + flow * 30 + (v.volume / maxVolume) * 20 + reaction * 15) * 100) / 100;
+      const persistence = side === "buy" ? v.bidPersistence / maxBidPersistence : v.askPersistence / maxAskPersistence;
+      return Math.round((depth * (hasPriorSnapshot ? 25 : 35) + flow * 30 + (v.volume / maxVolume) * 20 + reaction * (hasPriorSnapshot ? 10 : 15) + (hasPriorSnapshot ? persistence * 10 : 0)) * 100) / 100;
     };
     const candidates = Array.from(levels.entries()).map(([price,v]) => ({ price, v }));
     const build = (side: "buy" | "sell") => candidates
       .filter(({price,v}) => side === "buy" ? price < spot && (v.bidDepth > 0 || v.buyTrades > 0) : price > spot && (v.askDepth > 0 || v.sellTrades > 0))
-      .map(({price,v}) => ({ price, score: score(v,side), depthNotional: side === "buy" ? v.bidDepth : v.askDepth, tradeNotional: side === "buy" ? v.buyTrades : v.sellTrades, reactionCount: side === "buy" ? v.buyReaction : v.sellReaction }))
+      .map(({price,v}) => ({ price, score: score(v,side), depthNotional: side === "buy" ? v.bidDepth : v.askDepth, tradeNotional: side === "buy" ? v.sellTrades : v.buyTrades, reactionCount: side === "buy" ? v.buyReaction : v.sellReaction, persistence: side === "buy" ? v.bidPersistence : v.askPersistence }))
       .filter(row => row.score >= 18).sort((a,b) => b.score - a.score).slice(0,5)
       .sort((a,b) => side === "buy" ? b.price - a.price : a.price - b.price);
-    return NextResponse.json({ symbol: "QQQUSDT", spot, bucketSize, asOf: Date.now(), tradeCount: trades.length, depthLevels: depth.bids.length + depth.asks.length, buyWalls: build("buy"), sellWalls: build("sell"), model: "synthetic-liquidity-v1", methodology: { orderBookDepth: 35, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 15 }, caveat: "Not options OI/GEX. Single depth snapshot and recent aggregated trades; spoofing/cancellations can distort displayed liquidity." }, { headers: { "Cache-Control": "private, no-store" } });
+    const payload = { symbol: "QQQUSDT", spot, bucketSize, asOf: Date.now(), tradeCount: trades.length, depthLevels: depth.bids.length + depth.asks.length, snapshotCount: hasPriorSnapshot ? 2 : 1, buyWalls: build("buy"), sellWalls: build("sell"), model: "synthetic-liquidity-v1.1", methodology: hasPriorSnapshot ? { orderBookDepth: 25, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 10, depthPersistence: 15 } : { orderBookDepth: 35, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 15 }, caveat: "Not options OI/GEX. Recent depth snapshots are process-local and may reset on cold starts; spoofing/cancellations can distort displayed liquidity." };
+    responseCache = { expiresAt: Date.now() + 15_000, payload };
+    return NextResponse.json(payload, { headers: { "Cache-Control": "private, max-age=10" } });
   } catch (error) {
     console.error("[Market Analysis] QQQ wall calculation failed:", error);
     return NextResponse.json({ error: error instanceof Error ? error.message : "qqq_wall_calculation_failed" }, { status: 502, headers: { "Cache-Control": "private, no-store" } });
