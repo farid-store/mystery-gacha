@@ -3,7 +3,7 @@ import { notifyAllUsers } from "@/lib/server/notifications";
 import type { RealtimeSignalsPayload, OhlcTuple } from "@/lib/vipSignalEngine";
 
 const LOOKBACK = 20;
-const MIN_SWEEP_POINTS = 1;
+const MIN_SWEEP_POINTS = 0;
 
 type SweepEvent = {
   id: string;
@@ -15,7 +15,7 @@ type SweepEvent = {
   close: number;
 };
 
-function detectSweeps(payload: RealtimeSignalsPayload): SweepEvent[] {
+function detectSweeps(payload: RealtimeSignalsPayload, symbol: string): SweepEvent[] {
   const events: SweepEvent[] = [];
   for (const [timeframe, rows] of Object.entries(payload.bars ?? {})) {
     if (!Array.isArray(rows) || rows.length < LOOKBACK + 2) continue;
@@ -37,27 +37,27 @@ function detectSweeps(payload: RealtimeSignalsPayload): SweepEvent[] {
     const poolLow = Math.min(...history.map((bar) => Number(bar[3])).filter(Number.isFinite));
     if (!Number.isFinite(poolHigh) || !Number.isFinite(poolLow)) continue;
 
-    const symbol = String(Object.keys(payload.bars).length ? (payload as any).symbol || "MT5" : "MT5");
+    const normalizedSymbol = symbol || "UNKNOWN";
     const bearishSweep = high > poolHigh + MIN_SWEEP_POINTS && close < poolHigh;
     const bullishSweep = low < poolLow - MIN_SWEEP_POINTS && close > poolLow;
     if (!bearishSweep && !bullishSweep) continue;
 
     const direction = bullishSweep ? "BULLISH" : "BEARISH";
     const level = bullishSweep ? poolLow : poolHigh;
-    const key = [payload.accountId, symbol, timeframe, candleTime, direction].join("_")
+    const key = [payload.accountId, normalizedSymbol, timeframe, candleTime, direction].join("_")
       .replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 180);
-    events.push({ id: key, symbol, timeframe, candleTime, direction, level, close });
+    events.push({ id: key, symbol: normalizedSymbol, timeframe, candleTime, direction, level, close });
   }
   return events;
 }
 
 /** Event-driven from the existing MT5 snapshot callback; no cron or polling is added. */
-export async function dispatchMarketAnalysisAlerts(payload: RealtimeSignalsPayload): Promise<number> {
+export async function dispatchMarketAnalysisAlerts(payload: RealtimeSignalsPayload, symbol: string): Promise<number> {
   const db = adminDb();
   const settings = (await db.collection("notificationSettings").doc("global").get()).data();
   if (settings?.categories?.market_analysis === false) return 0;
 
-  const events = detectSweeps(payload);
+  const events = detectSweeps(payload, symbol);
   let dispatched = 0;
   for (const event of events) {
     const ref = db.collection("marketAnalysisAlertEvents").doc(event.id);
