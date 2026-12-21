@@ -37,7 +37,7 @@ export const MODULES: TerminalModule[] = [
   {
     key: "backtest-lab",
     title: "Backtest Lab",
-    iconName: "activity",
+    iconName: "flask",
     desc: "Historical backtest, candle replay, entry/SL/TP, risk-reward, statistik, equity curve, drawdown, dan report.",
     minLevel: "member",
     ready: true,
