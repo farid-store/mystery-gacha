@@ -165,3 +165,11 @@ Commit lanjutan:
 - Belum ada integrasi Order Book/Level II. Build, browser, data runtime, dan access-level tests masih pending.
 
 | 2026-12-22 | Market Analysis | Klasifikasi BOS/CHoCH, validasi wick-rejection sweep pada candle terakhir, dan Premium/Discount berbasis EQ 60-bar | `4d35548` | Commit tersimpan; build/browser/runtime belum diuji |
+
+### Market Analysis — Key Levels (22 Desember 2026)
+- Panel Price Reference Map ditambahkan untuk range high/low 60 candle, confirmed swing high/low, dan equilibrium 50%.
+- Level diberi label sebagai reference teknikal, bukan order level broker atau rekomendasi entry.
+- Alert otomatis belum diaktifkan. Sebelum membuat alert, perlu audit sistem notifikasi/push yang sudah ada agar tidak membuat kanal atau permission baru yang bertabrakan.
+- Vercel untuk commit dokumentasi sebelumnya masih berstatus pending; build dan browser test belum terkonfirmasi.
+
+| 2026-12-22 | Market Analysis | Panel Key Levels: 60-bar range, confirmed swing, dan equilibrium reference | `976e94d` | Commit tersimpan; build/browser pending |
