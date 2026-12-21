@@ -210,8 +210,8 @@ Commit lanjutan:
 
 ### Market Analysis — Alert delivery resilience (22 Desember 2026)
 - Helper `notifyAllUsers` kini mengembalikan status boolean: sukses setelah inbox broadcast dan seluruh batch push diproses; false jika kategori dinonaktifkan atau delivery mengalami exception. Caller lama yang mengabaikan return value tetap kompatibel.
-- Event Market Analysis berstatus `delivery_failed` jika dispatch gagal dan dapat diklaim ulang pada callback berikutnya. Event yang sudah `dispatched` atau sedang `dispatching` tidak dikirim ulang.
+- Event Market Analysis berstatus `delivery_failed` jika dispatch gagal dan dapat diklaim ulang pada callback berikutnya. Event yang sudah `dispatched` atau sedang `dispatching` tidak dikirim ulang. ID notifikasi inbox broadcast juga deterministik per event sehingga retry tidak membuat item inbox duplikat; push memakai tag yang sama.
 - Dispatch Market Analysis diisolasi dengan try/catch setelah alur VIP. Kegagalan Market Analysis tidak lagi mengubah hasil pemrosesan VIP yang sudah berhasil menjadi HTTP 500.
 - Build, typecheck, Firestore transaction runtime, dan push delivery test tetap perlu dijalankan; Vercel sebelumnya terkena build rate limit.
 
-| 2026-12-22 | Notifications / Market Analysis | Tambah hasil delivery, retry untuk event gagal, dan isolasi error dari VIP | `6d45908`, `5036ac7`, `ac217fe` | Build/runtime/push belum diuji |
+| 2026-12-22 | Notifications / Market Analysis | Tambah hasil delivery, retry untuk event gagal, dan isolasi error dari VIP | `6d45908`, `5036ac7`, `ac217fe`, `4c9e641`, `831c960` | Build/runtime/push belum diuji |
