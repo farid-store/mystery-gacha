@@ -91,4 +91,6 @@ export const NOTIF_CATEGORIES = [
   "pdf_module",
   "membership_vip",
   "rewards_gacha",
+  "price_alert",
+  "market_analysis",
 ] as const;
