@@ -154,3 +154,14 @@ Commit lanjutan:
 
 
 | 2026-12-22 | Market Analysis | Validasi skema marketBars dari blueprint; query MTF dipisah per field timeframe dan candle diurutkan sebelum dipotong | `ceba280` | Commit tersimpan; build/browser dan verifikasi data runtime belum dilakukan |
+
+### Market Analysis — Structure & Range Context (22 Desember 2026)
+- Structure sequence ditambahkan: HH+HL = bullish structure; LH+LL = bearish structure. Jika swing tidak searah/kurang lengkap, status tetap unclassified.
+- Close candle terakhir yang menembus pivot high/low terkonfirmasi diklasifikasikan sebagai BOS bila searah struktur, atau CHoCH bila berlawanan. Break pada struktur unclassified tidak dipaksakan menjadi BOS/CHoCH.
+- Liquidity sweep validation ditambahkan secara konservatif: wick candle terakhir harus menembus equal-high/equal-low pool lebih dari tolerance, lalu candle yang sama harus close kembali di dalam level. Ini hanya validasi candle terakhir, bukan pemindaian seluruh histori atau sinyal entry.
+- Premium/Discount ditambahkan memakai midpoint dari 60-bar high-low range: di atas EQ = Premium, di bawah EQ = Discount, sama dengan EQ = Equilibrium.
+- Range panel menampilkan EQ, zona harga, dan status sweep; Structure Monitor menampilkan klasifikasi struktur dan break.
+- Semua perhitungan berasal dari OHLC MT5 Admin yang sudah diterima API. Jika histori candle/pivot tidak cukup, klasifikasi tidak dibuat.
+- Belum ada integrasi Order Book/Level II. Build, browser, data runtime, dan access-level tests masih pending.
+
+| 2026-12-22 | Market Analysis | Klasifikasi BOS/CHoCH, validasi wick-rejection sweep pada candle terakhir, dan Premium/Discount berbasis EQ 60-bar | `4d35548` | Commit tersimpan; build/browser/runtime belum diuji |
