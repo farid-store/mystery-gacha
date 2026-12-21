@@ -16,9 +16,9 @@ function finite(value: unknown) { const n = Number(value); return Number.isFinit
 function bucket(price: number, size: number) { return Math.round(price / size) * size; }
 
 export async function GET() {
-  if (responseCache && responseCache.expiresAt > Date.now()) return NextResponse.json(responseCache.payload, { headers: { "Cache-Control": "private, max-age=10" } });
   const access = await verifyMt5ApiAccess("market-analysis");
   if (!access.ok) return NextResponse.json({ error: access.error }, { status: access.status });
+  if (responseCache && responseCache.expiresAt > Date.now()) return NextResponse.json(responseCache.payload, { headers: { "Cache-Control": "private, max-age=10" } });
   try {
     const base = "https://fapi.binance.com/fapi/v1/";
     const options = { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000), next: { revalidate: 15 } };
@@ -83,7 +83,8 @@ export async function GET() {
       .map(({price,v}) => ({ price, score: score(v,side), depthNotional: side === "buy" ? v.bidDepth : v.askDepth, tradeNotional: side === "buy" ? v.sellTrades : v.buyTrades, reactionCount: side === "buy" ? v.buyReaction : v.sellReaction, persistence: side === "buy" ? v.bidPersistence : v.askPersistence }))
       .filter(row => row.score >= 18).sort((a,b) => b.score - a.score).slice(0,5)
       .sort((a,b) => side === "buy" ? b.price - a.price : a.price - b.price);
-    const payload = { symbol: "QQQUSDT", spot, bucketSize, asOf: Date.now(), tradeCount: trades.length, depthLevels: depth.bids.length + depth.asks.length, snapshotCount: hasPriorSnapshot ? 2 : 1, buyWalls: build("buy"), sellWalls: build("sell"), model: "synthetic-liquidity-v1.1", methodology: hasPriorSnapshot ? { orderBookDepth: 25, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 10, depthPersistence: 15 } : { orderBookDepth: 35, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 15 }, caveat: "Not options OI/GEX. Recent depth snapshots are process-local and may reset on cold starts; spoofing/cancellations can distort displayed liquidity." };
+    const latestTradeAt = trades.reduce((latest, trade) => Math.max(latest, finite(trade.T)), 0);
+    const payload = { symbol: "QQQUSDT", spot, bucketSize, asOf: Date.now(), latestTradeAt, tradeAgeSeconds: latestTradeAt ? Math.max(0, Math.round((Date.now() - latestTradeAt) / 1000)) : null, tradeCount: trades.length, depthLevels: depth.bids.length + depth.asks.length, snapshotCount: hasPriorSnapshot ? 2 : 1, buyWalls: build("buy"), sellWalls: build("sell"), model: "synthetic-liquidity-v1.1", methodology: hasPriorSnapshot ? { orderBookDepth: 25, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 10, depthPersistence: 15 } : { orderBookDepth: 35, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 15 }, caveat: "Not options OI/GEX. Recent depth snapshots are process-local and may reset on cold starts; spoofing/cancellations can distort displayed liquidity." };
     responseCache = { expiresAt: Date.now() + 15_000, payload };
     return NextResponse.json(payload, { headers: { "Cache-Control": "private, max-age=10" } });
   } catch (error) {
