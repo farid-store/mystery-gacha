@@ -197,3 +197,13 @@ Commit lanjutan:
 - Tidak ada perubahan pada repo `funded-journey` atau EA dalam tahap audit ini. Build, runtime Firestore, dan delivery push masih pending.
 
 | 2026-12-22 | Market Analysis | Trace EA → webhook → Firestore marketBars; temukan batas trade_only dan risiko ACK OHLC | Audit source `funded-journey/api/webhook.js` + EA v4.16 | Source traced; deployment ENV dan runtime coverage belum diverifikasi |
+
+### Market Analysis — Event-driven liquidity sweep alerts (22 Desember 2026)
+- Menambahkan deteksi liquidity sweep dari candle tertutup pada snapshot OHLC yang sudah tersedia di callback webhook Mystery Gacha. Tidak menambah cron, scheduler, polling, atau mengubah producer eksternal.
+- Deteksi memakai 20 candle historis sebelum candle tertutup terakhir; bullish sweep = wick menembus prior low lalu close kembali di atas level, bearish sweep = wick menembus prior high lalu close kembali di bawah level.
+- Event diberi ID deterministik dari account, symbol, timeframe, timestamp candle, dan arah; Firestore transaction mencegah event yang sama diklaim dua kali.
+- Notifikasi memakai kategori `market_analysis` dan helper FCM/inbox yang sudah ada. Isi pesan menegaskan bahwa sweep adalah informasi struktur pasar, bukan sinyal entry.
+- Pemicu hanya berjalan ketika endpoint snapshot MT5 yang sudah ada dipanggil. Karena producer eksternal tidak diubah, frekuensi/cakupan alert tetap mengikuti callback dan cakupan OHLC yang benar-benar dikirim; mode producer `trade_only` dapat membatasi histori.
+- Tidak ada perubahan pada `farid-store/funded-journey`, EA, atau endpoint cron. Build, lint, runtime Firestore, dan push delivery belum diuji.
+
+| 2026-12-22 | Market Analysis | Tambah event-driven liquidity sweep alert dengan deduplikasi dan FCM existing | `e3b6cea`, `0a74c63`, `568ac9c` | Implementasi source tersimpan; build/runtime/push test pending |
