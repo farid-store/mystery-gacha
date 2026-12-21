@@ -7,7 +7,7 @@ type FeedState = "loading" | "live" | "stale" | "offline" | "error";
 type MtfRow = { direction: "bullish" | "bearish" | "neutral" | "insufficient"; sample: number; last: number | null; mean?: number; changePct: number | null };
 type MarketPayload = { bars?: Bar[]; mtf?: Record<string, MtfRow>; status?: FeedState; receivedAt?: number | null; account?: { label?: string } | null; error?: string; source?: string; sourceLabel?: string };
 type WallLevel = { price: number; score: number; depthNotional: number; tradeNotional: number; reactionCount: number; persistence?: number };
-type WallPayload = { symbol?: string; spot?: number; bucketSize?: number; asOf?: number; tradeCount?: number; depthLevels?: number; snapshotCount?: number; buyWalls?: WallLevel[]; sellWalls?: WallLevel[]; error?: string };
+type WallPayload = { symbol?: string; spot?: number; bucketSize?: number; asOf?: number; tradeCount?: number; depthLevels?: number; snapshotCount?: number; latestTradeAt?: number; tradeAgeSeconds?: number | null; buyWalls?: WallLevel[]; sellWalls?: WallLevel[]; error?: string };
 
 
 const TF_LIST = ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1"];
@@ -187,7 +187,7 @@ export default function MarketAnalysisWorkspace() {
               <div><div className="ma-wall-title up">ESTIMATED PUT / BUY WALL</div>{(wallData.buyWalls || []).length ? wallData.buyWalls!.map(w=><div className="ma-wall-row" key={"b"+w.price}><div><b>{fmt(w.price)}</b><small>Depth {Math.round(w.depthNotional).toLocaleString("en-US")} · Agg. trades {Math.round(w.tradeNotional).toLocaleString("en-US")} · Persist {w.persistence !== undefined ? Math.round(w.persistence*100)+"%" : "—"}</small></div><div className="ma-wall-meter"><i style={{width:w.score+"%"}}/></div><strong>{w.score}</strong></div>) : <p className="ma-structure-note">Belum ada buy wall yang memenuhi ambang model.</p>}</div>
               <div><div className="ma-wall-title down">ESTIMATED CALL / SELL WALL</div>{(wallData.sellWalls || []).length ? wallData.sellWalls!.map(w=><div className="ma-wall-row" key={"s"+w.price}><div><b>{fmt(w.price)}</b><small>Depth {Math.round(w.depthNotional).toLocaleString("en-US")} · Trades {Math.round(w.tradeNotional).toLocaleString("en-US")}</small></div><div className="ma-wall-meter sell"><i style={{width:w.score+"%"}}/></div><strong>{w.score}</strong></div>) : <p className="ma-structure-note">Belum ada sell wall yang memenuhi ambang model.</p>}</div>
             </div>
-            <p className="ma-structure-note">Snapshot: {wallData.asOf ? new Date(wallData.asOf).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB" : "—"}. Skor relatif 0–100 dalam snapshot ini, bukan probabilitas. Order book dapat berubah/dibatalkan; data hanya estimasi dan bukan identifikasi whale.</p>
+            <p className="ma-structure-note">Snapshot: {wallData.asOf ? new Date(wallData.asOf).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB" : "—"} · Last trade: {wallData.latestTradeAt ? new Date(wallData.latestTradeAt).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB" : "—"} · Depth snapshots: {wallData.snapshotCount ?? 1}. Skor relatif 0–100, bukan probabilitas. Persistensi bersifat best-effort dan dapat reset saat serverless cold start; order book dapat berubah/dibatalkan.</p>
           </> : <div className="ma-empty compact"><h3>Waiting for QQQ market data</h3><p>Wall model hanya aktif pada Binance Futures · QQQUSDT.</p></div>}
         </article> : null}
       </section>
