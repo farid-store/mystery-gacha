@@ -173,3 +173,15 @@ Commit lanjutan:
 - Vercel untuk commit dokumentasi sebelumnya masih berstatus pending; build dan browser test belum terkonfirmasi.
 
 | 2026-12-22 | Market Analysis | Panel Key Levels: 60-bar range, confirmed swing, dan equilibrium reference | `976e94d` | Commit tersimpan; build/browser pending |
+
+### Notification integration audit — Market Analysis (22 Desember 2026)
+- Audit menemukan sistem yang dapat dipakai ulang: `notificationSettings/global`, Admin Notification Composer, kategori global, inbox `notifications`, FCM multicast, `PushMessageHandler`, dan `firebase-messaging-sw.js`.
+- Kategori `market_analysis` ditambahkan ke daftar kategori yang divalidasi API, default settings, halaman pengaturan Admin, serta daftar uji push.
+- Kategori `price_alert` yang sebelumnya sudah ada di pengaturan juga didaftarkan ke validator, test-push, dan composer. Sebelumnya kategori itu belum termasuk `NOTIF_CATEGORIES`, sehingga tidak dapat dipilih melalui composer/test API.
+- Test push kategori tetap memakai alur sistem yang ada; tidak mengubah payload FCM, service worker, penyimpanan token, atau permission.
+- Belum ada event source Market Analysis yang mengirim alert otomatis dari candle baru. Endpoint MT5 signal webhook saat ini memproses event sinyal VIP, bukan perubahan OHLC/marketBars. Koleksi `marketBars` dibaca oleh endpoint Market Analysis, tetapi jalur penulisannya tidak ditemukan di repo aplikasi ini.
+- Endpoint `/api/cron/price-alerts` dan UI konfigurasi Binance price alert memang ada, tetapi proyek sebelumnya menetapkan tidak memakai cron; endpoint itu tidak dipakai atau diubah dalam pekerjaan ini.
+- Alert otomatis Market Analysis masih menunggu identifikasi jalur event candle MT5 yang benar. Jangan polling endpoint publik atau menganggap cron berjalan.
+- Build, browser, dan push delivery test belum dijalankan.
+
+| 2026-12-22 | Notifications | Daftarkan kategori Market Analysis dan Price Alert pada validator, admin settings, composer, dan push test | `213c5fe`, `f0ae244`, `45d50f9`, `cf2f7a3`, `c653674` | Commit tersimpan; build/browser/push test pending |
