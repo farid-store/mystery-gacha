@@ -29,7 +29,7 @@ export default function MarketAnalysisWorkspace() {
     let timer: ReturnType<typeof setInterval>;
     const load = async () => {
       try {
-        const response = await fetch("/api/mt5/accounts", { cache: "no-store" });
+        const response = await fetch("/api/market-analysis/source", { cache: "no-store" });
         if (!response.ok) throw new Error("MT5 source unavailable");
         const data = await response.json();
         const rows = Array.isArray(data.accounts) ? data.accounts as Account[] : [];
