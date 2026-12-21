@@ -27,6 +27,14 @@ export const MODULES: TerminalModule[] = [
     ready: true,
   },
   {
+    key: "market-analysis",
+    title: "Market Analysis",
+    iconName: "trending-up",
+    desc: "Multi-timeframe trend, liquidity map, market structure, Fibonacci, dan order flow dari feed MT5 Admin.",
+    minLevel: "member",
+    ready: true,
+  },
+  {
     key: "account-dashboard",
     title: "Account Dashboard",
     iconName: "candles",
