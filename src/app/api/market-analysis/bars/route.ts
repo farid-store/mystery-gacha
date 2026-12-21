@@ -38,8 +38,8 @@ function mtfSummary(bars: CleanBar[]) {
 async function getBinanceBars(symbol: string, timeframe: string): Promise<CleanBar[]> {
   const interval = BINANCE_INTERVALS[timeframe];
   if (!interval) throw new Error("unsupported_binance_timeframe");
-  const params = new URLSearchParams({ symbol, interval, limit: "300" });
-  const response = await fetch("https://fapi.binance.com/fapi/v1/klines?" + params.toString(), {
+  const params = new URLSearchParams({ pair: symbol, contractType: "TRADIFI_PERPETUAL", interval, limit: "300" });
+  const response = await fetch("https://fapi.binance.com/fapi/v1/continuousKlines?" + params.toString(), {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(10000),
     next: { revalidate: 15 },
@@ -61,8 +61,8 @@ async function getBinancePayload(symbol: string, timeframe: string) {
   });
   if (!exchangeResponse.ok) throw new Error("binance_contract_status_unavailable");
   const exchangeInfo = await exchangeResponse.json() as { symbols?: Array<{ symbol: string; status: string; contractType: string; quoteAsset: string }> };
-  const contract = exchangeInfo.symbols?.find(item => item.symbol === symbol && item.status === "TRADING" && item.contractType === "PERPETUAL" && item.quoteAsset === "USDT");
-  if (!contract) throw new Error("binance_contract_not_trading");
+  const contract = exchangeInfo.symbols?.find(item => item.symbol === symbol && item.status === "TRADING" && item.contractType === "TRADIFI_PERPETUAL" && item.quoteAsset === "USDT");
+  if (!contract) throw new Error("binance_tradfi_contract_not_trading");
   const frames = Array.from(new Set([timeframe, ...MTF_FRAMES]));
   const results = await Promise.all(frames.map(async tf => [tf, await getBinanceBars(symbol, tf)] as const));
   const byFrame = Object.fromEntries(results);
@@ -75,7 +75,7 @@ async function getBinancePayload(symbol: string, timeframe: string) {
     available: (byFrame[timeframe] ?? []).length > 0,
     requested: { symbol, timeframe },
     source: "binance-usdm-perpetual",
-    sourceLabel: "Binance USDⓈ-M Perpetual",
+    sourceLabel: "Binance USDⓈ-M TradFi Perpetual",
   };
 }
 
@@ -98,7 +98,7 @@ export async function GET(request: Request) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "binance_ohlc_unavailable";
       console.error("[Market Analysis] Binance OHLC read failed:", error);
-      const status = message === "binance_contract_not_trading" ? 503 : 502;
+      const status = message === "binance_tradfi_contract_not_trading" ? 503 : 502;
       return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
     }
   }
