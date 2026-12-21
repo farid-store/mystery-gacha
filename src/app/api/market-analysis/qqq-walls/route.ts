@@ -109,11 +109,37 @@ export async function GET() {
     const candidates = Array.from(levels.entries()).map(([price,v]) => ({ price, v }));
     const build = (side: "buy" | "sell") => candidates
       .filter(({price,v}) => side === "buy" ? price < spot && (v.bidDepth > 0 || v.sellTrades > 0) : price > spot && (v.askDepth > 0 || v.buyTrades > 0))
-      .map(({price,v}) => ({ price, score: score(v,side), depthNotional: side === "buy" ? v.bidDepth : v.askDepth, tradeNotional: side === "buy" ? v.sellTrades : v.buyTrades, reactionCount: side === "buy" ? v.buyReaction : v.sellReaction, persistence: side === "buy" ? v.bidPersistence : v.askPersistence, depthChangePct: side === "buy" ? v.bidDepthChangePct : v.askDepthChangePct }))
+      .map(({price,v}) => { const depthChangePct = side === "buy" ? v.bidDepthChangePct : v.askDepthChangePct; const persistence = side === "buy" ? v.bidPersistence : v.askPersistence; const rowScore = score(v,side); return { price, score: rowScore, depthNotional: side === "buy" ? v.bidDepth : v.askDepth, tradeNotional: side === "buy" ? v.sellTrades : v.buyTrades, reactionCount: side === "buy" ? v.buyReaction : v.sellReaction, persistence, depthChangePct, status: depthChangePct !== null && depthChangePct <= -35 ? "Weakening" : rowScore >= 55 && (!hasPriorSnapshot || persistence >= 0.35) ? "Strong" : "New / Unconfirmed" }; })
       .filter(row => row.score >= 18).sort((a,b) => b.score - a.score).slice(0,5)
       .sort((a,b) => side === "buy" ? b.price - a.price : a.price - b.price);
+    // Flag only substantial same-bucket liquidity reductions; this is withdrawal evidence, not proof of spoofing.
+    const latestPrior = persisted.priorSnapshots.length ? persisted.priorSnapshots[persisted.priorSnapshots.length - 1] : null;
+    const liquidityEvents: Array<{ side: "buy" | "sell"; price: number; previousNotional: number; currentNotional: number; changePct: number; status: "Withdrawn" }> = [];
+    if (latestPrior) {
+      for (const side of ["bids", "asks"] as const) {
+        const priorEntries = Object.entries(latestPrior[side] || {});
+        const priorMax = Math.max(0, ...priorEntries.map(([,value]) => finite(value)));
+        for (const [key, previousNotionalRaw] of priorEntries) {
+          const previousNotional = finite(previousNotionalRaw);
+          if (previousNotional < priorMax * 0.35 || previousNotional <= 0) continue;
+          const currentNotional = finite(currentDepth[side]?.[key]);
+          const changePct = Math.round(((currentNotional - previousNotional) / previousNotional) * 100);
+          if (currentNotional <= previousNotional * 0.25) {
+            liquidityEvents.push({ side: side === "bids" ? "buy" : "sell", price: Number(key) * bucketSize, previousNotional: Math.round(previousNotional), currentNotional: Math.round(currentNotional), changePct, status: "Withdrawn" });
+          }
+        }
+      }
+    }
+    liquidityEvents.sort((a,b) => a.changePct - b.changePct);
+    const absorptionCandidates = candidates.map(({price,v}) => {
+      const bidAbsorption = price < spot && v.sellTrades > 0 && v.bidDepth > 0 && v.buyReaction > 0 && v.bidPersistence >= 0.35;
+      const askAbsorption = price > spot && v.buyTrades > 0 && v.askDepth > 0 && v.sellReaction > 0 && v.askPersistence >= 0.35;
+      if (bidAbsorption) return { side: "bid" as const, price, aggressiveNotional: Math.round(v.sellTrades), restingDepth: Math.round(v.bidDepth), reactionCount: v.buyReaction, persistence: v.bidPersistence, label: "Potential Bid Absorption" };
+      if (askAbsorption) return { side: "ask" as const, price, aggressiveNotional: Math.round(v.buyTrades), restingDepth: Math.round(v.askDepth), reactionCount: v.sellReaction, persistence: v.askPersistence, label: "Potential Ask Absorption" };
+      return null;
+    }).filter((item): item is NonNullable<typeof item> => item !== null).sort((a,b) => b.aggressiveNotional - a.aggressiveNotional).slice(0,6);
     const latestTradeAt = trades.reduce((latest, trade) => Math.max(latest, finite(trade.T)), 0);
-    const payload = { symbol: "QQQUSDT", spot, bucketSize, asOf: Date.now(), latestTradeAt, tradeAgeSeconds: latestTradeAt ? Math.max(0, Math.round((Date.now() - latestTradeAt) / 1000)) : null, tradeCount: trades.length, depthLevels: depth.bids.length + depth.asks.length, snapshotCount: persisted.snapshotCount, buyWalls: build("buy"), sellWalls: build("sell"), model: "synthetic-liquidity-v1.1", methodology: hasPriorSnapshot ? { orderBookDepth: 25, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 10, depthPersistence: 15 } : { orderBookDepth: 35, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 15 }, caveat: "Not options OI/GEX. Up to five aggregated depth snapshots persist in application Firestore; order cancellations/spoofing and server timing can still distort the estimate." };
+    const payload = { symbol: "QQQUSDT", spot, bucketSize, asOf: Date.now(), latestTradeAt, tradeAgeSeconds: latestTradeAt ? Math.max(0, Math.round((Date.now() - latestTradeAt) / 1000)) : null, tradeCount: trades.length, depthLevels: depth.bids.length + depth.asks.length, snapshotCount: persisted.snapshotCount, buyWalls: build("buy"), sellWalls: build("sell"), liquidityEvents: liquidityEvents.slice(0,8), absorptionCandidates, model: "synthetic-liquidity-v1.2", methodology: hasPriorSnapshot ? { orderBookDepth: 25, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 10, depthPersistence: 15 } : { orderBookDepth: 35, aggressiveTradeFlow: 30, tradedVolumeProfile: 20, candleReaction: 15 }, caveat: "Not options OI/GEX. Up to five aggregated depth snapshots persist in application Firestore; order cancellations/spoofing and server timing can still distort the estimate." };
     responseCache = { expiresAt: Date.now() + 15_000, payload };
     return NextResponse.json(payload, { headers: { "Cache-Control": "private, max-age=10" } });
   } catch (error) {
