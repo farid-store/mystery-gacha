@@ -51,19 +51,41 @@ export async function GET(request: Request) {
       return bu !== au ? bu - au : a.id.localeCompare(b.id);
     })[0];
     if (!selected) return NextResponse.json({ bars: [], status: "no_account", account: null });
-    const snapshot = await db.collection("accounts").doc(selected.id).collection("marketBars").orderBy("time", "desc").limit(500).get();
+    const barsRef = db.collection("accounts").doc(selected.id).collection("marketBars");
+    const symbolMatches = (bar: NonNullable<ReturnType<typeof cleanBar>>) => {
+      const s = normalized(bar.symbol);
+      return !!s && (s === symbol || (Math.min(s.length, symbol.length) >= 6 && (s.startsWith(symbol) || symbol.startsWith(s))));
+    };
+    const snapshot = await barsRef.orderBy("time", "desc").limit(500).get();
     const all = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as Row[];
     const bars = all.map(cleanBar).filter((bar): bar is NonNullable<ReturnType<typeof cleanBar>> => !!bar)
-      .filter((bar) => {
-        const s = normalized(bar.symbol);
-        const symbolMatch = !!s && (s === symbol || (Math.min(s.length, symbol.length) >= 6 && (s.startsWith(symbol) || symbol.startsWith(s))));
-        return symbolMatch && bar.timeframe === timeframe;
-      })
+      .filter((bar) => symbolMatches(bar) && bar.timeframe === timeframe)
       .sort((a, b) => a.time - b.time).slice(-300);
+
+    // MTF context uses the same Admin account and symbol. Small per-timeframe
+    // reads avoid mixing intervals or letting M1 bars crowd out higher TFs.
+    const mtfFrames = ["M5", "M15", "M30", "H1", "H4", "D1"];
+    const mtfSnapshots = await Promise.all(mtfFrames.map((tf) =>
+      barsRef.where("timeframe", "==", tf).limit(100).get()
+    ));
+    const mtf = Object.fromEntries(mtfFrames.map((tf, index) => {
+      const tfBars = mtfSnapshots[index].docs
+        .map((doc) => cleanBar({ id: doc.id, ...doc.data() } as Row))
+        .filter((bar): bar is NonNullable<ReturnType<typeof cleanBar>> => !!bar)
+        .filter((bar) => symbolMatches(bar) && bar.timeframe === tf)
+        .sort((a, b) => a.time - b.time);
+      if (tfBars.length < 20) return [tf, { direction: "insufficient", sample: tfBars.length, last: tfBars.at(-1)?.close ?? null, changePct: null }];
+      const recent = tfBars.slice(-20);
+      const last = recent[recent.length - 1].close;
+      const mean = recent.reduce((sum, bar) => sum + bar.close, 0) / recent.length;
+      const changePct = recent[0].close ? ((last - recent[0].close) / recent[0].close) * 100 : 0;
+      return [tf, { direction: last > mean ? "bullish" : last < mean ? "bearish" : "neutral", sample: tfBars.length, last, mean, changePct }];
+    }));
     const received = millis(selected.receivedAt);
     const age = received ? Math.max(0, now - received) : Infinity;
     return NextResponse.json({
       bars,
+      mtf,
       status: age <= 20000 ? "live" : age <= 60000 ? "stale" : "offline",
       account: { id: selected.id, label: String(selected.accountLabel || selected.name || selected.id) },
       receivedAt: received || null,
