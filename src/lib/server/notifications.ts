@@ -100,8 +100,12 @@ export async function notifyAllUsers(input: Omit<Notice, "userId" | "createInbox
         createdAt: new Date().toISOString(),
       });
     } catch (error) {
-      const code = Number((error as { code?: unknown })?.code);
-      if (!input.notificationId || (code !== 6 && code !== 409)) throw error;
+      const rawCode = (error as { code?: unknown })?.code;
+      const code = typeof rawCode === "string" ? rawCode.toLowerCase() : rawCode;
+      const alreadyExists =
+        code === 6 || code === 409 || code === "6" || code === "409" ||
+        code === "already-exists" || code === "already_exists";
+      if (!input.notificationId || !alreadyExists) throw error;
     }
     const messaging = getMessaging();
     let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
