@@ -222,3 +222,13 @@ Commit lanjutan:
 - Tidak mengubah payload FCM, penerima, token, atau alur webhook. Build dan runtime test masih perlu dijalankan.
 
 | 2026-12-22 | Notifications | Perkuat deteksi duplicate Firestore ID untuk retry broadcast idempotent | `237daa0` | Source commit; build/runtime/push belum diuji |
+
+
+### Market Analysis — Hybrid OHLC source (22 Desember 2026)
+- Market Analysis kini memiliki pemilih sumber data per workspace: Admin MT5 atau Binance USDⓈ-M Perpetual. Default tetap Admin MT5 agar perilaku lama tidak berubah.
+- Mode Binance hanya menyediakan dua instrumen yang diminta: XAUUSDT dan QQQUSDT. Simbol MT5 yang ada tetap tersedia saat sumber MT5 dipilih.
+- Endpoint OHLC memeriksa `exchangeInfo` Binance untuk memastikan kontrak berstatus TRADING, bertipe PERPETUAL, dan quote asset USDT sebelum mengambil candle.
+- Candlestick chart dan seluruh kalkulasi Market Analysis (bias, MTF, liquidity, structure, Fibonacci, key levels) memakai satu sumber yang dipilih pada request yang sama; data MT5 dan Binance tidak dicampur.
+- OHLC Binance diambil dari endpoint publik USDⓈ-M Futures klines tanpa API key. Respons exchangeInfo di-cache 60 detik dan klines 15 detik; UI tetap refresh 60 detik. Tidak menambah cron, scheduler, atau mengubah repo `funded-journey`.
+- Status feed dan label sumber mengikuti sumber terpilih. Kegagalan Binance ditampilkan sebagai error, tanpa fallback diam-diam ke MT5.
+- Build, typecheck, browser, API runtime, serta validasi simbol/timeframe pada deployment masih perlu diuji.
