@@ -130,7 +130,10 @@ Static source audit menemukan feed candle yang sebelumnya belum teridentifikasi:
 - Workspace sekarang menggambar candlestick SVG dari candle MT5 dan menghitung konteks awal: bias harga vs mean 20 bar, range high/low 60 bar, swing range 12 bar, dan Fibonacci retracement dari range 60 bar.
 - Data simbol/timeframe kosong atau tidak cocok sengaja dikecualikan agar chart tidak mencampur candle lintas instrumen/timeframe.
 - Order Book/Level II tetap belum tersedia karena koleksi `marketBars` adalah OHLC, bukan market depth.
-- MTF matrix penuh, pivot/BOS/CHoCH tervalidasi, liquidity sweep/pool, dan pengujian browser masih belum selesai.
+- Pivot swing terkonfirmasi ditambahkan dengan aturan 2 candle kiri + 2 candle kanan; level swing high/low terbaru dan sebelumnya ditampilkan.
+- Structure Monitor kini menandai close di atas/bawah pivot terkonfirmasi. Label BOS/CHoCH belum diberikan karena klasifikasi arah struktur sebelumnya belum divalidasi.
+- Liquidity Range kini mendeteksi kandidat equal-high/equal-low dari pivot berulang dengan toleransi berbasis range; ini hanya kandidat pool, bukan sinyal entry atau konfirmasi sweep.
+- MTF matrix penuh, klasifikasi BOS/CHoCH, validasi liquidity sweep, dan pengujian browser masih belum selesai.
 
 Commit lanjutan:
 - `1b80333816e857a93f64d1e9013367cabdc16cf5` — endpoint membaca Admin MT5 marketBars.
@@ -138,3 +141,6 @@ Commit lanjutan:
 - `de00bf29b25aa42fabe45888e6c83d683746ae3d` — filter ketat agar OHLC tanpa symbol/timeframe tidak tercampur.
 
 | 2026-12-22 | Market Analysis | Integrasi awal candle MT5 marketBars, candlestick chart, basic range/bias/Fibonacci; MTF lanjutan dan depth masih pending | `1b80333`, `8eabf49`, `de00bf2` | Vercel pending; browser/build belum diuji |
+
+
+| 2026-12-22 | Market Analysis | Pivot swing terkonfirmasi, close-break monitor, dan kandidat equal-high/equal-low liquidity pools | `5935b54` | Commit tersimpan; build/browser belum diuji |
