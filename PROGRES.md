@@ -256,3 +256,15 @@ Commit lanjutan:
 - Follow-up commit: aggressor-side flow direction, durable five-snapshot Firestore history in the application Firebase project, fixed USD 0.25 buckets, persistence visibility, latest trade timestamp, and authorization-before-cache check. Firestore write throttle is 30 seconds; no cron or scheduler.
 
 - Follow-up algoritma: tiap level kini menampilkan perubahan notional depth (%) terhadap snapshot sebelumnya untuk membantu melihat penambahan/pengurangan likuiditas. Ini indikator perubahan antrean, bukan bukti spoofing.
+
+
+### Market Analysis — QQQ Liquidity Withdrawal & Absorption (22 Desember 2026)
+- QQQ synthetic wall API kini membandingkan bucket bid/ask pada snapshot terakhir dengan snapshot sebelumnya.
+- Liquidity Withdrawal hanya ditandai bila depth sebelumnya termasuk konsentrasi besar (minimal 35% dari bucket terbesar pada sisi tersebut) dan depth bucket yang sama turun menjadi maksimal 25% dari nilai sebelumnya. Peristiwa ditampilkan sebagai Withdrawn beserta notional sebelum/sesudah dan persentase perubahan.
+- Status wall aktif: Strong, Weakening, atau New / Unconfirmed. Weakening dipicu penurunan depth minimal 35%; Strong memerlukan skor relatif minimal 55 dan, bila snapshot pembanding tersedia, persistensi minimal 35%.
+- Potential Bid Absorption memerlukan sell-aggressor flow, bid depth yang masih ada, reaksi candle yang menolak harga lebih rendah, dan persistensi depth. Potential Ask Absorption memakai kriteria simetris untuk buy-aggressor flow dan ask depth.
+- UI menampilkan daftar Liquidity Withdrawal dan Potential Absorption di bawah peta buy/sell wall. Semua indikator bersifat heuristik dari data agregat, bukan identifikasi whale, bukti spoofing, atau jaminan arah harga. Perbandingan hanya valid untuk bucket harga yang sama dan snapshot pembanding yang tersedia.
+- Tidak menambah API berbayar/key, cron, scheduler, atau mengubah repo `farid-store/funded-journey`.
+- Build, TypeScript, Binance endpoint runtime, Firestore transaction, dan browser test belum dijalankan; Vercel sebelumnya terkena build rate limit.
+
+| 2026-12-22 | Market Analysis | Tambah deteksi liquidity withdrawal, status wall, dan kandidat absorption QQQ | `7aef81c`, `926c06b` | Source commit; build/runtime/browser validation pending |
