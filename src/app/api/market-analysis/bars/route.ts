@@ -121,8 +121,8 @@ async function getBinancePayload(symbol: string, timeframe: string) {
     receivedAt: Date.now(),
     available: true,
     requested: { symbol, timeframe },
-    source: "binance-usdm-perpetual",
-    sourceLabel: "Binance USDⓈ-M TradFi Perpetual",
+    source: "binance-public-market-data",
+    sourceLabel: "Binance public market data · Futures → Spot fallback",
   };
 }
 
