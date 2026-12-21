@@ -79,7 +79,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const { eventsDispatched } = await syncAndDispatchVipAlerts(payload, rawAccountData);\n    const marketAnalysisAlertsDispatched = await dispatchMarketAnalysisAlerts(\n      payload,\n      String(rawAccountData?.priceSymbol || rawAccountData?.symbol || "XAUUSD")\n    );
+    const { eventsDispatched } = await syncAndDispatchVipAlerts(payload, rawAccountData);
+    const marketAnalysisAlertsDispatched = await dispatchMarketAnalysisAlerts(
+      payload,
+      String(rawAccountData?.priceSymbol || rawAccountData?.symbol || "XAUUSD")
+    );
 
     return Response.json({
       ok: true,
