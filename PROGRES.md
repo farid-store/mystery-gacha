@@ -93,3 +93,29 @@ Vercel status for prior commits reported a failure URL containing `upgradeToPro=
 | Date | Area | Change | Commit | Build/deploy/test |
 |---|---|---|---|---|
 | 2026-12-20 | Terminal Chart | Workspace route, Advanced Chart, Mini Symbol Overview, fixed pairs, real MTF switch, Macro Radar, Events calendar, S&P500/Crypto/IHSG/Forex heatmaps and cross rates | `86298fc`, `b1d7ba7` | Browser test pending; Vercel build rate-limited |
+
+
+## Status Market Analysis
+Route: `/t/market-analysis`
+Access: registered in `src/terminal/meta.ts`, minLevel `member`; route uses `requireTradingToolAccess`.
+Workspace: `src/components/MarketAnalysisWorkspace.tsx`.
+Source endpoint: `/api/market-analysis/source`; reads the shared Admin-owned Firestore `accounts` collection through the existing MT5 source Firebase project. API access is checked against the `market-analysis` tool key and configured Admin level.
+Implemented in this first pass:
+- [x] Market Analysis module registration and route.
+- [x] New responsive workspace shell and instrument/timeframe controls.
+- [x] Shared Admin MT5 account heartbeat status with 15-second refresh.
+- [x] Explicit unavailable states instead of fabricated chart/analysis values.
+- [ ] Historical OHLC/candle feed endpoint from MT5 source.
+- [ ] Calculated MTF trend, liquidity map, BOS/CHoCH, Fibonacci/key levels.
+- [ ] Supported broker depth/Level II feed for Order Book; account snapshots do not contain depth data.
+- [ ] Build, browser test, access-level test, and production deployment confirmation.
+
+### Market Analysis commits
+- `613843429b30e4eb3d0632ebbea5ec2cdb08f993` — add Market Analysis workspace.
+- `ead21efcf975f55e46a03c8914209f7cc2c69945` — register Market Analysis tool.
+- `a4f2ad97c30d74d7400ce17a83c739fb23997738` — route Market Analysis workspace.
+- `b30b5d5efbe72fa18f7cfcb9d58867fa73817af8` — add Market Analysis MT5 source endpoint.
+- `2684a732b8f3cfa8c9739376d84de2c1368d8526` — make MT5 API access resolve tool-specific level.
+- `26376536b84472498099bb32ab9d2b0d3ed6b69a` — connect workspace to scoped source endpoint.
+
+| 2026-12-21 | Market Analysis | Initial workspace, module route, Admin MT5 heartbeat endpoint; candle and depth analysis remain explicitly pending | `6138434`, `ead21ef`, `a4f2ad9`, `b30b5d5`, `2684a73`, `2637653` | Build/browser test/deploy pending |
