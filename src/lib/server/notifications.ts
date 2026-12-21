@@ -84,17 +84,25 @@ export async function notifyAdmins(input: Omit<Notice, "userId" | "createInbox" 
   }
 }
 
-export async function notifyAllUsers(input: Omit<Notice, "userId" | "createInbox" | "notificationId">): Promise<boolean> {
+export async function notifyAllUsers(input: Omit<Notice, "userId" | "createInbox">): Promise<boolean> {
   try {
     const db = adminDb();
     const settings = (await db.collection("notificationSettings").doc("global").get()).data();
     if (settings?.categories?.[input.category] === false) return false;
     const url = safePath(input.deepLink);
-    const ref = await db.collection("notifications").add({
-      audience: "all", userId: null, title: input.title.slice(0, 100),
-      body: input.body.slice(0, 500), category: input.category, deepLink: url,
-      createdAt: new Date().toISOString(),
-    });
+    const ref = input.notificationId
+      ? db.collection("notifications").doc(input.notificationId)
+      : db.collection("notifications").doc();
+    try {
+      await ref.create({
+        audience: "all", userId: null, title: input.title.slice(0, 100),
+        body: input.body.slice(0, 500), category: input.category, deepLink: url,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      const code = Number((error as { code?: unknown })?.code);
+      if (!input.notificationId || (code !== 6 && code !== 409)) throw error;
+    }
     const messaging = getMessaging();
     let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
     while (true) {
