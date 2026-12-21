@@ -63,7 +63,13 @@ export async function dispatchMarketAnalysisAlerts(payload: RealtimeSignalsPaylo
     let claimed = false;
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
-      if (snap.exists) return;
+      if (snap.exists) {
+        const existing = snap.data();
+        if (existing?.status !== "delivery_failed") return;
+        tx.update(ref, { status: "dispatching", retryAt: new Date().toISOString() });
+        claimed = true;
+        return;
+      }
       tx.create(ref, {
         ...event,
         accountId: payload.accountId,
@@ -75,14 +81,19 @@ export async function dispatchMarketAnalysisAlerts(payload: RealtimeSignalsPaylo
     if (!claimed) continue;
 
     const directionLabel = event.direction === "BULLISH" ? "Bullish" : "Bearish";
-    await notifyAllUsers({
+    const delivered = await notifyAllUsers({
       category: "market_analysis",
       title: `Liquidity Sweep · ${event.symbol}`,
       body: `${directionLabel} sweep pada ${event.timeframe}. Level ${event.level}; candle close ${event.close}. Ini informasi struktur pasar, bukan sinyal entry.`,
       deepLink: "/terminal",
     });
-    await ref.set({ status: "dispatched", dispatchedAt: new Date().toISOString() }, { merge: true });
-    dispatched += 1;
+    await ref.set(
+      delivered
+        ? { status: "dispatched", dispatchedAt: new Date().toISOString() }
+        : { status: "delivery_failed", lastAttemptAt: new Date().toISOString() },
+      { merge: true }
+    );
+    if (delivered) dispatched += 1;
   }
   return dispatched;
 }
