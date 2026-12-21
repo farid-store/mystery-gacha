@@ -310,11 +310,15 @@ Workspace: `src/components/BacktestLabWorkspace.tsx` + scoped stylesheet `Backte
 - [x] Eksekusi SL/TP candle-by-candle. Bila SL dan TP tersentuh pada candle yang sama, gunakan asumsi konservatif SL lebih dahulu.
 - [x] Statistik trade tertutup: net P/L, win rate, profit factor, max drawdown, jumlah win/loss, equity curve, trade history, ekspor CSV.
 - [x] Autosave dan pemulihan sesi lokal melalui localStorage browser.
-- [ ] Belum ada koneksi Firestore/cloud save-restore lintas perangkat pada workspace baru.
+- [x] Cloud save/restore Firestore lintas perangkat memakai Firebase Auth Golden Break yang sudah login (tanpa login kedua): API memverifikasi Firebase ID token, mengambil UID dari token server-side, lalu menyimpan di `users/{uid}/backtestLabSessions/default`. Tidak menerima UID dari client. Local fallback juga dipisahkan per UID.
+- [ ] Belum ada multi-session manager (buat/rename/duplikasi beberapa backtest terpisah); saat ini satu sesi default per akun.
 - [ ] Belum ada pending order, multi-position, drawing tools, indikator, multi-timeframe aggregation, atau prop-firm rule engine pada workspace baru.
 - [ ] Belum ada pengujian build/TypeScript, browser desktop/mobile, akurasi eksekusi terhadap tick/intrabar, dan production deployment. Candle OHLC saja tidak mengungkap urutan tick di dalam candle; asumsi SL-first menghindari hasil optimistis saat kedua level tersentuh.
 - [ ] Contract size, spread, dan komisi harus dikonfigurasi sesuai spesifikasi broker/simbol. Default hanya nilai awal simulasi, bukan spesifikasi universal.
 
+- `77d3bcf` — add authenticated Firestore session API (`GET`/`PUT`/`DELETE`) scoped to the existing Golden Break UID.
+- `ef7ef29` — connect Backtest Lab cloud restore/autosave to the existing Firebase Auth session.
+- `d459046` — isolate local fallback sessions per authenticated UID and clear cloud + local session together.
 ### Backtest Lab commits
 - `e48688f` — create standalone Backtest Lab workspace and core simulation.
 - `c263801` — add responsive Backtest Lab styling.
@@ -325,3 +329,6 @@ Workspace: `src/components/BacktestLabWorkspace.tsx` + scoped stylesheet `Backte
 - `d6ef9cb` — align currently registered tools with the documented roadmap order.
 
 | 2026-12-22 | Backtest Lab | Standalone CSV-driven replay workspace, execution ticket, core stats/equity and local autosave | `e48688f`, `c263801`, `4ee3b25`, `451c38d`, `5062c05` | Source committed; build, browser, data-accuracy and deployment validation pending |
+
+### Cloud identity and ownership
+Backtest Lab does not create a separate login. It reuses the existing Golden Break Firebase Auth session. The browser sends its Firebase ID token; API routes verify it through `requireUser`, derive `user.uid` on the server, and only access that UID's `users/{uid}/backtestLabSessions` subcollection. Client-supplied UID is ignored/not accepted. Each member can only read, write, and delete their own Backtest Lab session through the authenticated API.
