@@ -38,34 +38,59 @@ function mtfSummary(bars: CleanBar[]) {
 async function getBinanceBars(symbol: string, timeframe: string): Promise<CleanBar[]> {
   const interval = BINANCE_INTERVALS[timeframe];
   if (!interval) throw new Error("unsupported_binance_timeframe");
-  // Match QDOM's proven public-data path: query standard Futures klines directly.
-  // Do not gate OHLC behind exchangeInfo; metadata can fail independently of market data.
-  const urls = [
-    "https://fapi.binance.com/fapi/v1/klines?" + new URLSearchParams({ symbol, interval, limit: "300" }).toString(),
-    "https://fapi.binance.com/fapi/v1/continuousKlines?" + new URLSearchParams({ pair: symbol, contractType: "TRADIFI_PERPETUAL", interval, limit: "300" }).toString(),
+
+  // Follow QDOM's chart-data policy: Futures first, then Spot fallback.
+  // Spot has a second public host fallback to data-api.binance.vision.
+  const params = new URLSearchParams({ symbol, interval, limit: "1500" });
+  const candidates = [
+    { url: "https://fapi.binance.com/fapi/v1/klines?" + params.toString(), label: "Binance Futures" },
+    { url: "https://api.binance.com/api/v3/klines?" + new URLSearchParams({ symbol, interval, limit: "1000" }).toString(), label: "Binance Spot" },
+    { url: "https://data-api.binance.vision/api/v3/klines?" + new URLSearchParams({ symbol, interval, limit: "1000" }).toString(), label: "Binance Spot mirror" },
   ];
   let lastError = "binance_ohlc_unavailable";
-  for (const url of urls) {
+  for (const candidate of candidates) {
     try {
-      const response = await fetch(url, {
+      const response = await fetch(candidate.url, {
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(10000),
-        next: { revalidate: 15 },
+        signal: AbortSignal.timeout(9000),
+        cache: "no-store",
       });
+      const payload = await response.json() as unknown;
       if (!response.ok) {
-        lastError = response.status === 400 ? "binance_symbol_or_interval_unavailable" : "binance_ohlc_unavailable";
+        const detail = payload && typeof payload === "object" && "msg" in payload
+          ? String((payload as { msg?: unknown }).msg || "")
+          : "";
+        lastError = detail || (response.status === 400 ? "binance_symbol_or_interval_unavailable" : "binance_ohlc_unavailable");
+        console.warn("[Market Analysis] Binance OHLC host failed:", candidate.label, response.status, detail);
         continue;
       }
-      const rows = await response.json() as unknown;
-      if (!Array.isArray(rows) || rows.length === 0) { lastError = "invalid_binance_ohlc_payload"; continue; }
-      const bars = rows.map((row: any) => ({
+      if (!Array.isArray(payload) || payload.length === 0) {
+        lastError = "invalid_binance_ohlc_payload";
+        continue;
+      }
+      const bars = payload.map((row: any) => ({
         time: Math.floor(Number(row?.[0]) / 1000),
-        open: Number(row?.[1]), high: Number(row?.[2]), low: Number(row?.[3]), close: Number(row?.[4]),
-        symbol, timeframe,
-      })).filter((bar: CleanBar, index: number) => Number(rows[index]?.[6]) < Date.now() && bar.time > 0 && [bar.open, bar.high, bar.low, bar.close].every(Number.isFinite) && bar.high >= Math.max(bar.open, bar.close, bar.low) && bar.low <= Math.min(bar.open, bar.close, bar.high)).sort((a: CleanBar,b: CleanBar)=>a.time-b.time);
-      if (bars.length) return bars;
+        open: Number(row?.[1]),
+        high: Number(row?.[2]),
+        low: Number(row?.[3]),
+        close: Number(row?.[4]),
+        symbol,
+        timeframe,
+      })).filter((bar: CleanBar) =>
+        bar.time > 0 &&
+        [bar.open, bar.high, bar.low, bar.close].every(Number.isFinite) &&
+        bar.high >= Math.max(bar.open, bar.close, bar.low) &&
+        bar.low <= Math.min(bar.open, bar.close, bar.high)
+      ).sort((a: CleanBar, b: CleanBar) => a.time - b.time);
+      if (bars.length) {
+        console.info("[Market Analysis] Binance OHLC source:", candidate.label, { symbol, timeframe, count: bars.length });
+        return bars;
+      }
       lastError = "invalid_binance_ohlc_payload";
-    } catch { lastError = "binance_ohlc_unavailable"; }
+    } catch (error) {
+      lastError = "binance_ohlc_unavailable";
+      console.warn("[Market Analysis] Binance OHLC request failed:", candidate.label, error);
+    }
   }
   throw new Error(lastError);
 }
