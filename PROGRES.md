@@ -296,3 +296,30 @@ Commit lanjutan:
 - Build, endpoint runtime, and browser validation remain pending; previous Vercel build-rate-limit status means deployment is not yet confirmed.
 
 | 2026-12-22 | Market Analysis | Samakan metode pengambilan OHLC chart dengan QDOM tanpa mengambil UI/UX | `a249b02` + follow-up source-label commit | Source committed; deployment/runtime validation pending |
+
+
+## Backtest Lab — standalone workspace (22 Desember 2026)
+Route: `/t/backtest-lab`
+Registry: `src/terminal/meta.ts`, key `backtest-lab`, minimum level `member`.
+Workspace: `src/components/BacktestLabWorkspace.tsx` + scoped stylesheet `BacktestLabWorkspace.module.css`.
+- [x] Workspace baru terpisah dari halaman legacy `src/terminal/pages/backtest.ts`; file lama dan backup tidak diubah.
+- [x] Route dilindungi `requireTradingToolAccess("backtest-lab")`; modul terdaftar untuk level member sesuai kontrol akses berbasis level Admin.
+- [x] Import OHLC CSV/TSV ekspor MT5, validasi OHLC, pengurutan timestamp, deduplikasi candle, dan batas minimal 20 candle.
+- [x] Candle replay: play/pause, step -1/+1/+10, kecepatan replay, progress, chart candlestick.
+- [x] Simulasi posisi BUY/SELL dengan Entry, SL, TP, lot; validasi level entry; spread dan komisi; kalkulasi lot berbasis risk % dan contract size.
+- [x] Eksekusi SL/TP candle-by-candle. Bila SL dan TP tersentuh pada candle yang sama, gunakan asumsi konservatif SL lebih dahulu.
+- [x] Statistik trade tertutup: net P/L, win rate, profit factor, max drawdown, jumlah win/loss, equity curve, trade history, ekspor CSV.
+- [x] Autosave dan pemulihan sesi lokal melalui localStorage browser.
+- [ ] Belum ada koneksi Firestore/cloud save-restore lintas perangkat pada workspace baru.
+- [ ] Belum ada pending order, multi-position, drawing tools, indikator, multi-timeframe aggregation, atau prop-firm rule engine pada workspace baru.
+- [ ] Belum ada pengujian build/TypeScript, browser desktop/mobile, akurasi eksekusi terhadap tick/intrabar, dan production deployment. Candle OHLC saja tidak mengungkap urutan tick di dalam candle; asumsi SL-first menghindari hasil optimistis saat kedua level tersentuh.
+- [ ] Contract size, spread, dan komisi harus dikonfigurasi sesuai spesifikasi broker/simbol. Default hanya nilai awal simulasi, bukan spesifikasi universal.
+
+### Backtest Lab commits
+- `e48688f` — create standalone Backtest Lab workspace and core simulation.
+- `c263801` — add responsive Backtest Lab styling.
+- `4ee3b25` — wire protected `/t/backtest-lab` route.
+- `451c38d` — register Backtest Lab in trading tools.
+- `5062c05` — use supported module icon.
+
+| 2026-12-22 | Backtest Lab | Standalone CSV-driven replay workspace, execution ticket, core stats/equity and local autosave | `e48688f`, `c263801`, `4ee3b25`, `451c38d`, `5062c05` | Source committed; build, browser, data-accuracy and deployment validation pending |
