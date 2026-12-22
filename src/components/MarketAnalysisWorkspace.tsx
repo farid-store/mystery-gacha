@@ -174,8 +174,11 @@ function CandleChart({ bars, sourceLabel, buyWalls = [], sellWalls = [] }: { bar
         if(!d.b)return null;
         if(d.kind==="trendline")return <line key={d.id} x1={d.a.x} y1={d.a.y} x2={d.b.x} y2={d.b.y} stroke="#e5bd78" strokeWidth="1.8"/>;
         if(d.kind==="rectangle")return <rect key={d.id} x={Math.min(d.a.x,d.b.x)} y={Math.min(d.a.y,d.b.y)} width={Math.max(1,Math.abs(d.b.x-d.a.x))} height={Math.max(1,Math.abs(d.b.y-d.a.y))} fill="#e5bd78" fillOpacity=".09" stroke="#e5bd78" strokeWidth="1.4"/>;
+        const b=d.b;
+        if(!b)return null;
+        if(d.kind!=="fibonacci")return null;
         const levels=[0,.236,.382,.5,.618,.786,1];
-        return <g key={d.id}>{levels.map(level=>{const yy=d.a.y+(d.b.y-d.a.y)*level;return <g key={level}><line x1={Math.min(d.a.x,d.b.x)} x2={Math.max(d.a.x,d.b.x)} y1={yy} y2={yy} stroke="#d8b779" strokeOpacity=".85" strokeDasharray="4 3"/><text x={Math.max(d.a.x,d.b.x)+4} y={yy-3} fill="#d8b779" fontSize="9">{level.toFixed(3)} · {fmt(priceAt(yy))}</text></g>;})}</g>;
+        return <g key={d.id}>{levels.map(level=>{const yy=d.a.y+(b.y-d.a.y)*level;return <g key={level}><line x1={Math.min(d.a.x,b.x)} x2={Math.max(d.a.x,b.x)} y1={yy} y2={yy} stroke="#d8b779" strokeOpacity=".85" strokeDasharray="4 3"/><text x={Math.max(d.a.x,b.x)+4} y={yy-3} fill="#d8b779" fontSize="9">{level.toFixed(3)} · {fmt(priceAt(yy))}</text></g>;})}</g>;
       })}
       {pending?<circle cx={pending.x} cy={pending.y} r="4" fill="#e5bd78" stroke="#101a28" strokeWidth="2"/>:null}
     </svg>
