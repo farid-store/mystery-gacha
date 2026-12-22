@@ -424,3 +424,6 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Tab Chart Tools diperbarui agar daftar drawing baru tidak membaca properti lama yang tidak tersedia.
 - Build, type-check, dan pengujian interaksi browser belum dijalankan; verifikasi akhir masih menunggu deployment.
 - Commit rangkaian: `b457af9`, `1ffc5d3`, `d5eacd8`, `e9260ca`, `e13b41e`.
+
+- Kontrol objek tambahan: Undo drawing terakhir, Hide/Show drawings, Magnet snap ke OHLC candle terdekat, dan Clear all. Toolbar dibuat scrollable agar tetap usable di layar kecil.
+- Perbaikan JSX conditional untuk visibilitas drawing: `4930ef2`.
