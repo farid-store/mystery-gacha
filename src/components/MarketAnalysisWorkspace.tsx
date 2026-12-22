@@ -16,6 +16,76 @@ const TF_LIST = ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1"];
 const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 5 });
 const timeFmt = (n: number) => new Date(n * 1000).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" });
 
+const BINANCE_INTERVALS: Record<string, string> = { M1: "1m", M5: "5m", M15: "15m", M30: "30m", H1: "1h", H4: "4h", D1: "1d", W1: "1w" };
+const BINANCE_HOSTS = {
+  fut: "https://fapi.binance.com/fapi/v1/",
+  spot: "https://api.binance.com/api/v3/",
+  mirror: "https://data-api.binance.vision/api/v3/",
+} as const;
+
+async function fetchBinanceJson(url: string): Promise<unknown> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch(url, { signal: controller.signal, cache: "no-store", headers: { Accept: "application/json" } });
+    return await response.json() as unknown;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Same public browser-side kline host order as Quantum DOM: Futures -> Spot.
+// The public Spot mirror is used only when the Spot request itself fails.
+async function fetchBinanceKlines(symbol: string, timeframe: string): Promise<Bar[]> {
+  const interval = BINANCE_INTERVALS[timeframe];
+  if (!interval) throw new Error("unsupported_binance_timeframe");
+  const request = (base: string, limit: number) =>
+    fetchBinanceJson(base + "klines?" + new URLSearchParams({ symbol, interval, limit: String(limit) }).toString());
+  let payload: unknown;
+  let host: "fut" | "spot" = "fut";
+  try {
+    payload = await request(BINANCE_HOSTS.fut, 1500);
+    if (!Array.isArray(payload)) throw new Error("Binance Futures returned a non-array response");
+  } catch (futuresError) {
+    host = "spot";
+    try {
+      payload = await request(BINANCE_HOSTS.spot, 1000);
+    } catch {
+      payload = await request(BINANCE_HOSTS.mirror, 1000);
+    }
+    if (!Array.isArray(payload)) {
+      const detail = payload && typeof payload === "object" && "msg" in payload
+        ? String((payload as { msg?: unknown }).msg || "")
+        : "";
+      throw new Error(detail || (futuresError instanceof Error ? futuresError.message : "Binance candle feed unavailable"));
+    }
+  }
+  if (!Array.isArray(payload)) throw new Error("Binance returned an invalid kline payload");
+  const bars = payload.map((row: unknown) => {
+    const k = row as unknown[];
+    return {
+      time: Math.floor(Number(k[0]) / 1000),
+      open: Number(k[1]), high: Number(k[2]), low: Number(k[3]), close: Number(k[4]),
+      symbol, timeframe,
+    };
+  }).filter((bar: Bar) =>
+    bar.time > 0 &&
+    [bar.open, bar.high, bar.low, bar.close].every(Number.isFinite) &&
+    bar.high >= Math.max(bar.open, bar.close, bar.low) &&
+    bar.low <= Math.min(bar.open, bar.close, bar.high)
+  ).sort((a: Bar, b: Bar) => a.time - b.time);
+  if (!bars.length) throw new Error("binance_ohlc_empty");
+  return bars;
+}
+
+function summarizeBinanceMtf(bars: Bar[]): MtfRow {
+  if (bars.length < 20) return { direction: "insufficient", sample: bars.length, last: bars[bars.length - 1]?.close ?? null, changePct: null };
+  const recent = bars.slice(-20), last = recent[recent.length - 1].close;
+  const mean = recent.reduce((sum, bar) => sum + bar.close, 0) / recent.length;
+  const changePct = recent[0].close ? ((last - recent[0].close) / recent[0].close) * 100 : 0;
+  return { direction: last > mean ? "bullish" : last < mean ? "bearish" : "neutral", sample: bars.length, last, mean, changePct };
+}
+
 function CandleChart({ bars, sourceLabel, buyWalls = [], sellWalls = [] }: { bars: Bar[]; sourceLabel: string; buyWalls?: WallLevel[]; sellWalls?: WallLevel[] }) {
   const visible = bars.slice(-90);
   if (!visible.length) return <div className="ma-empty"><div className="ma-cross">⌁</div><h3>Belum ada candle untuk instrumen ini</h3><p>Sumber terhubung, tetapi belum ada OHLC valid untuk simbol dan timeframe yang dipilih.</p></div>;
@@ -58,17 +128,41 @@ export default function MarketAnalysisWorkspace() {
     const load = async () => {
       setLoadingBars(true);
       try {
-        const query = new URLSearchParams({ symbol, timeframe, source });
-        const response = await fetch("/api/market-analysis/bars?" + query.toString(), { cache: "no-store" });
-        const data = await response.json() as MarketPayload;
-        if (!response.ok) throw new Error(data.error || "Market feed unavailable");
-        if (!active) return;
-        setBars(Array.isArray(data.bars) ? data.bars : []);
-        setMtf(data.mtf && typeof data.mtf === "object" ? data.mtf : {});
-        setState(data.status || "offline");
-        setUpdatedAt(data.receivedAt || 0);
-        setAccountLabel(data.account?.label || (source === "binance" ? "Public Binance Futures feed" : "Admin MT5"));
-        setSourceLabel(data.sourceLabel || (source === "binance" ? "Binance USDⓈ-M TradFi Perpetual" : "Admin MT5 · marketBars"));
+        if (source === "binance") {
+          const contractSymbol = symbol === "XAUUSD" ? "XAUUSDT" : "QQQUSDT";
+          const frames = Array.from(new Set([timeframe, "M5", "M15", "M30", "H1", "H4", "D1"]));
+          const results = await Promise.allSettled(frames.map(tf => fetchBinanceKlines(contractSymbol, tf)));
+          const selectedIndex = frames.indexOf(timeframe);
+          const selected = results[selectedIndex];
+          if (selected.status !== "fulfilled") throw selected.reason;
+          const nextMtf: Record<string, MtfRow> = {};
+          frames.forEach((tf, index) => {
+            if (tf === timeframe) return;
+            const result = results[index];
+            nextMtf[tf] = result.status === "fulfilled"
+              ? summarizeBinanceMtf(result.value)
+              : { direction: "insufficient", sample: 0, last: null, changePct: null };
+          });
+          if (!active) return;
+          setBars(selected.value);
+          setMtf(nextMtf);
+          setState("live");
+          setUpdatedAt(Date.now());
+          setAccountLabel("Public Binance market feed");
+          setSourceLabel("Binance Futures → Spot fallback · browser direct");
+        } else {
+          const query = new URLSearchParams({ symbol, timeframe, source });
+          const response = await fetch("/api/market-analysis/bars?" + query.toString(), { cache: "no-store" });
+          const data = await response.json() as MarketPayload;
+          if (!response.ok) throw new Error(data.error || "Market feed unavailable");
+          if (!active) return;
+          setBars(Array.isArray(data.bars) ? data.bars : []);
+          setMtf(data.mtf && typeof data.mtf === "object" ? data.mtf : {});
+          setState(data.status || "offline");
+          setUpdatedAt(data.receivedAt || 0);
+          setAccountLabel(data.account?.label || "Admin MT5");
+          setSourceLabel(data.sourceLabel || "Admin MT5 · marketBars");
+        }
         setError("");
       } catch (e) {
         if (active) { setState("error"); setError(e instanceof Error ? e.message : "Source unavailable"); }
