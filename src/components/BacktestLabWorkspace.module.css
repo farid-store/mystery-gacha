@@ -4,3 +4,9 @@
 .drawingToolbar button:hover,.drawingToolbar button.drawingActive{background:#293247;border-color:#c4a45a;color:#e5c77e}
 .drawingToolbar span{font-size:9px;color:#8594a8;margin-left:auto}
 @media(max-width:560px){.drawingToolbar{gap:5px}.drawingToolbar button{padding:7px;font-size:9px}.drawingToolbar span{width:100%;margin:2px 0 0}}
+
+.drawingToolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-height:124px;overflow:auto;padding:7px 3px 9px;border-bottom:1px solid #25354a;margin-bottom:8px;scrollbar-width:thin;scrollbar-color:#46556b transparent}
+.drawingToolbar button{display:inline-flex;align-items:center;gap:5px;background:#111e2e;border:1px solid #304158;color:#aebacc;border-radius:7px;padding:7px 9px;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.drawingToolbar button:hover,.drawingToolbar button.drawingActive{background:#293247;border-color:#c4a45a;color:#e5c77e}
+.drawingToolbar span{font-size:9px;color:#8594a8;margin-left:auto;white-space:nowrap}
+@media(max-width:560px){.drawingToolbar{gap:5px;max-height:156px}.drawingToolbar button{padding:7px;font-size:9px}.drawingToolbar span{width:100%;margin:2px 0 0}}
