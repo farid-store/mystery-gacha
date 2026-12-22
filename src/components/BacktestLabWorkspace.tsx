@@ -11,15 +11,38 @@ type Rule={dailyLoss:number;maxDrawdown:number;profitTarget:number;maxTrades:num
 type Trade={id:number;side:Side;time:number;exitTime:number;entry:number;exit:number;sl:number;tp:number;lots:number;pnl:number;reason:string};
 const KEY="gbc-backtest-lab-v1",fmt=(v:number,d=2)=>Number.isFinite(v)?v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}):"—",date=(v:number)=>new Date(v*1000).toLocaleString("id-ID",{timeZone:"Asia/Jakarta",dateStyle:"medium",timeStyle:"short"});
 function parseCsv(text:string):Bar[]{
- const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)throw Error("CSV kosong.");
- const first=lines[0],sep=(first.match(/;/g)?.length||0)>(first.match(/,/g)?.length||0)?";":first.includes("\t")?"\t":",";
- const split=(s:string)=>{const a:string[]=[];let v="",q=false;for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'){if(q&&s[i+1]==='"'){v+='"';i++;}else q=!q;}else if(c===sep&&!q){a.push(v.trim());v="";}else v+=c;}a.push(v.trim());return a;};
- const h=split(first).map(x=>x.toLowerCase().replace(/[<>\s_-]/g,"")),idx=(...k:string[])=>h.findIndex(x=>k.includes(x)),ti=idx("time","datetime","timestamp"),di=idx("date"),oi=idx("open"),hi=idx("high"),li=idx("low"),ci=idx("close");
- if([oi,hi,li,ci].some(x=>x<0)||(ti<0&&di<0))throw Error("Kolom CSV harus Date/Time/Open/High/Low/Close atau time/open/high/low/close.");
- const out:Bar[]=[];for(const line of lines.slice(1)){const r=split(line),raw=ti>=0?r[ti]:r[di];let t=Number(raw);if(!Number.isFinite(t)||t<1e8){const d=di>=0?r[di]:raw,tm=ti>=0&&ti!==di?r[ti]:"00:00";t=Date.parse(d.replace(/\\./g,"-")+"T"+tm+"Z")/1000;}else if(t>1e12)t/=1000;
- const n=(i:number)=>Number(String(r[i]??"").replace(",",".")),b={time:t,open:n(oi),high:n(hi),low:n(li),close:n(ci)};
- if(Number.isFinite(t)&&[b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high))out.push(b);}
- const m=new Map<number,Bar>();out.forEach(b=>m.set(b.time,b));const sorted=[...m.values()].sort((a,b)=>a.time-b.time);if(sorted.length<20)throw Error("Minimal 20 candle valid diperlukan.");return sorted;
+ const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());
+ if(lines.length<2)throw Error("CSV kosong atau hanya berisi header.");
+ const first=lines[0];
+ const counts={tab:(first.match(/\t/g)||[]).length,semicolon:(first.match(/;/g)||[]).length,comma:(first.match(/,/g)||[]).length};
+ const sep=counts.tab>=counts.semicolon&&counts.tab>=counts.comma?"\t":counts.semicolon>counts.comma?";":",";
+ const split=(s:string)=>{const out:string[]=[];let value="",quoted=false;for(let i=0;i<s.length;i++){const ch=s[i];if(ch==='"'){if(quoted&&s[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===sep&&!quoted){out.push(value.trim());value="";}else value+=ch;}out.push(value.trim());return out;};
+ const headers=split(first).map(x=>x.toLowerCase().replace(/[<>\s_-]/g,""));
+ const idx=(...keys:string[])=>headers.findIndex(x=>keys.includes(x));
+ const ti=idx("time","datetime","timestamp"),di=idx("date"),oi=idx("open"),hi=idx("high"),li=idx("low"),ci=idx("close");
+ if([oi,hi,li,ci].some(x=>x<0)||(ti<0&&di<0))throw Error("Header tidak dikenali. Gunakan kolom Date, Time, Open, High, Low, Close (format MT5 juga didukung).");
+ const out:Bar[]=[];
+ for(const line of lines.slice(1)){
+  const row=split(line);
+  const rawTime=ti>=0?row[ti]:"";
+  const rawDate=di>=0?row[di]:rawTime;
+  let timestamp=Number(rawTime);
+  if(!Number.isFinite(timestamp)||timestamp<100000000){
+   const datePart=String(rawDate||"").trim().replace(/[./]/g,"-");
+   const timePart=ti>=0&&ti!==di?String(rawTime||"00:00:00").trim():"00:00:00";
+   const isoDate=datePart.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+   const isoTime=timePart.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+   if(!isoDate||!isoTime)continue;
+   timestamp=Date.UTC(Number(isoDate[1]),Number(isoDate[2])-1,Number(isoDate[3]),Number(isoTime[1]),Number(isoTime[2]),Number(isoTime[3]||0))/1000;
+  }else if(timestamp>1e12)timestamp/=1000;
+  const numeric=(index:number)=>Number(String(row[index]??"").trim().replace(",","."));
+  const candle={time:timestamp,open:numeric(oi),high:numeric(hi),low:numeric(li),close:numeric(ci)};
+  if(Number.isFinite(timestamp)&&timestamp>0&&[candle.open,candle.high,candle.low,candle.close].every(Number.isFinite)&&candle.high>=Math.max(candle.open,candle.close,candle.low)&&candle.low<=Math.min(candle.open,candle.close,candle.high))out.push(candle);
+ }
+ const unique=new Map<number,Bar>();out.forEach(candle=>unique.set(candle.time,candle));
+ const sorted=[...unique.values()].sort((x,y)=>x.time-y.time);
+ if(sorted.length<20)throw Error("Hanya "+sorted.length+" candle OHLC valid ditemukan. Minimal 20 candle diperlukan. Periksa delimiter dan format Date/Time.");
+ return sorted;
 }
 function sma(bars:Bar[],period:number){return bars.map((_,i)=>i+1<period?null:bars.slice(i+1-period,i+1).reduce((v,x)=>v+x.close,0)/period);}
 function Chart({bars,positions,pending,drawings,show20,show50}:{bars:Bar[];positions:Pos[];pending:Pending[];drawings:Drawing[];show20:boolean;show50:boolean}){
