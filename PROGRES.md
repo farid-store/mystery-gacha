@@ -429,3 +429,5 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Perbaikan JSX conditional untuk visibilitas drawing: `4930ef2`.
 
 - Penyempurnaan final: skala chart membaca semua anchor drawing baru, marker Arrow SVG disiapkan, dan atribut event SVG dikembalikan ke elemen SVG (bukan child group). Commit: `fc1cf4e`, `29061b8`.
+
+- Crosshair aktif dengan garis vertikal/horizontal dan label harga saat pointer bergerak; Text tool menggunakan label yang diisi pada Chart Tools. Commit: `2dd29ee`, `16423c7`.
