@@ -42,12 +42,10 @@ async function fetchBinanceKlines(symbol: string, timeframe: string): Promise<Ba
   const request = (base: string, limit: number) =>
     fetchBinanceJson(base + "klines?" + new URLSearchParams({ symbol, interval, limit: String(limit) }).toString());
   let payload: unknown;
-  let host: "fut" | "spot" = "fut";
   try {
     payload = await request(BINANCE_HOSTS.fut, 1500);
     if (!Array.isArray(payload)) throw new Error("Binance Futures returned a non-array response");
   } catch (futuresError) {
-    host = "spot";
     try {
       payload = await request(BINANCE_HOSTS.spot, 1000);
     } catch {
@@ -137,7 +135,6 @@ export default function MarketAnalysisWorkspace() {
           if (selected.status !== "fulfilled") throw selected.reason;
           const nextMtf: Record<string, MtfRow> = {};
           frames.forEach((tf, index) => {
-            if (tf === timeframe) return;
             const result = results[index];
             nextMtf[tf] = result.status === "fulfilled"
               ? summarizeBinanceMtf(result.value)
