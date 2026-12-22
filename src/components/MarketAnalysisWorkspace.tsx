@@ -76,6 +76,59 @@ async function fetchBinanceKlines(symbol: string, timeframe: string): Promise<Ba
   return bars;
 }
 
+
+type BinanceDepthPayload = { bids?: [string,string][]; asks?: [string,string][] };
+type BinanceTrade = { p: string; q: string; m: boolean; T: number };
+async function fetchBrowserQqqWalls(): Promise<WallPayload> {
+  const base = BINANCE_HOSTS.fut;
+  const [depthRaw, tradesRaw, priceRaw, candlesRaw] = await Promise.all([
+    fetchBinanceJson(base + "depth?symbol=QQQUSDT&limit=500"),
+    fetchBinanceJson(base + "aggTrades?symbol=QQQUSDT&limit=1000"),
+    fetchBinanceJson(base + "ticker/price?symbol=QQQUSDT"),
+    fetchBinanceJson(base + "klines?symbol=QQQUSDT&interval=1m&limit=120"),
+  ]);
+  const depth = depthRaw as BinanceDepthPayload;
+  const trades = tradesRaw as BinanceTrade[];
+  const price = priceRaw as { price?: string };
+  const candles = candlesRaw as unknown[][];
+  const spot = Number(price?.price);
+  if (!(spot > 0) || !Array.isArray(depth?.bids) || !Array.isArray(depth?.asks) || !Array.isArray(trades) || !Array.isArray(candles)) {
+    const message = [depthRaw, tradesRaw, priceRaw, candlesRaw].find(x => x && typeof x === "object" && "msg" in x) as { msg?: string } | undefined;
+    throw new Error(message?.msg || "binance_qqq_liquidity_data_unavailable");
+  }
+  const bucketSize = 0.25;
+  type Agg = { bidDepth: number; askDepth: number; buyTrades: number; sellTrades: number; volume: number; buyReaction: number; sellReaction: number };
+  const levels = new Map<number,Agg>();
+  const get = (priceLevel: number) => {
+    const key = Math.round(priceLevel / bucketSize) * bucketSize;
+    if (!levels.has(key)) levels.set(key,{bidDepth:0,askDepth:0,buyTrades:0,sellTrades:0,volume:0,buyReaction:0,sellReaction:0});
+    return levels.get(key)!;
+  };
+  for (const [p,q] of depth.bids) { const px=Number(p), qty=Number(q); if(px>0&&qty>0)get(px).bidDepth+=px*qty; }
+  for (const [p,q] of depth.asks) { const px=Number(p), qty=Number(q); if(px>0&&qty>0)get(px).askDepth+=px*qty; }
+  for (const trade of trades) { const px=Number(trade.p), notional=px*Number(trade.q); if(px>0&&notional>0){const level=get(px);level.volume+=notional;if(trade.m)level.sellTrades+=notional;else level.buyTrades+=notional;} }
+  for (const candle of candles) {
+    const high=Number(candle[2]), low=Number(candle[3]), close=Number(candle[4]);
+    if(!(high>0&&low>0&&close>0))continue;
+    for(const [levelPrice,value] of levels){if(Math.abs(high-levelPrice)<=bucketSize*1.5&&close<levelPrice)value.sellReaction++;if(Math.abs(low-levelPrice)<=bucketSize*1.5&&close>levelPrice)value.buyReaction++;}
+  }
+  const values=Array.from(levels.entries());
+  const max=(pick:(v:Agg)=>number)=>Math.max(1,...values.map(([,v])=>pick(v)));
+  const maxBid=max(v=>v.bidDepth),maxAsk=max(v=>v.askDepth),maxBuy=max(v=>v.buyTrades),maxSell=max(v=>v.sellTrades),maxVolume=max(v=>v.volume),maxBuyReact=max(v=>v.buyReaction),maxSellReact=max(v=>v.sellReaction);
+  const build=(side:"buy"|"sell")=>values.map(([price,v])=>{
+    const depth=side==="buy"?v.bidDepth/maxBid:v.askDepth/maxAsk;
+    const flow=side==="buy"?v.sellTrades/maxSell:v.buyTrades/maxBuy;
+    const volume=v.volume/maxVolume;
+    const reaction=side==="buy"?v.buyReaction/maxBuyReact:v.sellReaction/maxSellReact;
+    const score=Math.round((depth*40+flow*30+volume*20+reaction*10)*100)/100;
+    return {price,score,depthNotional:side==="buy"?v.bidDepth:v.askDepth,tradeNotional:side==="buy"?v.sellTrades:v.buyTrades,reactionCount:side==="buy"?v.buyReaction:v.sellReaction,persistence:0,depthChangePct:null,status:"New / Unconfirmed" as const};
+  }).filter(row=>side==="buy"?row.price<spot&&row.depthNotional>0:row.price>spot&&row.depthNotional>0)
+    .filter(row=>row.score>=18).sort((a,b)=>b.score-a.score).slice(0,5)
+    .sort((a,b)=>side==="buy"?b.price-a.price:a.price-b.price);
+  const latestTradeAt=trades.reduce((latest,t)=>Math.max(latest,Number(t.T)||0),0);
+  return {symbol:"QQQUSDT",spot,bucketSize,asOf:Date.now(),latestTradeAt,tradeAgeSeconds:latestTradeAt?Math.max(0,Math.round((Date.now()-latestTradeAt)/1000)):null,tradeCount:trades.length,depthLevels:depth.bids.length+depth.asks.length,snapshotCount:1,buyWalls:build("buy"),sellWalls:build("sell"),liquidityEvents:[],absorptionCandidates:[],model:"synthetic-liquidity-browser-v1",methodology:{orderBookDepth:40,aggressiveTradeFlow:30,tradedVolumeProfile:20,candleReaction:10},caveat:"Single live browser snapshot; persistence and withdrawal history are not included."};
+}
+
 function summarizeBinanceMtf(bars: Bar[]): MtfRow {
   if (bars.length < 20) return { direction: "insufficient", sample: bars.length, last: bars[bars.length - 1]?.close ?? null, changePct: null };
   const recent = bars.slice(-20), last = recent[recent.length - 1].close;
@@ -86,24 +139,49 @@ function summarizeBinanceMtf(bars: Bar[]): MtfRow {
 
 function CandleChart({ bars, sourceLabel, buyWalls = [], sellWalls = [] }: { bars: Bar[]; sourceLabel: string; buyWalls?: WallLevel[]; sellWalls?: WallLevel[] }) {
   const visible = bars.slice(-90);
+  const [tool,setTool]=useState<"cursor"|"horizontal"|"trendline"|"rectangle"|"fibonacci">("cursor");
+  const [drawings,setDrawings]=useState<Array<{id:number;kind:"horizontal"|"trendline"|"rectangle"|"fibonacci";a:{x:number;y:number};b?:{x:number;y:number}}>>([]);
+  const [pending,setPending]=useState<{x:number;y:number}|null>(null);
   if (!visible.length) return <div className="ma-empty"><div className="ma-cross">⌁</div><h3>Belum ada candle untuk instrumen ini</h3><p>Sumber terhubung, tetapi belum ada OHLC valid untuk simbol dan timeframe yang dipilih.</p></div>;
-  const width = 920, height = 390, pad = { top: 20, right: 78, bottom: 28, left: 12 };
-  const lo = Math.min(...visible.map(b => b.low)), hi = Math.max(...visible.map(b => b.high));
-  const span = Math.max(hi - lo, 1e-8), y = (v: number) => pad.top + (hi - v) / span * (height - pad.top - pad.bottom);
-  const step = (width - pad.left - pad.right) / visible.length, bodyW = Math.max(2, Math.min(8, step * .62));
-  const last = visible[visible.length - 1];
+  const width=920,height=390,pad={top:20,right:78,bottom:28,left:12};
+  const lo=Math.min(...visible.map(b=>b.low)),hi=Math.max(...visible.map(b=>b.high));
+  const span=Math.max(hi-lo,1e-8),y=(v:number)=>pad.top+(hi-v)/span*(height-pad.top-pad.bottom);
+  const step=(width-pad.left-pad.right)/visible.length,bodyW=Math.max(2,Math.min(8,step*.62)),last=visible[visible.length-1];
+  const point=(event:React.MouseEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return{x:Math.max(pad.left,Math.min(width-pad.right,((event.clientX-rect.left)/rect.width)*width)),y:Math.max(pad.top,Math.min(height-pad.bottom,((event.clientY-rect.top)/rect.height)*height))};};
+  const priceAt=(py:number)=>hi-(py-pad.top)/(height-pad.top-pad.bottom)*span;
+  const onChartClick=(event:React.MouseEvent<SVGSVGElement>)=>{
+    if(tool==="cursor")return;
+    const p=point(event);
+    if(tool==="horizontal"){setDrawings(old=>[...old,{id:Date.now(),kind:"horizontal",a:p}]);return;}
+    if(!pending){setPending(p);return;}
+    setDrawings(old=>[...old,{id:Date.now(),kind:tool,a:pending,b:p}]);setPending(null);
+  };
+  const tools:[typeof tool,string,string][]=[["cursor","Cursor","↖"],["horizontal","Horizontal line","—"],["trendline","Trendline","／"],["rectangle","Rectangle","▱"],["fibonacci","Fibonacci","F"]];
   return <div className="ma-chart-wrap">
-    <div className="ma-chart-meta"><span>{visible.length} candles · {timeFmt(visible[0].time)} — {timeFmt(last.time)} WIB</span><strong className={last.close >= last.open ? "up" : "down"}>{fmt(last.close)}</strong></div>
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={"Grafik candlestick OHLC dari " + sourceLabel}>
-      {[0,1,2,3,4].map(i => { const yy = pad.top + i * (height-pad.top-pad.bottom)/4; const value = hi - i*span/4; return <g key={i}><line x1={pad.left} x2={width-pad.right+4} y1={yy} y2={yy} stroke="#263448" strokeDasharray="3 5"/><text x={width-pad.right+9} y={yy+4} fill="#8e9bad" fontSize="10">{fmt(value)}</text></g>; })}
-      {visible.map((b,i) => { const x=pad.left+i*step+step/2, up=b.close>=b.open, top=y(Math.max(b.open,b.close)), bottom=y(Math.min(b.open,b.close)); return <g key={b.time}><line x1={x} x2={x} y1={y(b.high)} y2={y(b.low)} stroke={up?"#49c99a":"#df747d"} strokeWidth="1.2"/><rect x={x-bodyW/2} y={top} width={bodyW} height={Math.max(1.5,bottom-top)} fill={up?"#49c99a":"#df747d"} rx=".5"/></g>; })}
-      {buyWalls.filter(w=>w.price>=lo&&w.price<=hi).slice(0,3).map(w=><g key={"put-wall-"+w.price}><line x1={pad.left} x2={width-pad.right+4} y1={y(w.price)} y2={y(w.price)} stroke="#49c99a" strokeWidth="1.6" strokeDasharray="7 4"/><text x={pad.left+7} y={y(w.price)-5} fill="#49c99a" fontSize="10" fontWeight="700">PUT WALL · {fmt(w.price)}</text></g>)}
-      {sellWalls.filter(w=>w.price>=lo&&w.price<=hi).slice(0,3).map(w=><g key={"call-wall-"+w.price}><line x1={pad.left} x2={width-pad.right+4} y1={y(w.price)} y2={y(w.price)} stroke="#df747d" strokeWidth="1.6" strokeDasharray="7 4"/><text x={pad.left+7} y={y(w.price)-5} fill="#df747d" fontSize="10" fontWeight="700">CALL WALL · {fmt(w.price)}</text></g>)}
+    <div className="ma-chart-meta"><span>{visible.length} candles · {timeFmt(visible[0].time)} — {timeFmt(last.time)} WIB</span><strong className={last.close>=last.open?"up":"down"}>{fmt(last.close)}</strong></div>
+    <div className="ma-drawing-toolbar" role="toolbar" aria-label="Chart drawing tools">
+      {tools.map(([id,label,glyph])=><button type="button" key={id} className={tool===id?"active":""} title={label} aria-label={label} onClick={()=>{setTool(id);setPending(null);}}>{glyph}<span>{label}</span></button>)}
+      <button type="button" className="ma-drawing-clear" onClick={()=>{setDrawings([]);setPending(null);}}>Clear drawings</button>
+      {pending?<small>Choose second point</small>:null}
+    </div>
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={"Grafik candlestick OHLC dari "+sourceLabel} onClick={onChartClick} style={{cursor:tool==="cursor"?"crosshair":"crosshair",touchAction:"pan-y"}}>
+      {[0,1,2,3,4].map(i=>{const yy=pad.top+i*(height-pad.top-pad.bottom)/4,value=hi-i*span/4;return <g key={i}><line x1={pad.left} x2={width-pad.right+4} y1={yy} y2={yy} stroke="#263448" strokeDasharray="3 5"/><text x={width-pad.right+9} y={yy+4} fill="#8e9bad" fontSize="10">{fmt(value)}</text></g>;})}
+      {visible.map((b,i)=>{const x=pad.left+i*step+step/2,up=b.close>=b.open,top=y(Math.max(b.open,b.close)),bottom=y(Math.min(b.open,b.close));return <g key={b.time}><line x1={x} x2={x} y1={y(b.high)} y2={y(b.low)} stroke={up?"#49c99a":"#df747d"} strokeWidth="1.2"/><rect x={x-bodyW/2} y={top} width={bodyW} height={Math.max(1.5,bottom-top)} fill={up?"#49c99a":"#df747d"} rx=".5"/></g>;})}
+      {buyWalls.filter(w=>w.price>=lo&&w.price<=hi).slice(0,3).map(w=><g key={"put-wall-"+w.price}><line x1={pad.left} x2={width-pad.right+4} y1={y(w.price)} y2={y(w.price)} stroke="#49c99a" strokeWidth="1.6" strokeDasharray="7 4"/><text x={pad.left+7} y={y(w.price)-5} fill="#49c99a" fontSize="10" fontWeight="700">BUY WALL · {fmt(w.price)}</text></g>)}
+      {sellWalls.filter(w=>w.price>=lo&&w.price<=hi).slice(0,3).map(w=><g key={"call-wall-"+w.price}><line x1={pad.left} x2={width-pad.right+4} y1={y(w.price)} y2={y(w.price)} stroke="#df747d" strokeWidth="1.6" strokeDasharray="7 4"/><text x={pad.left+7} y={y(w.price)-5} fill="#df747d" fontSize="10" fontWeight="700">SELL WALL · {fmt(w.price)}</text></g>)}
+      {drawings.map(d=>{
+        if(d.kind==="horizontal")return <g key={d.id}><line x1={pad.left} x2={width-pad.right} y1={d.a.y} y2={d.a.y} stroke="#e5bd78" strokeWidth="1.5" strokeDasharray="6 4"/><text x={width-pad.right+7} y={d.a.y-5} fill="#e5bd78" fontSize="10">{fmt(priceAt(d.a.y))}</text></g>;
+        if(!d.b)return null;
+        if(d.kind==="trendline")return <line key={d.id} x1={d.a.x} y1={d.a.y} x2={d.b.x} y2={d.b.y} stroke="#e5bd78" strokeWidth="1.8"/>;
+        if(d.kind==="rectangle")return <rect key={d.id} x={Math.min(d.a.x,d.b.x)} y={Math.min(d.a.y,d.b.y)} width={Math.max(1,Math.abs(d.b.x-d.a.x))} height={Math.max(1,Math.abs(d.b.y-d.a.y))} fill="#e5bd78" fillOpacity=".09" stroke="#e5bd78" strokeWidth="1.4"/>;
+        const levels=[0,.236,.382,.5,.618,.786,1];
+        return <g key={d.id}>{levels.map(level=>{const yy=d.a.y+(d.b.y-d.a.y)*level;return <g key={level}><line x1={Math.min(d.a.x,d.b.x)} x2={Math.max(d.a.x,d.b.x)} y1={yy} y2={yy} stroke="#d8b779" strokeOpacity=".85" strokeDasharray="4 3"/><text x={Math.max(d.a.x,d.b.x)+4} y={yy-3} fill="#d8b779" fontSize="9">{level.toFixed(3)} · {fmt(priceAt(yy))}</text></g>;})}</g>;
+      })}
+      {pending?<circle cx={pending.x} cy={pending.y} r="4" fill="#e5bd78" stroke="#101a28" strokeWidth="2"/>:null}
     </svg>
-    <div className="ma-chart-legend"><span><i className="bull"/> Bullish</span><span><i className="bear"/> Bearish</span><span>Source: {sourceLabel}</span></div>
+    <div className="ma-chart-legend"><span><i className="bull"/> Bullish</span><span><i className="bear"/> Bearish</span><span>Source: {sourceLabel}</span><span>{drawings.length} drawings</span></div>
   </div>;
 }
-
 export default function MarketAnalysisWorkspace() {
   const [state, setState] = useState<FeedState>("loading");
   const [updatedAt, setUpdatedAt] = useState(0);
@@ -185,9 +263,7 @@ export default function MarketAnalysisWorkspace() {
       }
       setWallLoading(true);
       try {
-        const response = await fetch("/api/market-analysis/qqq-walls", { cache: "no-store" });
-        const data = await response.json() as WallPayload;
-        if (!response.ok) throw new Error(data.error || "Liquidity wall feed unavailable");
+        const data = await fetchBrowserQqqWalls();
         if (active) { setWallData(data); setWallError(""); }
       } catch (e) {
         if (active) { setWallData(null); setWallError(e instanceof Error ? e.message : "Liquidity wall feed unavailable"); }
@@ -294,19 +370,19 @@ export default function MarketAnalysisWorkspace() {
         .ma-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin:0 auto 24px;max-width:1680px}
         .ma-eyebrow,.ma-kicker,.ma-source span{font-size:10px;letter-spacing:1.5px;color:#9aabc1;font-weight:700}
         h1{font-size:clamp(27px,3vw,40px);letter-spacing:-1.2px;margin:9px 0 6px;font-weight:650}.ma-head p{color:#8e9bad;margin:0;font-size:13px}
-        .ma-status{display:flex;align-items:center;gap:9px;border:1px solid #273448;border-radius:7px;padding:10px 13px;font-size:10px;letter-spacing:1px;font-weight:700;white-space:nowrap}
+        .ma-status{display:flex;align-items:center;gap:9px;border:1px solid #2b3b50;border-radius:7px;padding:11px 14px;background:#101a28;font-size:10px;letter-spacing:1px;font-weight:700;white-space:nowrap}
         .ma-status i{width:7px;height:7px;border-radius:50%;background:#8391a4}.ma-status.live i{background:#4cc99a;box-shadow:0 0 10px #4cc99a}.ma-status.error i,.ma-status.offline i{background:#d87979}.ma-status.stale i{background:#d5a65c}
-        .ma-toolbar{max-width:1680px;margin:0 auto 18px;padding:14px 16px;display:flex;align-items:end;gap:16px;flex-wrap:wrap;background:#101a28;border:1px solid #223047;border-radius:9px}
+        .ma-toolbar{max-width:1680px;margin:0 auto 18px;padding:16px;display:flex;align-items:end;gap:16px;flex-wrap:wrap;background:linear-gradient(145deg,#111d2c,#0f1927);border:1px solid #26364b;border-radius:11px;box-shadow:0 8px 24px rgba(0,0,0,.1)}
         label{display:grid;gap:7px;color:#9aabc1;font-size:9px;letter-spacing:1.1px;font-weight:700}select{min-width:120px;background:#0b1421;color:#e8edf5;border:1px solid #2a3a50;border-radius:5px;padding:10px 30px 10px 11px;font-size:12px}
         .ma-source{display:grid;gap:7px;padding:0 12px;border-left:1px solid #29384b}.ma-source strong{font-size:12px;font-weight:600;color:#d9e1ec}
-        .ma-grid{max-width:1680px;margin:auto;display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.ma-panel{min-width:0;background:#101a28;border:1px solid #223047;border-radius:9px;padding:17px;min-height:220px}
+        .ma-grid{max-width:1680px;margin:auto;display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.ma-panel{min-width:0;background:linear-gradient(145deg,#111d2c,#0f1927);border:1px solid #26364b;border-radius:11px;padding:clamp(14px,1.5vw,20px);min-height:220px;box-shadow:0 10px 28px rgba(0,0,0,.12)}
         .ma-chart{grid-row:span 2;min-height:510px}.ma-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid #233147}
         .ma-panel h2{font-size:15px;margin:6px 0 0;font-weight:600}.ma-tag{font-size:9px;color:#d2ac6c;border:1px solid #59492f;border-radius:4px;padding:6px 8px;letter-spacing:.6px}
-        .ma-chart-wrap{padding-top:14px}.ma-chart-meta{display:flex;justify-content:space-between;gap:12px;color:#8e9bad;font-size:10px;margin-bottom:8px}.ma-chart-meta strong{font-size:14px}.ma-chart-wrap svg{width:100%;height:auto;display:block;overflow:visible}.ma-chart-legend{display:flex;gap:15px;flex-wrap:wrap;color:#8493a7;font-size:10px;padding-top:8px}.ma-chart-legend span{display:flex;align-items:center;gap:6px}.ma-chart-legend i{width:8px;height:8px;border-radius:2px}.bull{background:#49c99a}.bear{background:#df747d}
+        .ma-chart-wrap{padding-top:14px}.ma-drawing-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 8px;padding:7px;background:#0b1421;border:1px solid #26364b;border-radius:7px}.ma-drawing-toolbar button{display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid transparent;border-radius:5px;color:#aebbd0;padding:7px 9px;font-size:10px;cursor:pointer}.ma-drawing-toolbar button.active{background:#263449;border-color:#8b7049;color:#f0cc8e}.ma-drawing-toolbar button span{font-size:10px}.ma-drawing-toolbar .ma-drawing-clear{margin-left:auto;border-color:#344256}.ma-drawing-toolbar small{color:#e5bd78;font-size:10px;padding:0 5px}.ma-chart-meta{display:flex;justify-content:space-between;gap:12px;color:#8e9bad;font-size:10px;margin-bottom:8px}.ma-chart-meta strong{font-size:14px}.ma-chart-wrap svg{width:100%;height:auto;display:block;overflow:visible;user-select:none}.ma-chart-legend{display:flex;gap:15px;flex-wrap:wrap;color:#8493a7;font-size:10px;padding-top:8px}.ma-chart-legend span{display:flex;align-items:center;gap:6px}.ma-chart-legend i{width:8px;height:8px;border-radius:2px}.bull{background:#49c99a}.bear{background:#df747d}
         .ma-empty{height:390px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;max-width:480px;margin:auto;padding:22px}.ma-empty h3{font-size:15px;margin:12px 0 7px}.ma-empty p{font-size:12px;line-height:1.7;color:#8e9bad;margin:0}.ma-cross{font-size:44px;color:#c6a36b}.ma-empty.compact{height:150px;padding:14px}.ma-empty.compact h3{font-size:13px}
         .ma-metrics,.ma-levels{padding-top:8px}.ma-metrics>div,.ma-levels>div,.ma-fib>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 3px;border-bottom:1px solid #1d2a3c;font-size:11px}.ma-metrics span,.ma-levels span,.ma-fib span{color:#8e9bad}.ma-metrics b,.ma-levels b,.ma-fib b{font-size:12px;color:#e3eaf3;font-weight:600}.up{color:#49c99a!important}.down{color:#df747d!important}.ma-mtf-list{padding-top:8px}.ma-mtf-row{display:grid;grid-template-columns:48px 1fr 100px 72px;align-items:center;gap:8px;padding:11px 3px;border-bottom:1px solid #1d2a3c;font-size:11px}.ma-mtf-row>b{color:#d9e1ec}.ma-mtf-row>span{font-weight:700}.ma-mtf-row>small{text-align:right;color:#9aa8ba;font-size:10px}.ma-structure-note{font-size:10px;line-height:1.6;color:#8796aa;margin:12px 2px 0}.ma-error{font-size:11px;color:#df8a8f}
         .ma-wall-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}.ma-wall-summary>div{background:#0b1421;border:1px solid #223047;border-radius:6px;padding:10px}.ma-wall-summary span{display:block;color:#8796aa;font-size:9px;letter-spacing:.8px}.ma-wall-summary b{display:block;margin-top:6px;font-size:14px}.ma-wall-columns{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:16px}.ma-wall-title{font-size:10px;font-weight:800;letter-spacing:1px;margin-bottom:8px}.ma-wall-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(70px,1fr) 30px;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid #1d2a3c}.ma-wall-row>div:first-child{display:grid;gap:4px}.ma-wall-row b{font-size:12px}.ma-wall-row small{font-size:9px;color:#8796aa}.ma-wall-row strong{text-align:right;font-size:11px}.ma-wall-meter{height:6px;background:#253448;border-radius:8px;overflow:hidden}.ma-wall-meter i{display:block;height:100%;background:#49c99a;border-radius:8px}.ma-wall-meter.sell i{background:#df747d}.ma-foot{max-width:1680px;margin:14px auto 0;display:flex;justify-content:space-between;gap:12px;color:#78879b;font-size:10px;flex-wrap:wrap}
-        @media(max-width:850px){.ma-grid{grid-template-columns:1fr}.ma-wall-columns{grid-template-columns:1fr}.ma-wall-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.ma-chart{grid-row:auto;min-height:0}.ma-empty{height:270px}.ma-toolbar{align-items:stretch}.ma-source{padding:7px 0;border:0}.ma-mtf-row{grid-template-columns:42px 1fr 86px 62px;gap:5px}}
+        @media(max-width:850px){.ma-head{flex-direction:column}.ma-grid{grid-template-columns:1fr}.ma-wall-columns{grid-template-columns:1fr}.ma-wall-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.ma-chart{grid-row:auto;min-height:0}.ma-empty{height:270px}.ma-toolbar{align-items:stretch}.ma-source{padding:7px 0;border:0}.ma-mtf-row{grid-template-columns:42px 1fr 86px 62px;gap:5px}.ma-drawing-toolbar button span{display:none}.ma-drawing-toolbar button{padding:8px 10px}.ma-drawing-toolbar .ma-drawing-clear{margin-left:auto}}
       `}</style>
     </main>
   );
