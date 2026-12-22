@@ -406,3 +406,12 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Rumus dan level Fibonacci tetap sama; tidak mengubah alur candle, QQQ wall, MT5, API, atau penyimpanan.
 - Commit: `dce4af7`.
 - Menunggu verifikasi build Vercel setelah commit.
+
+
+### Backtest Lab — interactive chart drawing tools
+- Menambahkan toolbar drawing pada chart replay: Cursor, Horizontal Line, Trendline, Rectangle, Fibonacci, dan Clear.
+- Horizontal Line dibuat dengan satu klik; Trendline, Rectangle, dan Fibonacci dibuat dengan dua klik pada chart.
+- Drawing disimpan bersama sesi Backtest Lab melalui struktur `drawings` yang sudah ada (local autosave/cloud session), tanpa mengubah endpoint penyimpanan.
+- Drawing horizontal lama dengan struktur `price`/`label` tetap dirender agar sesi tersimpan sebelumnya kompatibel.
+- Ditambahkan styling toolbar responsif. Build dan interaksi browser masih menunggu verifikasi deployment.
+- Commit implementasi: `bf02c95`, `56cc915`, `891912c`, `8a99e28`.
