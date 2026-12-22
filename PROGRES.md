@@ -427,3 +427,5 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 
 - Kontrol objek tambahan: Undo drawing terakhir, Hide/Show drawings, Magnet snap ke OHLC candle terdekat, dan Clear all. Toolbar dibuat scrollable agar tetap usable di layar kecil.
 - Perbaikan JSX conditional untuk visibilitas drawing: `4930ef2`.
+
+- Penyempurnaan final: skala chart membaca semua anchor drawing baru, marker Arrow SVG disiapkan, dan atribut event SVG dikembalikan ke elemen SVG (bukan child group). Commit: `fc1cf4e`, `29061b8`.
