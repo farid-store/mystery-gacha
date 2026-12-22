@@ -1,5 +1,5 @@
 "use client";
-import { useCallback,useEffect,useMemo,useRef,useState } from "react";
+import { useCallback,useEffect,useMemo,useRef,useState,type MouseEvent as ReactMouseEvent } from "react";
 import styles from "./BacktestLabWorkspace.module.css";
 import { auth } from "@/lib/firebase/client";
 type Bar={time:number;open:number;high:number;low:number;close:number};
@@ -46,7 +46,7 @@ function parseCsv(text:string):Bar[]{
  return sorted;
 }
 function sma(bars:Bar[],period:number){return bars.map((_,i)=>i+1<period?null:bars.slice(i+1-period,i+1).reduce((v,x)=>v+x.close,0)/period);}
-function Chart({bars,positions,pending,drawings,show20,show50,tool,pendingPoint,onDrawingClick,onToolChange,onClear}:{bars:Bar[];positions:Pos[];pending:Pending[];drawings:Drawing[];show20:boolean;show50:boolean;tool:"cursor"|"horizontal"|"trendline"|"rectangle"|"fibonacci";pendingPoint:DrawPoint|null;onDrawingClick:(event:React.MouseEvent<SVGSVGElement>)=>void;onToolChange:(tool:"cursor"|"horizontal"|"trendline"|"rectangle"|"fibonacci")=>void;onClear:()=>void}){
+function Chart({bars,positions,pending,drawings,show20,show50,tool,pendingPoint,onDrawingClick,onToolChange,onClear}:{bars:Bar[];positions:Pos[];pending:Pending[];drawings:Drawing[];show20:boolean;show50:boolean;tool:"cursor"|"horizontal"|"trendline"|"rectangle"|"fibonacci";pendingPoint:DrawPoint|null;onDrawingClick:(event:ReactMouseEvent<SVGSVGElement>)=>void;onToolChange:(tool:"cursor"|"horizontal"|"trendline"|"rectangle"|"fibonacci")=>void;onClear:()=>void}){
  const a=bars.slice(-100);if(!a.length)return <div className={styles.empty}>Import OHLC untuk memulai replay.</div>;
  const W=940,H=350,p={t:15,r:75,b:20,l:10},vals=[...a.flatMap(x=>[x.high,x.low]),...positions.flatMap(x=>[x.entry,x.sl,x.tp]),...pending.map(x=>x.entry),...drawings.flatMap(d=>"price" in d?[d.price]:[d.a.price,...("b" in d?[d.b.price]:[])])],lo=Math.min(...vals),hi=Math.max(...vals),span=Math.max(hi-lo,1e-9),y=(v:number)=>p.t+(hi-v)/span*(H-p.t-p.b),step=(W-p.l-p.r)/a.length,bw=Math.max(2,Math.min(9,step*.6)),m20=sma(a,20),m50=sma(a,50);
  const ma=(v:(number|null)[],color:string)=><polyline points={v.map((x,i)=>x===null?"":(p.l+i*step+step/2)+","+y(x)).filter(Boolean).join(" ")} fill="none" stroke={color} strokeWidth="1.7"/>;
