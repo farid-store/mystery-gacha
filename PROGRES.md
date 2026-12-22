@@ -399,3 +399,10 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Build/TypeScript, interaksi drawing di browser desktop/mobile, validasi akses Binance dari jaringan pengguna, dan deployment masih perlu diuji.
 
 | 2026-12-22 | Market Analysis | Browser-side QQQ synthetic wall model, retry, chart drawing tools, UI polish | `e33189e`, `093ea1d`, `c53c336`, `373497a` | Source committed; build/runtime/browser/deployment validation pending |
+
+
+### Build fix — optional endpoint pada Fibonacci drawing
+- Memperbaiki TypeScript error pada renderer Fibonacci di `MarketAnalysisWorkspace.tsx`: endpoint kedua (`d.b`) sekarang disalin ke variabel lokal dan diperiksa sebelum dipakai di callback `levels.map`.
+- Rumus dan level Fibonacci tetap sama; tidak mengubah alur candle, QQQ wall, MT5, API, atau penyimpanan.
+- Commit: `dce4af7`.
+- Menunggu verifikasi build Vercel setelah commit.
