@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 type Row = Record<string, any> & { id: string };
 type CleanBar = { time: number; open: number; high: number; low: number; close: number; symbol: string; timeframe: string };
 const MTF_FRAMES = ["M5", "M15", "M30", "H1", "H4", "D1"] as const;
-const BINANCE_SYMBOLS: Record<string, string> = { XAUUSD: "XAUUSDT", QQQUSD: "QQQUSDT" };
+const BINANCE_SYMBOLS: Record<string, string> = { XAUUSD: "XAUUSDT", XAUUSDT: "XAUUSDT", QQQUSD: "QQQUSDT", QQQUSDT: "QQQUSDT" };
 const BINANCE_INTERVALS: Record<string, string> = { M1: "1m", M5: "5m", M15: "15m", M30: "30m", H1: "1h", H4: "4h", D1: "1d", W1: "1w" };
 
 function millis(value: any): number {
@@ -39,13 +39,21 @@ async function getBinanceBars(symbol: string, timeframe: string): Promise<CleanB
   const interval = BINANCE_INTERVALS[timeframe];
   if (!interval) throw new Error("unsupported_binance_timeframe");
 
-  // Follow QDOM's chart-data policy: Futures first, then Spot fallback.
-  // Spot has a second public host fallback to data-api.binance.vision.
-  const params = new URLSearchParams({ symbol, interval, limit: "1500" });
+  // XAUUSDT and QQQUSDT are Binance TradFi perpetual pairs, not Spot symbols.
+  // Query the TradFi perpetual continuous-contract feed first. The standard
+  // Futures klines endpoint is retained as a compatibility fallback only.
+  const common = { interval, limit: "1500" };
   const candidates = [
-    { url: "https://fapi.binance.com/fapi/v1/klines?" + params.toString(), label: "Binance Futures" },
-    { url: "https://api.binance.com/api/v3/klines?" + new URLSearchParams({ symbol, interval, limit: "1000" }).toString(), label: "Binance Spot" },
-    { url: "https://data-api.binance.vision/api/v3/klines?" + new URLSearchParams({ symbol, interval, limit: "1000" }).toString(), label: "Binance Spot mirror" },
+    {
+      url: "https://fapi.binance.com/fapi/v1/continuousKlines?" +
+        new URLSearchParams({ pair: symbol, contractType: "TRADIFI_PERPETUAL", ...common }).toString(),
+      label: "Binance TradFi perpetual",
+    },
+    {
+      url: "https://fapi.binance.com/fapi/v1/klines?" +
+        new URLSearchParams({ symbol, ...common }).toString(),
+      label: "Binance USDⓈ-M Futures",
+    },
   ];
   let lastError = "binance_ohlc_unavailable";
   for (const candidate of candidates) {
@@ -60,12 +68,16 @@ async function getBinanceBars(symbol: string, timeframe: string): Promise<CleanB
         const detail = payload && typeof payload === "object" && "msg" in payload
           ? String((payload as { msg?: unknown }).msg || "")
           : "";
-        lastError = detail || (response.status === 400 ? "binance_symbol_or_interval_unavailable" : "binance_ohlc_unavailable");
-        console.warn("[Market Analysis] Binance OHLC host failed:", candidate.label, response.status, detail);
+        const code = payload && typeof payload === "object" && "code" in payload
+          ? String((payload as { code?: unknown }).code ?? "")
+          : "";
+        lastError = code === "-1121" ? "binance_tradfi_symbol_unavailable" :
+          detail || (response.status === 400 ? "binance_symbol_or_interval_unavailable" : "binance_ohlc_unavailable");
+        console.warn("[Market Analysis] Binance OHLC host failed:", candidate.label, response.status, code, detail);
         continue;
       }
       if (!Array.isArray(payload) || payload.length === 0) {
-        lastError = "invalid_binance_ohlc_payload";
+        lastError = "binance_ohlc_empty";
         continue;
       }
       const bars = payload.map((row: any) => ({
@@ -122,7 +134,7 @@ async function getBinancePayload(symbol: string, timeframe: string) {
     available: true,
     requested: { symbol, timeframe },
     source: "binance-public-market-data",
-    sourceLabel: "Binance public market data · Futures → Spot fallback",
+    sourceLabel: "Binance TradFi perpetual · Futures",
   };
 }
 
