@@ -414,4 +414,4 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Drawing disimpan bersama sesi Backtest Lab melalui struktur `drawings` yang sudah ada (local autosave/cloud session), tanpa mengubah endpoint penyimpanan.
 - Drawing horizontal lama dengan struktur `price`/`label` tetap dirender agar sesi tersimpan sebelumnya kompatibel.
 - Ditambahkan styling toolbar responsif. Build dan interaksi browser masih menunggu verifikasi deployment.
-- Commit implementasi: `bf02c95`, `56cc915`, `891912c`, `8a99e28`.
+- Commit implementasi: `bf02c95`, `56cc915`, `891912c`, `8a99e28`, `28a0aee`.
