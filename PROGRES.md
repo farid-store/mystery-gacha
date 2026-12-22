@@ -383,4 +383,7 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Tidak mengubah repo `farid-store/funded-journey`, tidak menambah API key, layanan berbayar, cron, atau scheduler.
 - Source commit selesai. Build/TypeScript, pengujian browser pada jaringan pengguna, validasi ketersediaan kontrak XAUUSDT/QQQUSDT di endpoint Futures/Spot, dan deployment masih perlu diverifikasi.
 
-| 2026-12-22 | Market Analysis | Samakan pengambilan candle Binance secara langsung dari browser dengan Quantum DOM | `d4f1d23` | Source committed; build/runtime/browser/deployment validation pending |
+
+- Follow-up source correction: MTF summary tetap diisi untuk timeframe yang sedang dipilih (termasuk M5/M15/M30/H1/H4/D1), bukan hanya timeframe tambahan; menghindari baris bias timeframe terpilih tampil kosong. Commit `5b63edf`.
+
+| 2026-12-22 | Market Analysis | Samakan pengambilan candle Binance secara langsung dari browser dengan Quantum DOM | `d4f1d23`, `5b63edf` | Source committed; build/runtime/browser/deployment validation pending |
