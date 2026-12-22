@@ -431,3 +431,11 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Penyempurnaan final: skala chart membaca semua anchor drawing baru, marker Arrow SVG disiapkan, dan atribut event SVG dikembalikan ke elemen SVG (bukan child group). Commit: `fc1cf4e`, `29061b8`.
 
 - Crosshair aktif dengan garis vertikal/horizontal dan label harga saat pointer bergerak; Text tool menggunakan label yang diisi pada Chart Tools. Commit: `2dd29ee`, `16423c7`.
+
+
+### Build fix — Backtest Lab drawing price scale
+- Memperbaiki TypeScript error pada pengumpulan rentang harga chart: union type drawing tidak memiliki properti `b` yang terdefinisi, sehingga akses dinamis menghasilkan tipe `unknown`.
+- Skala chart sekarang hanya membaca anchor yang memang didefinisikan pada tipe drawing: `price`, `points[].price`, atau `a.price` untuk format horizontal lama.
+- Tidak mengubah bentuk drawing, renderer, interaksi, penyimpanan sesi, atau logika trading.
+- Commit: `deac33e`.
+- Menunggu build Vercel berikutnya untuk memastikan tidak ada error lanjutan.
