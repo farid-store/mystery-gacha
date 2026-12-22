@@ -149,7 +149,7 @@ function CandleChart({ bars, sourceLabel, buyWalls = [], sellWalls = [] }: { bar
   const step=(width-pad.left-pad.right)/visible.length,bodyW=Math.max(2,Math.min(8,step*.62)),last=visible[visible.length-1];
   const point=(event:ReactMouseEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return{x:Math.max(pad.left,Math.min(width-pad.right,((event.clientX-rect.left)/rect.width)*width)),y:Math.max(pad.top,Math.min(height-pad.bottom,((event.clientY-rect.top)/rect.height)*height))};};
   const priceAt=(py:number)=>hi-(py-pad.top)/(height-pad.top-pad.bottom)*span;
-  const onChartClick=(event:React.MouseEvent<SVGSVGElement>)=>{
+  const onChartClick=(event:ReactMouseEvent<SVGSVGElement>)=>{
     if(tool==="cursor")return;
     const p=point(event);
     if(tool==="horizontal"){setDrawings(old=>[...old,{id:Date.now(),kind:"horizontal",a:p}]);return;}
