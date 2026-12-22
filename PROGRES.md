@@ -415,3 +415,12 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Drawing horizontal lama dengan struktur `price`/`label` tetap dirender agar sesi tersimpan sebelumnya kompatibel.
 - Ditambahkan styling toolbar responsif. Build dan interaksi browser masih menunggu verifikasi deployment.
 - Commit implementasi: `bf02c95`, `56cc915`, `891912c`, `8a99e28`, `28a0aee`.
+
+
+### Backtest Lab — expanded TradingView-style drawing toolkit
+- Memperluas toolbar dari lima alat dasar menjadi toolkit drawing: Cursor, Crosshair, Horizontal/Vertical Line, Trendline, Ray, Extended Line, Info Line, Rectangle, Ellipse, Fibonacci Retracement, Fibonacci Extension, Parallel Channel, Andrews Pitchfork, Text, Arrow, Price Range, Date Range, Gann Fan, Fibonacci Time Zones, Long Position, dan Short Position.
+- Tool dua titik dan tiga titik memiliki alur klik yang sesuai; tiga titik dipakai untuk Fibonacci Extension, Parallel Channel, dan Pitchfork.
+- Drawing tetap masuk ke field `drawings` pada autosave lokal/cloud yang sudah ada. Format drawing lama (`price`/`label` dan horizontal lama) tetap didukung.
+- Tab Chart Tools diperbarui agar daftar drawing baru tidak membaca properti lama yang tidak tersedia.
+- Build, type-check, dan pengujian interaksi browser belum dijalankan; verifikasi akhir masih menunggu deployment.
+- Commit rangkaian: `b457af9`, `1ffc5d3`, `d5eacd8`, `e9260ca`, `e13b41e`.
