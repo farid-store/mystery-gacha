@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
 
 type Bar = { time: number; open: number; high: number; low: number; close: number; symbol: string; timeframe: string };
 type FeedState = "loading" | "live" | "stale" | "offline" | "error";
@@ -9,7 +9,7 @@ type MarketPayload = { bars?: Bar[]; mtf?: Record<string, MtfRow>; status?: Feed
 type WallLevel = { price: number; score: number; depthNotional: number; tradeNotional: number; reactionCount: number; persistence?: number; depthChangePct?: number | null; status?: "Strong" | "Weakening" | "New / Unconfirmed" };
 type WallLiquidityEvent = { side: "buy" | "sell"; price: number; previousNotional: number; currentNotional: number; changePct: number; status: "Withdrawn" };
 type WallAbsorption = { side: "bid" | "ask"; price: number; aggressiveNotional: number; restingDepth: number; reactionCount: number; persistence: number; label: string };
-type WallPayload = { symbol?: string; spot?: number; bucketSize?: number; asOf?: number; tradeCount?: number; depthLevels?: number; snapshotCount?: number; latestTradeAt?: number; tradeAgeSeconds?: number | null; buyWalls?: WallLevel[]; sellWalls?: WallLevel[]; liquidityEvents?: WallLiquidityEvent[]; absorptionCandidates?: WallAbsorption[]; error?: string };
+type WallPayload = { model?: string; methodology?: Record<string, number>; caveat?: string; symbol?: string; spot?: number; bucketSize?: number; asOf?: number; tradeCount?: number; depthLevels?: number; snapshotCount?: number; latestTradeAt?: number; tradeAgeSeconds?: number | null; buyWalls?: WallLevel[]; sellWalls?: WallLevel[]; liquidityEvents?: WallLiquidityEvent[]; absorptionCandidates?: WallAbsorption[]; error?: string };
 
 
 const TF_LIST = ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1"];
@@ -147,7 +147,7 @@ function CandleChart({ bars, sourceLabel, buyWalls = [], sellWalls = [] }: { bar
   const lo=Math.min(...visible.map(b=>b.low)),hi=Math.max(...visible.map(b=>b.high));
   const span=Math.max(hi-lo,1e-8),y=(v:number)=>pad.top+(hi-v)/span*(height-pad.top-pad.bottom);
   const step=(width-pad.left-pad.right)/visible.length,bodyW=Math.max(2,Math.min(8,step*.62)),last=visible[visible.length-1];
-  const point=(event:React.MouseEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return{x:Math.max(pad.left,Math.min(width-pad.right,((event.clientX-rect.left)/rect.width)*width)),y:Math.max(pad.top,Math.min(height-pad.bottom,((event.clientY-rect.top)/rect.height)*height))};};
+  const point=(event:ReactMouseEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return{x:Math.max(pad.left,Math.min(width-pad.right,((event.clientX-rect.left)/rect.width)*width)),y:Math.max(pad.top,Math.min(height-pad.bottom,((event.clientY-rect.top)/rect.height)*height))};};
   const priceAt=(py:number)=>hi-(py-pad.top)/(height-pad.top-pad.bottom)*span;
   const onChartClick=(event:React.MouseEvent<SVGSVGElement>)=>{
     if(tool==="cursor")return;
