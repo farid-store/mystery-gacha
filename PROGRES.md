@@ -352,3 +352,14 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Tidak ada perubahan pada repository farid-store/funded-journey.
 
 | 2026-12-22 | Backtest Lab | Multi-position, LIMIT/STOP pending orders, SMA 20/50, horizontal drawings, prop firm guardrails, CI workflow | f070831, feac406, c78b444, e5ec6b2, eb6fe70 | Source committed; CI/browser/deployment validation pending |
+
+
+### Market Analyst — TradFi perpetual OHLC symbol fix (22 Desember 2026)
+- Memperbaiki normalisasi simbol Binance agar menerima alias UI `XAUUSD` / `QQQUSD` maupun simbol kontrak kanonis `XAUUSDT` / `QQQUSDT`.
+- Jalur OHLC Binance kini mencoba endpoint continuous contract dengan `pair` dan `contractType=TRADIFI_PERPETUAL` terlebih dahulu, lalu endpoint USDⓈ-M Futures klines sebagai fallback.
+- Menghapus fallback Binance Spot untuk instrumen ini karena XAUUSDT dan QQQUSDT yang digunakan Market Analyst adalah instrumen perpetual, bukan pasangan Spot.
+- Error kode Binance `-1121` dipetakan menjadi `binance_tradfi_symbol_unavailable` agar kegagalan kontrak tidak tersamarkan sebagai error Spot.
+- Tidak mengubah UI/UX QDOM, endpoint QQQ liquidity walls, sumber MT5, kalkulasi Market Analyst, API berbayar, cron, atau repository `farid-store/funded-journey`.
+- Source committed. Build, endpoint runtime terhadap Binance, browser test, dan deployment masih perlu diverifikasi; commit ini belum membuktikan feed aktif pada production.
+
+| 2026-12-22 | Market Analyst | Perbaiki alias simbol dan jalur OHLC khusus TradFi perpetual; hilangkan fallback Spot | `efec469` | Source committed; runtime/build/deployment validation pending |
