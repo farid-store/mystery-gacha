@@ -387,3 +387,15 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Follow-up source correction: MTF summary tetap diisi untuk timeframe yang sedang dipilih (termasuk M5/M15/M30/H1/H4/D1), bukan hanya timeframe tambahan; menghindari baris bias timeframe terpilih tampil kosong. Commit `5b63edf`.
 
 | 2026-12-22 | Market Analysis | Samakan pengambilan candle Binance secara langsung dari browser dengan Quantum DOM | `d4f1d23`, `5b63edf` | Source committed; build/runtime/browser/deployment validation pending |
+
+
+### Market Analysis — QQQ wall feed browser-side & chart drawing tools (22 Desember 2026)
+- QQQ Liquidity & Wall Intelligence tidak lagi meminta depth/trades/ticker/klines melalui Vercel route yang sebelumnya mengembalikan `binance_qqq_liquidity_data_unavailable`. Keempat endpoint Binance Futures kini diminta langsung dari browser pengguna, mengikuti pola jaringan QDOM.
+- Model browser menghitung kandidat buy/sell wall dari depth, agresor trade flow, traded notional, dan reaksi candle. Skor tetap relatif 0–100. Karena tidak ada persistensi snapshot server pada jalur browser ini, model secara eksplisit menandai data sebagai single live snapshot; withdrawal history dan depth persistence tidak diklaim tersedia.
+- Tombol retry ditambahkan pada kondisi wall feed gagal. Server route lama tidak dihapus, tetapi tidak lagi menjadi sumber data UI untuk QQQ wall.
+- Chart SVG mendapat drawing toolbar: Cursor, Horizontal Line, Trendline, Rectangle, Fibonacci retracement (0.000–1.000), dan Clear Drawings. Drawing berada di state halaman saat ini dan belum disimpan lintas refresh.
+- UI chart/panel/toolbar diperhalus dengan hierarchy, spacing, border, background, dan kontrol responsif. Mode MT5 dan pengambilan candle Binance sebelumnya tetap dipertahankan.
+- Commit source: `e33189e`, `093ea1d`, `c53c336`, `373497a`.
+- Build/TypeScript, interaksi drawing di browser desktop/mobile, validasi akses Binance dari jaringan pengguna, dan deployment masih perlu diuji.
+
+| 2026-12-22 | Market Analysis | Browser-side QQQ synthetic wall model, retry, chart drawing tools, UI polish | `e33189e`, `093ea1d`, `c53c336`, `373497a` | Source committed; build/runtime/browser/deployment validation pending |
