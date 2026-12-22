@@ -372,3 +372,15 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - File NAS100 M5 yang diperiksa adalah export MT5 tab-delimited dengan kolom DATE/TIME terpisah; seluruh 99.851 baris OHLC lolos validasi format dan rentang OHLC.
 - Tidak mengubah API session, aturan simulasi, kalkulasi, database, maupun repository `farid-store/funded-journey`.
 - Build, browser runtime, dan deployment belum diverifikasi.
+
+
+### Market Analysis — direct Binance candle retrieval parity with Quantum DOM (22 Desember 2026)
+- Mode Binance pada Market Analysis sekarang mengambil OHLC langsung dari browser pengguna, bukan melalui API route Vercel. Ini menghindari ketergantungan candle pada lokasi egress server yang dapat ditolak Binance.
+- Urutan host candle disamakan dengan Quantum DOM: Binance USDⓈ-M Futures `/fapi/v1/klines` terlebih dahulu, lalu Binance Spot `/api/v3/klines`; bila request Spot gagal di level jaringan, gunakan `data-api.binance.vision` sebagai mirror.
+- Futures memakai limit 1.500 candle dan Spot/mirror 1.000 candle, sesuai pola Quantum DOM desktop. Respons OHLC divalidasi, diurutkan kronologis, dan dipetakan ke format internal Market Analysis.
+- MTF M5/M15/M30/H1/H4/D1 juga diambil langsung dari browser dengan host strategy yang sama. Kegagalan timeframe tambahan tidak menggagalkan chart timeframe utama.
+- Mode Admin MT5 tetap memakai endpoint server yang lama; tidak mengubah akses, database, webhook, atau kalkulasi analisis. Endpoint QQQ liquidity walls tetap terpisah dan tidak termasuk perubahan pengambilan candle ini.
+- Tidak mengubah repo `farid-store/funded-journey`, tidak menambah API key, layanan berbayar, cron, atau scheduler.
+- Source commit selesai. Build/TypeScript, pengujian browser pada jaringan pengguna, validasi ketersediaan kontrak XAUUSDT/QQQUSDT di endpoint Futures/Spot, dan deployment masih perlu diverifikasi.
+
+| 2026-12-22 | Market Analysis | Samakan pengambilan candle Binance secara langsung dari browser dengan Quantum DOM | `d4f1d23` | Source committed; build/runtime/browser/deployment validation pending |
