@@ -363,3 +363,12 @@ Backtest Lab does not create a separate login. It reuses the existing Golden Bre
 - Source committed. Build, endpoint runtime terhadap Binance, browser test, dan deployment masih perlu diverifikasi; commit ini belum membuktikan feed aktif pada production.
 
 | 2026-12-22 | Market Analyst | Perbaiki alias simbol dan jalur OHLC khusus TradFi perpetual; hilangkan fallback Spot | `efec469` | Source committed; runtime/build/deployment validation pending |
+
+
+### Backtest Lab — large MT5 CSV import compatibility (22 Desember 2026)
+- Memastikan dataset OHLC besar tetap dapat diproses di sesi aktif tanpa dipatahkan oleh batas penyimpanan sesi.
+- Dataset lebih dari 12.000 candle tetap diimpor dan digunakan untuk replay di browser, tetapi localStorage autosave dan Firestore cloud sync dilewati karena API sesi saat ini membatasi payload hingga 12.000 candle / 850 KB.
+- UI memberi status eksplisit bahwa dataset besar hanya berada di sesi aktif; dataset kecil tetap memakai autosave lokal dan cloud seperti sebelumnya.
+- File NAS100 M5 yang diperiksa adalah export MT5 tab-delimited dengan kolom DATE/TIME terpisah; seluruh 99.851 baris OHLC lolos validasi format dan rentang OHLC.
+- Tidak mengubah API session, aturan simulasi, kalkulasi, database, maupun repository `farid-store/funded-journey`.
+- Build, browser runtime, dan deployment belum diverifikasi.
