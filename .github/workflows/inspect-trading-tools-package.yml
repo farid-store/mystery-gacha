@@ -1,0 +1,98 @@
+name: Inspect trading tools package
+
+on:
+  push:
+    branches:
+      - feature/integrate-trading-tools-zip
+    paths:
+      - trading-tools.zip
+      - .github/workflows/inspect-trading-tools-package.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Safely inspect and extract archive
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import zipfile
+
+          archive = pathlib.Path("trading-tools.zip")
+          output = pathlib.Path("/tmp/trading-tools-package")
+          output.mkdir(parents=True, exist_ok=True)
+
+          if not archive.is_file():
+              raise SystemExit("trading-tools.zip is missing")
+
+          entries = []
+          total_size = 0
+          max_files = 5000
+          max_total_size = 150 * 1024 * 1024
+
+          with zipfile.ZipFile(archive) as zf:
+              infos = zf.infolist()
+              if len(infos) > max_files:
+                  raise SystemExit(f"Archive contains too many entries: {len(infos)}")
+
+              for info in infos:
+                  raw = info.filename.replace("\\", "/")
+                  path = pathlib.PurePosixPath(raw)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe archive path: {info.filename!r}")
+                  mode = (info.external_attr >> 16) & 0o170000
+                  if mode == 0o120000:
+                      raise SystemExit(f"Symlink entry is not accepted: {info.filename!r}")
+                  total_size += info.file_size
+                  if total_size > max_total_size:
+                      raise SystemExit("Archive expands beyond the 150 MiB safety limit")
+
+                  entries.append({
+                      "path": raw,
+                      "size": info.file_size,
+                      "directory": info.is_dir()
+                  })
+
+              for info in infos:
+                  if info.is_dir():
+                      continue
+                  target = output.joinpath(*pathlib.PurePosixPath(info.filename.replace("\\", "/")).parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(info) as source, target.open("wb") as dest:
+                      while True:
+                          chunk = source.read(1024 * 1024)
+                          if not chunk:
+                              break
+                          dest.write(chunk)
+
+          manifest = {
+              "archive": str(archive),
+              "entry_count": len(entries),
+              "total_uncompressed_bytes": total_size,
+              "entries": entries
+          }
+          (output / "archive-manifest.json").write_text(
+              json.dumps(manifest, indent=2), encoding="utf-8"
+          )
+          print(json.dumps({
+              "entry_count": len(entries),
+              "total_uncompressed_bytes": total_size,
+              "files": [e["path"] for e in entries if not e["directory"]]
+          }, indent=2))
+          PY
+
+      - name: Upload extracted package for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: trading-tools-package-inspection
+          path: /tmp/trading-tools-package/
+          if-no-files-found: error
+          retention-days: 7
