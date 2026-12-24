@@ -129,8 +129,9 @@ export default function ShareCenterWorkspace(){
   else if(kind==="mtf")body=mtfText();
   else if(kind==="daily"){
    const positions=Array.isArray(account?.positions)?account.positions:[];
-   const percentage=num(account?.balance)>0?todayNet/Math.max(1,num(account?.balance)-todayNet)*100:0;
-   body=["Tanggal WIB: "+dayWib(now),"Closed trade: "+todayRows.length,"Win / Loss: "+todayWins+" / "+(todayRows.length-todayWins),"Win rate: "+(todayRows.length?(todayWins/todayRows.length*100).toFixed(1):"0")+"%","Hasil: "+(hideNominal?percentage.toFixed(2)+"%":money(todayNet,account?.currency)),"Posisi terbuka: "+positions.length].join("\n");
+   const currentBalance=num(account?.balance);
+   const percentage=currentBalance>0?todayNet/currentBalance*100:null;
+   body=["Tanggal WIB: "+dayWib(now),"Closed trade: "+todayRows.length,"Win / Loss: "+todayWins+" / "+(todayRows.length-todayWins),"Win rate: "+(todayRows.length?(todayWins/todayRows.length*100).toFixed(1):"0")+"%","Hasil: "+(hideNominal?(percentage===null?"—":percentage.toFixed(2)+"% terhadap balance saat ini"):money(todayNet,account?.currency)),"Posisi terbuka: "+positions.length].join("\n");
   }else if(kind==="compliance"){
    const positions=Array.isArray(account?.positions)?account.positions:[];
    const noSl=positions.filter(row=>!(num(row.sl)>0));
@@ -160,9 +161,9 @@ export default function ShareCenterWorkspace(){
   ctx.fillStyle="#f2efe8";ctx.font="600 58px Georgia";ctx.fillText("MONTHLY PNL RECAP",76,190);
   ctx.fillStyle="#929ba2";ctx.font="24px Arial";ctx.fillText(new Date(Date.UTC(year,m-1,1)).toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})+" · "+String(selected?.accountLabel||selected?.name||"ADMIN MT5 SOURCE"),76,236);
   ctx.fillStyle="#17212c";ctx.fillRect(76,280,928,190);ctx.strokeStyle="rgba(214,181,109,.25)";ctx.strokeRect(76,280,928,190);
-  ctx.fillStyle="#929ba2";ctx.font="18px Arial";ctx.fillText("MONTH NET P/L",112,330);
+  ctx.fillStyle="#929ba2";ctx.font="18px Arial";ctx.fillText(hideNominal?"MONTH P/L / CURRENT BALANCE":"MONTH NET P/L",112,330);
   ctx.fillStyle=monthNet>=0?"#66c99a":"#ec7b80";ctx.font="600 54px Arial";
-  const display=hideNominal?(num(account?.balance)>0?(monthNet/Math.max(1,num(account?.balance)-monthNet)*100).toFixed(2)+"%":"—"):money(monthNet,account?.currency);
+  const display=hideNominal?(num(account?.balance)>0?(monthNet/num(account?.balance)*100).toFixed(2)+"%":"—"):money(monthNet,account?.currency);
   ctx.fillText(display,112,400);
   ctx.fillStyle="#d6b56d";ctx.font="20px Arial";ctx.fillText("CLOSED TRADES  "+monthRows.reduce((s,[,v])=>s+v.trades,0)+"     RECORDED DAYS  "+monthRows.length,112,440);
   const left=76,top=545,cellW=132,cellH=116,map=new Map(monthRows);
@@ -170,7 +171,7 @@ export default function ShareCenterWorkspace(){
   for(let d=1;d<=days;d++){const index=offset+d-1,col=index%7,row=Math.floor(index/7),x=left+col*cellW,y=top+row*cellH,key=parts[0]+"-"+parts[1]+"-"+String(d).padStart(2,"0"),entry=map.get(key);
    ctx.fillStyle=entry?(entry.pnl>=0?"rgba(102,201,154,.11)":"rgba(236,123,128,.11)"):"#141c26";ctx.fillRect(x+3,y+3,cellW-6,cellH-6);ctx.strokeStyle="rgba(215,205,179,.13)";ctx.strokeRect(x+3,y+3,cellW-6,cellH-6);
    ctx.fillStyle="#d8ddd9";ctx.font="600 20px Arial";ctx.fillText(String(d),x+13,y+30);
-   if(entry){ctx.fillStyle=entry.pnl>=0?"#66c99a":"#ec7b80";ctx.font="600 16px Arial";const value=hideNominal?(num(account?.balance)>0?(entry.pnl/Math.max(1,num(account?.balance)-entry.pnl)*100).toFixed(1)+"%":"—"):money(entry.pnl,account?.currency);ctx.fillText(value.slice(0,14),x+12,y+62);ctx.fillStyle="#929ba2";ctx.font="14px Arial";ctx.fillText(entry.trades+" trades",x+12,y+88);}
+   if(entry){ctx.fillStyle=entry.pnl>=0?"#66c99a":"#ec7b80";ctx.font="600 16px Arial";const value=hideNominal?(num(account?.balance)>0?(entry.pnl/num(account?.balance)*100).toFixed(1)+"%":"—"):money(entry.pnl,account?.currency);ctx.fillText(value.slice(0,14),x+12,y+62);ctx.fillStyle="#929ba2";ctx.font="14px Arial";ctx.fillText(entry.trades+" trades",x+12,y+88);}
   }
   ctx.fillStyle="#929ba2";ctx.font="17px Arial";ctx.fillText("Source: MT5 closed trade history + dailyPnl · WIB",76,1274);
   ctx.fillStyle="#d6b56d";ctx.font="600 15px Arial";ctx.fillText("TRADING INVOLVES RISK · NOT FINANCIAL ADVICE",76,1310);
@@ -192,7 +193,7 @@ export default function ShareCenterWorkspace(){
    <button type="button" className={styles.packageButton} onClick={()=>void createShare("all")}><small>Key Levels + Liquidity + Fibo + MTF</small><b>Complete Intelligence Pack</b></button>
   </div>
   <section className={styles.editor}><div className={styles.panelHead}><div><h2>{shareTitle}</h2><p>Teks dapat diedit sebelum disalin atau dibagikan.</p></div><span className={styles.count}>{shareText.length} karakter</span></div><textarea value={shareText} onChange={e=>setShareText(e.target.value)} rows={12}/><div className={styles.actions}><button type="button" onClick={()=>void copyText()}>Copy text</button><button type="button" onClick={()=>void nativeShare()}>Share / WhatsApp</button></div>{marketError?<p className={styles.info}>{marketError}</p>:null}{marketLoading?<p className={styles.info}>Mengambil market data publik Binance…</p>:null}</section>
-  <section className={styles.pngPanel}><div className={styles.panelHead}><div><h2>PNG PnL Calendar Recap</h2><p>Kalender bulanan dari histori closed trade dan agregat dailyPnl.</p></div><span className={styles.count}>1080 × 1350</span></div><div className={styles.pngToolbar}><label>Month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><div><b>{money(monthNet,account?.currency)}</b><small>{monthStats.trades} trades · {monthStats.days} recorded days</small></div></div><div className={styles.canvasWrap}><canvas ref={canvasRef} width={1080} height={1350}/></div><div className={styles.actions}><button type="button" onClick={downloadPng}>Download PNG</button><button type="button" onClick={()=>void sharePng()}>Share PNG</button></div><p className={styles.note}>PNG memakai record dailyPnl untuk tanggal yang tercakup dan closed trade untuk tanggal yang belum tercakup. Data histori dibatasi oleh API 5.000 transaksi terbaru; data yang lebih lama tidak ditampilkan bila melewati batas tersebut.</p></section>
+  <section className={styles.pngPanel}><div className={styles.panelHead}><div><h2>PNG PnL Calendar Recap</h2><p>Kalender bulanan dari histori closed trade dan agregat dailyPnl.</p></div><span className={styles.count}>1080 × 1350</span></div><div className={styles.pngToolbar}><label>Month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><div><b>{money(monthNet,account?.currency)}</b><small>{monthStats.trades} trades · {monthStats.days} recorded days</small></div></div><div className={styles.canvasWrap}><canvas ref={canvasRef} width={1080} height={1350}/></div><div className={styles.actions}><button type="button" onClick={downloadPng}>Download PNG</button><button type="button" onClick={()=>void sharePng()}>Share PNG</button></div><p className={styles.note}>PNG memakai record dailyPnl untuk tanggal yang tercakup dan closed trade untuk tanggal yang belum tercakup. Data histori dibatasi oleh API 5.000 transaksi terbaru. Mode persentase membandingkan P/L dengan balance snapshot saat ini, bukan return time-weighted.</p></section>
   <footer className={styles.footer}>DATA SOURCE <b>ADMIN MT5 → HISTORY / DAILY PNL · BINANCE PUBLIC FUTURES DATA</b></footer>
  </section>;
 }
