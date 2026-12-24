@@ -10,9 +10,11 @@ type ReadMode = "eco" | "ultra" | "realtime";
 type Range = "7d" | "30d" | "90d" | "1y" | "all";
 type View = "overview" | "calendar" | "portfolio" | "edge";
 type Meta = { totalPointsScanned?: number; chartPoints?: number; complete?: boolean; firstTs?: unknown; lastTs?: unknown; source?: string; totalHistory?: number; scannedHistory?: number; dailyTradeCount?: number; days?: number; firstDate?: string | null; lastDate?: string | null; anchor?: string };
-type Data = { history: Row[]; curve: Row[]; dailyPnl: Row[]; curveMeta?: Meta; balanceMeta?: Meta };
+type JournalMap = Record<string, { tag?: string }>;
+type Data = { history: Row[]; curve: Row[]; dailyPnl: Row[]; signals: Row[]; journalEntries: JournalMap; curveMeta?: Meta; balanceMeta?: Meta };
+type ChartScale = { minX: number; maxX: number; minY: number; maxY: number };
 
-const EMPTY: Data = { history: [], curve: [], dailyPnl: [] };
+const EMPTY: Data = { history: [], curve: [], dailyPnl: [], signals: [], journalEntries: {} };
 
 function numeric(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -99,6 +101,8 @@ function readCache(accountId: string): (Data & { loaded?: boolean }) {
       history: Array.isArray(parsed.history) ? parsed.history : [],
       curve: Array.isArray(parsed.curve) ? parsed.curve : [],
       dailyPnl: Array.isArray(parsed.dailyPnl) ? parsed.dailyPnl : [],
+      signals: Array.isArray(parsed.signals) ? parsed.signals : [],
+      journalEntries: parsed.journalEntries && typeof parsed.journalEntries === "object" ? parsed.journalEntries : {},
       curveMeta: parsed.curveMeta,
       balanceMeta: parsed.balanceMeta,
       loaded: true,
@@ -129,17 +133,36 @@ function mergeRows(oldRows: Row[], incoming: Row[], kind: "history" | "curve" | 
     return av < bv ? (kind === "history" ? 1 : -1) : av > bv ? (kind === "history" ? -1 : 1) : 0;
   }).slice(0, limit);
 }
-function buildLine(rows: Row[], field: "balance" | "equity"): string {
+function chartScale(rows: Row[]): ChartScale | null {
+  const points = rows.flatMap((row) => {
+    const time = millis(row.ts);
+    if (!time) return [];
+    return [numeric(row.balance), numeric(row.equity)].filter((value): value is number => value !== null).map((value) => ({ x: time, y: value }));
+  });
+  if (points.length < 2) return null;
+  return {
+    minX: Math.min(...points.map((point) => point.x)),
+    maxX: Math.max(...points.map((point) => point.x)),
+    minY: Math.min(...points.map((point) => point.y)),
+    maxY: Math.max(...points.map((point) => point.y)),
+  };
+}
+function buildLine(rows: Row[], field: "balance" | "equity", scale: ChartScale | null): string {
+  if (!scale) return "";
   const values = rows.map((row) => ({ x: millis(row.ts), y: numeric(row[field]) })).filter((point) => point.x > 0 && point.y !== null) as { x: number; y: number }[];
   if (values.length < 2) return "";
-  const minX = Math.min(...values.map((point) => point.x)), maxX = Math.max(...values.map((point) => point.x));
-  const minY = Math.min(...values.map((point) => point.y)), maxY = Math.max(...values.map((point) => point.y));
-  const spanX = Math.max(1, maxX - minX), spanY = maxY - minY || 1;
+  const spanX = Math.max(1, scale.maxX - scale.minX), spanY = scale.maxY - scale.minY || 1;
   return values.map((point) => {
-    const x = 48 + ((point.x - minX) / spanX) * 930;
-    const y = 238 - ((point.y - minY) / spanY) * 195;
+    const x = 48 + ((point.x - scale.minX) / spanX) * 930;
+    const y = 238 - ((point.y - scale.minY) / spanY) * 195;
     return x.toFixed(1) + "," + y.toFixed(1);
   }).join(" ");
+}
+function percentile(values: number[], fraction: number): number {
+  if (!values.length) return 0;
+  const sorted = [...values].filter(Number.isFinite).sort((a, b) => a - b);
+  if (!sorted.length) return 0;
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * fraction)))];
 }
 function periodDuration(range: Range): number | null {
   if (range === "7d") return 7 * 86400000;
@@ -197,10 +220,14 @@ export default function PerformanceWorkspace() {
   const [month, setMonth] = useState(() => new Date());
   const [query, setQuery] = useState("");
   const [resultFilter, setResultFilter] = useState<"all" | "win" | "loss">("all");
+  const [offsetHours, setOffsetHours] = useState(7);
+  const [segment, setSegment] = useState<"ses" | "dow" | "dir" | "tag">("ses");
 
   useEffect(() => {
     const stored = window.localStorage.getItem("fx_eco");
     if (stored === "realtime" || stored === "ultra" || stored === "eco") setMode(stored);
+    const storedOffset = Number(window.localStorage.getItem("ffx_off") ?? 7);
+    if (storedOffset === 0 || storedOffset === 7) setOffsetHours(storedOffset);
     const timer = window.setInterval(() => setNow(Date.now()), 5000);
     return () => window.clearInterval(timer);
   }, []);
@@ -263,7 +290,7 @@ export default function PerformanceWorkspace() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let busy = false;
     let cache = readCache(accountId);
-    setData({ history: cache.history, curve: cache.curve, dailyPnl: cache.dailyPnl, curveMeta: cache.curveMeta, balanceMeta: cache.balanceMeta });
+    setData({ history: cache.history, curve: cache.curve, dailyPnl: cache.dailyPnl, signals: cache.signals, journalEntries: cache.journalEntries, curveMeta: cache.curveMeta, balanceMeta: cache.balanceMeta });
     setDataLoading(!cache.loaded);
     setError("");
     const baseUrl = "/api/mt5/accounts/" + encodeURIComponent(accountId);
@@ -281,6 +308,8 @@ export default function PerformanceWorkspace() {
         const incomingHistory = Array.isArray(payload.history) ? payload.history as Row[] : [];
         const incomingCurve = Array.isArray(payload.curve) ? payload.curve as Row[] : [];
         const incomingDaily = Array.isArray(payload.dailyPnl) ? payload.dailyPnl as Row[] : [];
+        const incomingSignals = Array.isArray(payload.signals) ? payload.signals as Row[] : cache.signals;
+        const incomingJournal = payload.journalEntries && typeof payload.journalEntries === "object" ? payload.journalEntries as JournalMap : cache.journalEntries;
         const history = incremental ? mergeRows(cache.history, incomingHistory, "history", 50000) : incomingHistory;
         const curve = incremental ? mergeRows(cache.curve, incomingCurve, "curve", 50000) : incomingCurve;
         const dailyPnl = incremental ? mergeRows(cache.dailyPnl, incomingDaily, "dailyPnl", 50000) : incomingDaily;
@@ -288,9 +317,9 @@ export default function PerformanceWorkspace() {
           ? { ...cache.curveMeta, chartPoints: curve.length, lastTs: incomingCurve.length ? incomingCurve[incomingCurve.length - 1].ts : cache.curveMeta?.lastTs }
           : payload.curveMeta;
         const balanceMeta = incremental ? cache.balanceMeta : payload.balanceMeta;
-        cache = { history, curve, dailyPnl, curveMeta, balanceMeta, loaded: true };
+        cache = { history, curve, dailyPnl, signals: incomingSignals, journalEntries: incomingJournal, curveMeta, balanceMeta, loaded: true };
         writeCache(accountId, cache);
-        if (!stopped) { setData({ history, curve, dailyPnl, curveMeta, balanceMeta }); setDataLoading(false); setError(""); }
+        if (!stopped) { setData({ history, curve, dailyPnl, signals: incomingSignals, journalEntries: incomingJournal, curveMeta, balanceMeta }); setDataLoading(false); setError(""); }
       } catch (cause) {
         if (!stopped) { setError(cause instanceof Error ? cause.message : "Data performance gagal dimuat."); setDataLoading(false); }
       } finally {
@@ -329,8 +358,9 @@ export default function PerformanceWorkspace() {
     const start = duration ? now - duration : 0;
     return data.curve.filter((row) => millis(row.ts) >= start && millis(row.ts) > 0);
   }, [data.curve, range, now]);
-  const balanceLine = useMemo(() => buildLine(chartRows, "balance"), [chartRows]);
-  const equityLine = useMemo(() => buildLine(chartRows, "equity"), [chartRows]);
+  const sharedScale = useMemo(() => chartScale(chartRows), [chartRows]);
+  const balanceLine = useMemo(() => buildLine(chartRows, "balance", sharedScale), [chartRows, sharedScale]);
+  const equityLine = useMemo(() => buildLine(chartRows, "equity", sharedScale), [chartRows, sharedScale]);
 
   const dayMap = useMemo(() => {
     const map = new Map<string, { pnl: number; trades: number; wins: number; losses: number }>();
@@ -389,6 +419,56 @@ export default function PerformanceWorkspace() {
     return [...map.entries()].map(([symbol, rows]) => ({ symbol, ...tradeStats(rows) }))
       .sort((a, b) => b.net - a.net);
   }, [data.history]);
+
+  const heatmap = useMemo(() => {
+    const cells = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => ({ trades: 0, pnl: 0 })));
+    data.history.forEach((trade) => {
+      const time = millis(trade.openTime) || millis(trade.closeTime);
+      if (!time) return;
+      const local = new Date(time + offsetHours * 3600000);
+      const cell = cells[local.getUTCDay()][local.getUTCHours()];
+      cell.trades += 1;
+      cell.pnl += n(trade.netProfit);
+    });
+    const maximum = Math.max(1, ...cells.flat().map((cell) => Math.abs(cell.pnl)));
+    return { cells, maximum };
+  }, [data.history, offsetHours]);
+
+  const segmentBreakdown = useMemo(() => {
+    const groups = new Map<string, Row[]>();
+    data.history.forEach((trade) => {
+      const time = millis(trade.openTime) || millis(trade.closeTime);
+      const utcHour = time ? new Date(time).getUTCHours() : 0;
+      const localDate = time ? new Date(time + offsetHours * 3600000) : null;
+      let key = "(waktu tidak tersedia)";
+      if (segment === "ses") key = utcHour < 7 ? "Asia (00–07 UTC)" : utcHour < 13 ? "London (07–13)" : utcHour < 21 ? "New York (13–21)" : "Late (21–24)";
+      if (segment === "dow") key = localDate ? ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][localDate.getUTCDay()] : key;
+      if (segment === "dir") key = direction(trade);
+      if (segment === "tag") key = data.journalEntries[String(trade.ticket ?? trade.id)]?.tag || "(tanpa tag)";
+      const rows = groups.get(key) || [];
+      rows.push(trade);
+      groups.set(key, rows);
+    });
+    return [...groups.entries()].map(([key, rows]) => ({ key, ...tradeStats(rows) })).sort((a, b) => b.net - a.net);
+  }, [data.history, data.journalEntries, offsetHours, segment]);
+
+  const signalOutcomes = useMemo(() => data.signals.filter((row) =>
+    Boolean(row.res) && numeric(row.mfe) !== null && numeric(row.mae) !== null
+  ), [data.signals]);
+  const scatterInfo = useMemo(() => {
+    const maes = signalOutcomes.map((row) => n(row.mae));
+    const mfes = signalOutcomes.map((row) => n(row.mfe));
+    const maxMae = Math.max(1.2, percentile(maes, 0.97));
+    const maxMfe = Math.max(1.5, percentile(mfes, 0.97));
+    const winners = signalOutcomes.filter((row) => String(row.res).toLowerCase() === "tp");
+    const losers = signalOutcomes.filter((row) => String(row.res).toLowerCase() === "sl");
+    const loserAboveOneR = losers.length ? losers.filter((row) => n(row.mfe) >= 1).length / losers.length * 100 : 0;
+    return {
+      maxMae, maxMfe, winners, losers, loserAboveOneR,
+      winnerMae80: winners.length ? percentile(winners.map((row) => n(row.mae)), 0.8) : null,
+      loserMfeMedian: losers.length ? percentile(losers.map((row) => n(row.mfe)), 0.5) : null,
+    };
+  }, [signalOutcomes]);
 
   const equityDrawdown = useMemo(() => {
     let peak = Number.NEGATIVE_INFINITY, max = 0, current = 0;
@@ -541,18 +621,85 @@ export default function PerformanceWorkspace() {
 
       {view === "edge" ? (
         <>
-          <div className={styles.sectionHead}>
-            <div><h2>Symbol edge breakdown</h2><p>Perbandingan expectancy, win rate, profit factor, dan net P/L berdasarkan simbol aktual.</p></div>
-            <span className={styles.count}>{symbolBreakdown.length} simbol</span>
+          <div className={styles.edgeHead}>
+            <div><h2>Edge Lab</h2><p>Heatmap jam × hari, segmentasi hasil transaksi, dan tracking MAE/MFE sinyal EA.</p></div>
+            <label className={styles.offsetControl}>WAKTU HEATMAP
+              <select value={offsetHours} onChange={(event) => {
+                const value = Number(event.target.value);
+                setOffsetHours(value);
+                try { window.localStorage.setItem("ffx_off", String(value)); } catch {}
+              }}><option value={7}>WIB (UTC+7)</option><option value={0}>UTC</option></select>
+            </label>
           </div>
-          <div className={styles.tableWrap}>
-            <table><thead><tr><th>SYMBOL</th><th>TRADES</th><th>WIN RATE</th><th>PROFIT FACTOR</th><th>EXPECTANCY</th><th>NET P/L</th><th>VOLUME</th></tr></thead>
-              <tbody>{symbolBreakdown.map((item) => <tr key={item.symbol}><td><b>{item.symbol}</b></td><td className={styles.number}>{item.count}</td><td className={styles.number}>{formatPct(item.winRate)}</td><td className={styles.number}>{item.pf === null ? "∞" : item.pf.toFixed(2)}</td><td className={styles.number + " " + (item.expectancy >= 0 ? styles.positive : styles.negative)}>{formatMoney(item.expectancy, currency)}</td><td className={styles.number + " " + (item.net >= 0 ? styles.positive : styles.negative)}>{formatMoney(item.net, currency)}</td><td className={styles.number}>{item.volume.toLocaleString("id-ID", { maximumFractionDigits: 2 })}</td></tr>)}
-                {!symbolBreakdown.length ? <tr><td colSpan={7} className={styles.emptyCell}>Belum ada data transaksi untuk segmentasi.</td></tr> : null}
-              </tbody>
-            </table>
+          <div className={styles.edgePanel}>
+            <div className={styles.edgePanelHead}><div><h3>Heatmap P/L — Jam × Hari</h3><p>{data.history.length} closed trades · waktu entry mengikuti offset pilihan</p></div><span className={styles.heatLegend}><i />Profit <i />Loss</span></div>
+            <div className={styles.heatmap}>
+              <span className={styles.heatBlank} />
+              {Array.from({ length: 24 }, (_, hour) => <span className={styles.heatHour} key={"hour-" + hour}>{hour}</span>)}
+              {[1, 2, 3, 4, 5, 6, 0].map((day) => (
+                <div className={styles.heatRow} key={"day-" + day}>
+                  <strong>{["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][day]}</strong>
+                  {heatmap.cells[day].map((cell, hour) => {
+                    const alpha = cell.trades ? 0.15 + 0.85 * Math.abs(cell.pnl) / heatmap.maximum : 0;
+                    const rgb = cell.pnl >= 0 ? "102,201,154" : "236,123,128";
+                    return <span key={hour} title={cell.trades ? (["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][day] + " " + hour + ":00 · " + cell.trades + " trade · " + formatMoney(cell.pnl, currency)) : "Tidak ada trade"} style={cell.trades ? { background: "rgba(" + rgb + "," + alpha.toFixed(2) + ")" } : undefined} />;
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
-          <div className={styles.edgeFoot}><strong>Metode</strong><span>Data dikelompokkan dari field symbol pada closed trade history. Tidak ada sinyal, MAE/MFE, ataupun harga pasar yang dibuat secara sintetis.</span></div>
+
+          <div className={styles.edgeGrid}>
+            <div className={styles.edgePanel}>
+              <div className={styles.edgePanelHead}><div><h3>Performa per Segmen</h3><p>Win rate, profit factor, expectancy, dan net P/L.</p></div>
+                <select className={styles.segmentSelect} value={segment} onChange={(event) => setSegment(event.target.value as "ses" | "dow" | "dir" | "tag")}>
+                  <option value="ses">Sesi</option><option value="dow">Hari</option><option value="dir">Arah</option><option value="tag">Setup tag</option>
+                </select>
+              </div>
+              <div className={styles.tableWrap}>
+                <table><thead><tr><th>SEGMENT</th><th>TRADES</th><th>WIN%</th><th>PF</th><th>EXPECTANCY</th><th>NET</th></tr></thead>
+                  <tbody>{segmentBreakdown.map((item) => <tr key={item.key}><td><b>{item.key}</b></td><td className={styles.number}>{item.count}</td><td className={styles.number}>{formatPct(item.winRate)}</td><td className={styles.number}>{item.pf === null ? "∞" : item.pf.toFixed(2)}</td><td className={styles.number + " " + (item.expectancy >= 0 ? styles.positive : styles.negative)}>{formatMoney(item.expectancy, currency)}</td><td className={styles.number + " " + (item.net >= 0 ? styles.positive : styles.negative)}>{formatMoney(item.net, currency)}</td></tr>)}
+                    {!segmentBreakdown.length ? <tr><td colSpan={6} className={styles.emptyCell}>Belum ada data untuk segmentasi ini.</td></tr> : null}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div className={styles.edgePanel}>
+              <div className={styles.edgePanelHead}><div><h3>Symbol Breakdown</h3><p>Perbandingan hasil tiap instrumen.</p></div><span className={styles.count}>{symbolBreakdown.length} simbol</span></div>
+              <div className={styles.tableWrap}>
+                <table><thead><tr><th>SYMBOL</th><th>TRADES</th><th>WIN%</th><th>NET P/L</th></tr></thead>
+                  <tbody>{symbolBreakdown.map((item) => <tr key={item.symbol}><td><b>{item.symbol}</b></td><td className={styles.number}>{item.count}</td><td className={styles.number}>{formatPct(item.winRate)}</td><td className={styles.number + " " + (item.net >= 0 ? styles.positive : styles.negative)}>{formatMoney(item.net, currency)}</td></tr>)}
+                    {!symbolBreakdown.length ? <tr><td colSpan={4} className={styles.emptyCell}>Belum ada data transaksi.</td></tr> : null}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div className={styles.edgePanel}>
+            <div className={styles.edgePanelHead}><div><h3>Signal MAE / MFE tracking</h3><p>Hasil pelacakan sinyal EA yang menyimpan excursion dalam satuan R; bukan trade yang pasti dieksekusi.</p></div><span className={styles.count}>{signalOutcomes.length} sinyal</span></div>
+            {signalOutcomes.length ? (
+              <>
+                <svg className={styles.scatter} viewBox="0 0 800 290" role="img" aria-label="Scatter plot MAE dan MFE dari log sinyal EA">
+                  <rect x="48" y="18" width="724" height="222" rx="4" fill="rgba(255,255,255,.012)" stroke="rgba(215,205,179,.17)" />
+                  {[0, 0.25, 0.5, 0.75, 1].map((step) => <line key={step} x1="48" x2="772" y1={240 - step * 222} y2={240 - step * 222} stroke="rgba(215,205,179,.1)" strokeDasharray="3 5" />)}
+                  <line x1={48 + Math.min(1, scatterInfo.maxMae) / scatterInfo.maxMae * 724} x2={48 + Math.min(1, scatterInfo.maxMae) / scatterInfo.maxMae * 724} y1="18" y2="240" stroke="rgba(236,123,128,.65)" strokeDasharray="5 4" />
+                  <text x="50" y="12" fill="#89939a" fontSize="10">MFE (R)</text><text x="690" y="280" fill="#89939a" fontSize="10">MAE (R) →</text>
+                  {signalOutcomes.map((row) => {
+                    const x = 48 + Math.min(scatterInfo.maxMae, Math.max(0, n(row.mae))) / scatterInfo.maxMae * 724;
+                    const y = 240 - Math.min(scatterInfo.maxMfe, Math.max(0, n(row.mfe))) / scatterInfo.maxMfe * 222;
+                    const color = String(row.res).toLowerCase() === "tp" ? "rgba(102,201,154,.68)" : String(row.res).toLowerCase() === "sl" ? "rgba(236,123,128,.68)" : "rgba(151,166,178,.55)";
+                    return <circle key={row.id} cx={x} cy={y} r="3.1" fill={color}><title>{String(row.res).toUpperCase()} · MAE {n(row.mae).toFixed(2)}R · MFE {n(row.mfe).toFixed(2)}R</title></circle>;
+                  })}
+                </svg>
+                <div className={styles.scatterStats}>
+                  <span>Winner MAE P80 <b>{scatterInfo.winnerMae80 === null ? "—" : scatterInfo.winnerMae80.toFixed(2) + "R"}</b></span>
+                  <span>Loser median MFE <b>{scatterInfo.loserMfeMedian === null ? "—" : scatterInfo.loserMfeMedian.toFixed(2) + "R"}</b></span>
+                  <span>Loser sempat ≥1R <b>{formatPct(scatterInfo.loserAboveOneR)}</b></span>
+                </div>
+              </>
+            ) : <div className={styles.noChart}><strong>Belum ada data MAE/MFE</strong><small>Field mfe dan mae harus dikirim EA ke koleksi signals. Grafik ini hanya untuk pelacakan sinyal, bukan posisi yang benar-benar dieksekusi.</small></div>}
+          </div>
         </>
       ) : null}
 
