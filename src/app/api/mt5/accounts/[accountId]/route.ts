@@ -29,7 +29,9 @@ export async function GET(
 ) {
   const requestUrl = new URL(request.url);
   const part = requestUrl.searchParams.get("part");
-  const access = await verifyMt5ApiAccess(part === "journal" ? "trading-journal" : "account-dashboard");
+  const access = await verifyMt5ApiAccess(
+    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : "account-dashboard"
+  );
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
@@ -57,6 +59,19 @@ export async function GET(
       const recentHistory = await historyRef.orderBy("closeTime", "desc").limit(80).get();
       return NextResponse.json(
         { history: recentHistory.docs.map((item) => ({ id: item.id, ...item.data() })) },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "signals") {
+      const [account, signalSnapshot] = await Promise.all([
+        accountRef.get(),
+        accountRef.collection("signals").orderBy("ts", "desc").limit(600).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          signals: signalSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+        },
         { headers: { "Cache-Control": "private, no-store" } }
       );
     }

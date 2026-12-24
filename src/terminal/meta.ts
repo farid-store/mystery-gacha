@@ -72,11 +72,9 @@ export const MODULES: TerminalModule[] = [
     key: "signal-center",
     title: "Signal Center",
     iconName: "target",
-    desc: "Signal confluence, alert, dan riwayat sinyal dari sumber data yang tersedia.",
+    desc: "Konfluensi multi-timeframe dan outcome tracker langsung dari data EA MT5.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["sig"],
   },
   {
     key: "trading-journal",
