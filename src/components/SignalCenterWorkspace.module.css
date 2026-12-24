@@ -1,3 +1,4 @@
+:global(.gb-shell > .gb-main):has(.workspace){max-width:none;width:100%;padding:0;flex:1 1 auto}
 .workspace{--s-line:rgba(215,205,179,.12);--s-muted:#929ba2;--s-text:#f2efe8;--s-gold:#d6b56d;--s-green:#66c99a;--s-red:#ec7b80;width:100%;max-width:1400px;margin:0 auto;padding:30px 24px 86px;color:var(--s-text);font-family:var(--font-sans,inherit)}
 .header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:22px}
 .eyebrow{display:flex;align-items:center;gap:10px;color:var(--s-gold);font:600 10px/1 var(--font-mono,monospace);letter-spacing:.18em}
