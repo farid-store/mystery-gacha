@@ -30,7 +30,7 @@ export async function GET(
   const requestUrl = new URL(request.url);
   const part = requestUrl.searchParams.get("part");
   const access = await verifyMt5ApiAccess(
-    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : part === "risk" ? "risk-compliance" : "account-dashboard"
+    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : part === "risk" ? "risk-compliance" : part === "trade-management" ? "trade-management" : "account-dashboard"
   );
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
@@ -84,6 +84,22 @@ export async function GET(
         {
           account: account.exists ? { id: account.id, ...account.data() } : null,
           events: eventSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "trade-management") {
+      const [account, historySnapshot, commandSnapshot] = await Promise.all([
+        accountRef.get(),
+        historyRef.orderBy("closeTime", "desc").limit(1000).get(),
+        accountRef.collection("commands").orderBy("createdAt", "desc").limit(100).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          history: historySnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          commands: commandSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          meta: { historyScanned: historySnapshot.size, historyLimit: 1000 },
         },
         { headers: { "Cache-Control": "private, no-store" } }
       );

@@ -8,6 +8,7 @@ import SignalCenterWorkspace from "@/components/SignalCenterWorkspace";
 import NewsWorkspace from "@/components/NewsWorkspace";
 import PerformanceWorkspace from "@/components/PerformanceWorkspace";
 import RiskComplianceWorkspace from "@/components/RiskComplianceWorkspace";
+import TradeManagementWorkspace from "@/components/TradeManagementWorkspace";
 import { requireTradingToolAccess } from "@/lib/server/trading-tool-access";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +55,11 @@ export default async function TradingToolPage({ params }: { params: Promise<{ na
   if (name === "risk-compliance") {
     await requireTradingToolAccess(name);
     return <RiskComplianceWorkspace />;
+  }
+
+  if (name === "trade-management") {
+    await requireTradingToolAccess(name);
+    return <TradeManagementWorkspace />;
   }
 
   if (name === "account-dashboard") {

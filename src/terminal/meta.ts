@@ -42,13 +42,10 @@ export const MODULES: TerminalModule[] = [
     key: "trade-management",
     title: "Trade Management",
     iconName: "layers",
-    desc: "Open positions, pending orders, trade history, serta kontrol EA khusus pemilik.",
+    desc: "Open positions, pending orders, trade history, serta kontrol EA lewat kontrak command yang sudah ada.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["control", "positions", "orders", "history"],
-  },
-  {
+  },  {
     key: "performance",
     title: "Performance",
     iconName: "bar-chart",
