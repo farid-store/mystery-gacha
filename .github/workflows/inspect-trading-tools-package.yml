@@ -13,6 +13,7 @@ on:
       - src/app/api/terminal-page/**
       - src/app/api/market-analysis/**
       - src/lib/server/trading-tool-access.ts
+      # Validate every new and rebuilt workspace component.
       - src/components/**
       - src/terminal/**
       - src/app/t/**
