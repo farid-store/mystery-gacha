@@ -108,7 +108,7 @@ export default function TerminalHubPage() {
         <div className="gb-empty gb-empty-lg">
           <Icon name="lock" size={28} />
           <h2>Masuk untuk membuka alat</h2>
-          <p>Level Member gratis dan langsung membuka Terminal Chart dan Backtest Lab.</p>
+          <p>Level Member gratis membuka Market Analysis, Terminal Chart, dan Backtest Lab. Alat lainnya mengikuti level akses masing-masing.</p>
           <button className="btn btn-primary btn-lg" onClick={login}>Masuk dengan Google</button>
         </div>
       )}

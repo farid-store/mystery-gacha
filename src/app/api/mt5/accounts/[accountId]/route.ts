@@ -27,7 +27,11 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ accountId: string }> }
 ) {
-  const access = await verifyMt5ApiAccess();
+  const requestUrl = new URL(request.url);
+  const part = requestUrl.searchParams.get("part");
+  const access = await verifyMt5ApiAccess(
+    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : part === "risk" ? "risk-compliance" : part === "trade-management" ? "trade-management" : part === "command-intelligence" ? "command-intelligence" : part === "share-center" ? "share-center" : "account-dashboard"
+  );
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
@@ -42,9 +46,6 @@ export async function GET(
     // Every member who passes verifyMt5ApiAccess reads this same shared
     // admin-owned MT5 source. Do not scope account IDs to a member UID.
     const accountRef = db.collection("accounts").doc(accountId);
-    const requestUrl = new URL(request.url);
-    const part = requestUrl.searchParams.get("part");
-
     if (part === "snapshot") {
       const account = await accountRef.get();
       return NextResponse.json(
@@ -54,25 +55,142 @@ export async function GET(
     }
 
     const historyRef = accountRef.collection("history");
+    if (part === "journal") {
+      const recentHistory = await historyRef.orderBy("closeTime", "desc").limit(80).get();
+      return NextResponse.json(
+        { history: recentHistory.docs.map((item) => ({ id: item.id, ...item.data() })) },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "signals") {
+      const [account, signalSnapshot] = await Promise.all([
+        accountRef.get(),
+        accountRef.collection("signals").orderBy("ts", "desc").limit(600).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          signals: signalSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "news") {
+      const [account, eventSnapshot] = await Promise.all([
+        accountRef.get(),
+        accountRef.collection("newsEvents").orderBy("time", "desc").limit(100).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          events: eventSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "command-intelligence") {
+      const [account, historySnapshot, commandSnapshot, signalSnapshot, dailySnapshot] = await Promise.all([
+        accountRef.get(),
+        historyRef.orderBy("closeTime", "desc").limit(2000).get(),
+        accountRef.collection("commands").orderBy("createdAt", "desc").limit(100).get(),
+        accountRef.collection("signals").orderBy("ts", "desc").limit(300).get(),
+        accountRef.collection("dailyPnl").orderBy("date", "desc").limit(120).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          history: historySnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          commands: commandSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          signals: signalSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          dailyPnl: dailySnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          meta: { historyScanned: historySnapshot.size, historyLimit: 2000 },
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "share-center") {
+      const [account, history, dailyPnl] = await Promise.all([
+        accountRef.get(),
+        historyRef.orderBy("closeTime", "desc").limit(5000).get(),
+        accountRef.collection("dailyPnl").orderBy("date", "desc").limit(500).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
+          dailyPnl: dailyPnl.docs.map((item) => ({ id: item.id, ...item.data() })),
+          meta: { historyScanned: history.size, historyLimit: 5000 },
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "trade-management") {
+      const [account, historySnapshot, commandSnapshot] = await Promise.all([
+        accountRef.get(),
+        historyRef.orderBy("closeTime", "desc").limit(1000).get(),
+        accountRef.collection("commands").orderBy("createdAt", "desc").limit(100).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          history: historySnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          commands: commandSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          meta: { historyScanned: historySnapshot.size, historyLimit: 1000 },
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "risk") {
+      const [account, historyCount, newsSnapshot] = await Promise.all([
+        accountRef.get(),
+        historyRef.count().get(),
+        accountRef.collection("newsEvents").orderBy("time", "desc").limit(500).get(),
+      ]);
+      const totalHistory = Number(historyCount.data().count || 0);
+      const scanned = Math.min(totalHistory, HISTORY_SCAN_LIMIT);
+      const historySnapshot = scanned ? await historyRef.orderBy("closeTime", "desc").limit(scanned).get() : null;
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          history: historySnapshot?.docs.map((item) => ({ id: item.id, ...item.data() })) ?? [],
+          newsEvents: newsSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          meta: { historyComplete: totalHistory <= HISTORY_SCAN_LIMIT, scanned, totalHistory },
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
     const equityRef = accountRef.collection("equityCurve");
     const dailyPnlRef = accountRef.collection("dailyPnl");
-    const [recentHistory, commands, dailyPnlSnapshot] = await Promise.all([
+    const includePerformanceDetails = part === "performance" || part === "performance-incremental";
+    const [recentHistory, commands, dailyPnlSnapshot, signalSnapshot, journalSnapshot] = await Promise.all([
       historyRef.orderBy("closeTime", "desc").limit(4000).get(),
       accountRef.collection("commands").orderBy("createdAt", "desc").limit(15).get(),
       dailyPnlRef.orderBy("date", "asc").get(),
+      includePerformanceDetails
+        ? accountRef.collection("signals").orderBy("ts", "desc").limit(600).get()
+        : Promise.resolve(null),
+      includePerformanceDetails
+        ? accountRef.collection("journal").limit(500).get()
+        : Promise.resolve(null),
     ]);
 
     const dailyPnlRows: Array<Record<string, any>> = dailyPnlSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+    const performanceSignals = signalSnapshot?.docs.map((item) => ({ id: item.id, ...item.data() })) ?? [];
+    const performanceJournal = Object.fromEntries(
+      (journalSnapshot?.docs ?? []).map((item) => [item.id, item.data()])
+    );
 
     // Routine refreshes fetch recent snapshots and daily aggregates. The client
     // merges daily aggregates into its cached lifetime series.
-    if (part === "incremental") {
+    if (part === "incremental" || part === "performance-incremental") {
       const recentCurve = await equityRef.orderBy("ts", "asc").limitToLast(1000).get();
       return NextResponse.json(
         {
           history: recentHistory.docs.map((item) => ({ id: item.id, ...item.data() })),
           curve: recentCurve.docs.map((item) => ({ id: item.id, ...item.data() })),
           dailyPnl: dailyPnlRows,
+          signals: performanceSignals,
+          journalEntries: performanceJournal,
           curveMeta: { incremental: true },
           balanceMeta: { incremental: true },
           commands: commands.docs.map((item) => ({ id: item.id, ...item.data() })),
@@ -211,6 +329,8 @@ export async function GET(
         history: completeHistoryRows,
         curve,
         dailyPnl: balanceDaily,
+        signals: performanceSignals,
+        journalEntries: performanceJournal,
         curveMeta: {
           totalPointsScanned: totalCount,
           chartPoints: curve.length,

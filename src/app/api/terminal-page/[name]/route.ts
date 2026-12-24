@@ -56,7 +56,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   }
 
   const accessSnap = await adminDb().collection("siteSettings").doc("tradingTools").get();
-  const configured = (accessSnap.data()?.minLevels ?? {}) as Record<string, LevelKey>;
+  const settingsData = accessSnap.data() ?? {};
+  const enabled = (settingsData.enabled ?? {}) as Record<string, unknown>;
+  if (enabled[mod.key] === false) return go("/terminal");
+
+  const configured = (settingsData.minLevels ?? {}) as Record<string, LevelKey>;
   const configuredLevel = configured[mod.key];
   const minLevel: LevelKey = configuredLevel && configuredLevel in LEVEL_RANK ? configuredLevel : mod.minLevel;
 
@@ -80,6 +84,21 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   const canUseOwnerControls = isSuperAdmin(decoded) && !["member", "verified", "vip"].includes(viewAsLevel ?? "");
   const views = mod.views?.filter((view) => view !== "control" || canUseOwnerControls);
   let output = withApiBase(html);
+
+  // The legacy akun runtime already contains the payout-wallet data engine.
+  // Keep wallet markup inert on unrelated aliases so they do not trigger
+  // blockchain requests or expose wallet administration controls.
+  const walletViewTemplate = /<template id="gb-wallet-view-template">([\s\S]*?)<\/template>/;
+  const walletModalTemplate = /<template id="gb-wallet-modal-template">([\s\S]*?)<\/template>/;
+  if (mod.key === "payout-wallet") {
+    output = output
+      .replace(walletViewTemplate, "$1")
+      .replace(walletModalTemplate, "$1");
+  } else {
+    output = output
+      .replace(walletViewTemplate, "")
+      .replace(walletModalTemplate, "");
+  }
   if (mod.key === "backtest") {
     const backtestPolish = `<style id="gb-backtest-editorial">
       #view-backtest { width:100%; min-width:0; }
@@ -615,6 +634,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
     .app[data-gb-tool]{--gb-line:rgba(148,163,184,.15);--gb-muted:#91a0b4;color:#e7edf6;background:#0b1220;font-family:"DM Sans",Inter,system-ui,sans-serif}
     .app[data-gb-tool] .layout{width:min(calc(100% - 36px),1480px);margin:16px auto 34px;min-width:0}
     .app[data-gb-tool] .stage,.app[data-gb-tool] #content,.app[data-gb-tool] .view{min-width:0;max-width:100%}
+    /* RootLayout owns the global footer; hide the legacy footer inside the iframe. */
+    .app[data-gb-tool]>.footer{display:none!important}
     .app[data-gb-tool] .gbx-bar{min-height:46px;padding:6px clamp(12px,2vw,24px);background:rgba(9,16,27,.98);border-bottom:1px solid var(--gb-line);box-shadow:0 5px 18px rgba(0,0,0,.16)}
     .app[data-gb-tool] .gbx-bar b{font:650 12px/1.2 "DM Sans",system-ui,sans-serif;letter-spacing:.07em;color:#e9edf4}
     .app[data-gb-tool] .gbx-bar a{border-radius:7px;border-color:var(--gb-line);background:#111c2b;color:#b8c5d6;font:600 11px/1 "DM Sans",system-ui,sans-serif}

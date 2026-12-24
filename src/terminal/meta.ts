@@ -14,8 +14,11 @@ export type TerminalModule = {
 };
 
 /**
- * Trading tools are registered one at a time as each redesign is completed.
- * Keep the shared route, session verification, and access-control flow intact.
+ * Logical Trading Tools registry.
+ *
+ * Each entry is a user-facing tool. Multiple related views may share the
+ * existing authenticated "akun" runtime; this avoids duplicating the legacy
+ * Firebase integration and keeps the existing data contract intact.
  */
 export const MODULES: TerminalModule[] = [
   {
@@ -31,15 +34,83 @@ export const MODULES: TerminalModule[] = [
     key: "market-analysis",
     title: "Market Analysis",
     iconName: "trending-up",
-    desc: "Multi-timeframe trend, liquidity map, market structure, Fibonacci, dan order flow dari feed MT5 Admin.",
+    desc: "Trend multi-timeframe, liquidity, market structure, Fibonacci, key levels, dan synthetic liquidity analysis.",
     minLevel: "member",
+    ready: true,
+  },
+  {
+    key: "trade-management",
+    title: "Trade Management",
+    iconName: "layers",
+    desc: "Open positions, pending orders, trade history, serta kontrol EA lewat kontrak command yang sudah ada.",
+    minLevel: "verified",
+    ready: true,
+  },  {
+    key: "performance",
+    title: "Performance",
+    iconName: "bar-chart",
+    desc: "Analytics, kalender P/L, portfolio equity, dan segmentasi hasil closed trade MT5.",
+    minLevel: "verified",
+    ready: true,
+  },
+  {
+    key: "risk-compliance",
+    title: "Risk & Compliance",
+    iconName: "shield-check",
+    desc: "Risk monitor, margin rule guard, compliance auditor, dan challenge tracker dari data MT5 aktual.",
+    minLevel: "verified",
+    ready: true,
+  },
+  {
+    key: "signal-center",
+    title: "Signal Center",
+    iconName: "target",
+    desc: "Konfluensi multi-timeframe dan outcome tracker langsung dari data EA MT5.",
+    minLevel: "verified",
+    ready: true,
+  },
+  {
+    key: "trading-journal",
+    title: "Trading Journal",
+    iconName: "book",
+    desc: "Catatan trading, tag setup, rating eksekusi, dan evaluasi transaksi MT5.",
+    minLevel: "verified",
+    ready: true,
+  },
+  {
+    key: "account-manager",
+    title: "Account Manager",
+    iconName: "users",
+    desc: "Inventaris akun MT5 sumber admin, status koneksi, dan detail snapshot akun.",
+    minLevel: "verified",
+    ready: true,
+  },  {
+    key: "command-intelligence",
+    title: "Command Intelligence",
+    iconName: "atom",
+    desc: "Integritas data, survival metrics, konfluensi MTF, dan status command MT5.",
+    minLevel: "verified",
+    ready: true,
+  },  {
+    key: "share-center",
+    title: "Share Center",
+    iconName: "share",
+    desc: "Ringkasan member, market intelligence, dan PNG rekap P/L dari data aktual MT5.",
+    minLevel: "verified",
+    ready: true,
+  },  {
+    key: "news",
+    title: "News",
+    iconName: "bell",
+    desc: "Kalender ekonomi dan market events dari akun sumber MT5 admin.",
+    minLevel: "verified",
     ready: true,
   },
   {
     key: "terminal-chart",
     title: "Terminal Chart",
-    iconName: "candles",
-    desc: "Chart multi-timeframe, multi-pair, macro radar, heatmap, kalender ekonomi, dan AI workspace.",
+    iconName: "monitor",
+    desc: "Multi-timeframe, multi-pair, macro radar, heatmap, news, dan chart workspace.",
     minLevel: "member",
     ready: true,
   },
@@ -47,11 +118,25 @@ export const MODULES: TerminalModule[] = [
     key: "backtest-lab",
     title: "Backtest Lab",
     iconName: "flask",
-    desc: "Historical backtest, candle replay, entry/SL/TP, risk-reward, statistik, equity curve, drawdown, dan report.",
+    desc: "Historical replay, multi-position, pending orders, drawing tools, risk guard, dan report.",
     minLevel: "member",
     ready: true,
   },
-];
+  {
+    key: "quantum-dom",
+    title: "Quantum DOM",
+    iconName: "layers",
+    desc: "Order book depth, candle structure, liquidity imbalance, dan aggressor flow dari Binance.",
+    minLevel: "vip",
+    ready: true,
+  },  {
+    key: "payout-wallet",
+    title: "Payout Wallet",
+    iconName: "wallet",
+    desc: "Live tracking saldo, transaksi masuk, dan admin configuration dari wallet payout publik.",
+    minLevel: "verified",
+    ready: true,
+  },];
 
 export function getModuleHref(mod: Pick<TerminalModule, "key" | "href">): string {
   return mod.href ?? `/t/${mod.key}`;
