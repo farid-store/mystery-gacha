@@ -193,7 +193,7 @@ export default function TradingJournalWorkspace() {
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [user, authLoading, mode]);
+  }, [user, authLoading, mode, reloadKey]);
 
   const selectedAccount = useMemo(() => chooseAccount(accounts, now), [accounts, now]);
   const accountId = selectedAccount?.id ?? "";
@@ -337,7 +337,7 @@ export default function TradingJournalWorkspace() {
   }
 
   return (
-    <section className={styles.workspace}>
+    <section className={styles.workspace + " gb-trading-journal-workspace"}>
       <header className={styles.header}>
         <div>
           <div className={styles.eyebrow}>EXECUTION REVIEW <span /> ACCOUNT JOURNAL</div>
