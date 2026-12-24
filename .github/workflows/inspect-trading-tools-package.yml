@@ -126,3 +126,13 @@ jobs:
         run: npx tsc --noEmit
       - name: Production build
         run: npm run build
+        env:
+          # Build-only placeholders: the static compilation step initializes the
+          # client Firebase SDK, but the CI runner must not need production secrets.
+          NEXT_PUBLIC_FIREBASE_API_KEY: "AIza00000000000000000000000000000000000"
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "ci-build.firebaseapp.com"
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: "ci-build"
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "ci-build.appspot.com"
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "123456789012"
+          NEXT_PUBLIC_FIREBASE_APP_ID: "1:123456789012:web:0000000000000000"
+          NEXT_PUBLIC_FIREBASE_VAPID_KEY: "BABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghi"
