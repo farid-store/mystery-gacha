@@ -120,10 +120,12 @@ function mergeRows(oldRows: Row[], incoming: Row[], kind: "history" | "curve" | 
   const map = new Map<string, Row>();
   oldRows.forEach((row) => map.set(rowKey(row, kind), row));
   incoming.forEach((row) => map.set(rowKey(row, kind), { ...(map.get(rowKey(row, kind)) || {}), ...row }));
-  const field = kind === "history" ? "closeTime" : kind === "curve" ? "ts" : "date";
+  if (kind === "dailyPnl") {
+    return [...map.values()].sort((a, b) => String(a.date || "").localeCompare(String(b.date || ""))).slice(0, limit);
+  }
+  const field = kind === "history" ? "closeTime" : "ts";
   return [...map.values()].sort((a, b) => {
-    const av = kind === "dailyPnl" ? String(a[field] || "") : millis(a[field]);
-    const bv = kind === "dailyPnl" ? String(b[field] || "") : millis(b[field]);
+    const av = millis(a[field]), bv = millis(b[field]);
     return av < bv ? (kind === "history" ? 1 : -1) : av > bv ? (kind === "history" ? -1 : 1) : 0;
   }).slice(0, limit);
 }
