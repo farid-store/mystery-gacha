@@ -310,7 +310,7 @@ export default function PerformanceWorkspace() {
         const incomingDaily = Array.isArray(payload.dailyPnl) ? payload.dailyPnl as Row[] : [];
         const incomingSignals = Array.isArray(payload.signals) ? payload.signals as Row[] : cache.signals;
         const incomingJournal = payload.journalEntries && typeof payload.journalEntries === "object" ? payload.journalEntries as JournalMap : cache.journalEntries;
-        const history = incremental ? mergeRows(cache.history, incomingHistory, "history", 50000) : incomingHistory;
+        const history = incremental ? mergeRows(cache.history, incomingHistory, "history", Number.MAX_SAFE_INTEGER) : incomingHistory;
         const curve = incremental ? mergeRows(cache.curve, incomingCurve, "curve", 50000) : incomingCurve;
         const dailyPnl = incremental ? mergeRows(cache.dailyPnl, incomingDaily, "dailyPnl", 50000) : incomingDaily;
         const curveMeta = incremental
@@ -365,17 +365,20 @@ export default function PerformanceWorkspace() {
   const dayMap = useMemo(() => {
     const map = new Map<string, { pnl: number; trades: number; wins: number; losses: number }>();
     data.dailyPnl.forEach((row) => {
-      const key = String(row.date || row.day || row.id || "");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+      const key = [row.date, row.day, row.id].find(
+        (value): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      );
+      if (!key) return;
       map.set(key, { pnl: n(row.pnl ?? row.netProfit), trades: n(row.trades), wins: 0, losses: 0 });
     });
+    const officialDays = new Set(map.keys());
     data.history.forEach((row) => {
       const key = dateKey(row.closeTime);
       if (!key) return;
       const current = map.get(key) || { pnl: 0, trades: 0, wins: 0, losses: 0 };
       if (n(row.netProfit) > 0) current.wins += 1;
       else if (n(row.netProfit) < 0) current.losses += 1;
-      if (!data.dailyPnl.length || !map.has(key)) {
+      if (!officialDays.has(key)) {
         current.pnl += n(row.netProfit);
         current.trades += 1;
       }
