@@ -1,5 +1,5 @@
 .workspace{--j-bg:#101316;--j-panel:#171c20;--j-panel-soft:#1b2126;--j-line:rgba(215,205,179,.12);--j-muted:#929ba2;--j-text:#f2efe8;--j-gold:#d6b56d;--j-green:#66c99a;--j-red:#ec7b80;width:100%;max-width:1360px;margin:0 auto;padding:30px 24px 86px;color:var(--j-text);font-family:var(--font-sans,inherit)}
-:global(.gb-shell:has(.gb-trading-journal-workspace) > .gb-main){max-width:none;width:100%;padding:0;flex:1 1 auto}
+:global(.gb-shell > .gb-main):has(.workspace){max-width:none;width:100%;padding:0;flex:1 1 auto}
 .header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:22px}
 .eyebrow{display:flex;align-items:center;gap:10px;color:var(--j-gold);font:600 10px/1 var(--font-mono,monospace);letter-spacing:.18em}
 .eyebrow span{width:24px;height:1px;background:var(--j-gold);opacity:.7}
