@@ -13,9 +13,12 @@ on:
       - src/app/api/terminal-page/**
       - src/app/api/market-analysis/**
       - src/lib/server/trading-tool-access.ts
-      - src/components/BacktestLabWorkspace.tsx
-      - src/components/MarketAnalysisWorkspace.tsx
-      - src/components/TerminalChartWorkspace.tsx
+      - src/components/**
+      - src/terminal/**
+      - src/app/t/**
+      - src/app/api/mt5/**
+      - src/lib/server/mt5-source-access.ts
+      - src/lib/server/trading-tool-access.ts
       - package.json
 
 permissions:
