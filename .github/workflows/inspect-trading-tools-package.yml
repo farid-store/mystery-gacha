@@ -18,6 +18,7 @@ on:
       - src/terminal/**
       - src/app/t/**
       - src/app/api/mt5/**
+      # All member-facing tool APIs are type-checked and production-built.
       - src/lib/server/mt5-source-access.ts
       - src/lib/server/trading-tool-access.ts
       - package.json
