@@ -90,13 +90,24 @@ export async function GET(
     }
     const equityRef = accountRef.collection("equityCurve");
     const dailyPnlRef = accountRef.collection("dailyPnl");
-    const [recentHistory, commands, dailyPnlSnapshot] = await Promise.all([
+    const includePerformanceDetails = part === "performance" || part === "performance-incremental";
+    const [recentHistory, commands, dailyPnlSnapshot, signalSnapshot, journalSnapshot] = await Promise.all([
       historyRef.orderBy("closeTime", "desc").limit(4000).get(),
       accountRef.collection("commands").orderBy("createdAt", "desc").limit(15).get(),
       dailyPnlRef.orderBy("date", "asc").get(),
+      includePerformanceDetails
+        ? accountRef.collection("signals").orderBy("ts", "desc").limit(600).get()
+        : Promise.resolve(null),
+      includePerformanceDetails
+        ? accountRef.collection("journal").limit(500).get()
+        : Promise.resolve(null),
     ]);
 
     const dailyPnlRows: Array<Record<string, any>> = dailyPnlSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+    const performanceSignals = signalSnapshot?.docs.map((item) => ({ id: item.id, ...item.data() })) ?? [];
+    const performanceJournal = Object.fromEntries(
+      (journalSnapshot?.docs ?? []).map((item) => [item.id, item.data()])
+    );
 
     // Routine refreshes fetch recent snapshots and daily aggregates. The client
     // merges daily aggregates into its cached lifetime series.
@@ -107,6 +118,8 @@ export async function GET(
           history: recentHistory.docs.map((item) => ({ id: item.id, ...item.data() })),
           curve: recentCurve.docs.map((item) => ({ id: item.id, ...item.data() })),
           dailyPnl: dailyPnlRows,
+          signals: performanceSignals,
+          journalEntries: performanceJournal,
           curveMeta: { incremental: true },
           balanceMeta: { incremental: true },
           commands: commands.docs.map((item) => ({ id: item.id, ...item.data() })),
@@ -245,6 +258,8 @@ export async function GET(
         history: completeHistoryRows,
         curve,
         dailyPnl: balanceDaily,
+        signals: performanceSignals,
+        journalEntries: performanceJournal,
         curveMeta: {
           totalPointsScanned: totalCount,
           chartPoints: curve.length,
