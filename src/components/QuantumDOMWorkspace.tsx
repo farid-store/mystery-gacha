@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useState,type FormEvent} from "react";
 import {useAuth} from "@/lib/auth/AuthProvider";
 import styles from "./QuantumDOMWorkspace.module.css";
 
@@ -101,7 +101,7 @@ export default function QuantumDOMWorkspace(){
   const volumeItems=items.map((item,index)=>({x:item.x,y:340-item.volume/volumeMax*38,w:candleWidth,h:item.volume/volumeMax*38,up:item.up}));
   return {min,max,items,volumeItems,first:candles[0].time,last:candles[candles.length-1].time};
  },[candles]);
- const submitSymbol=(event:React.FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=draft.toUpperCase().replace(/[^A-Z0-9]/g,"");if(value.length<5||value.length>20){setError("Symbol tidak valid.");return;}setSymbol(value);setError("");};
+ const submitSymbol=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=draft.toUpperCase().replace(/[^A-Z0-9]/g,"");if(value.length<5||value.length>20){setError("Symbol tidak valid.");return;}setSymbol(value);setError("");};
  const statusLabel=updated&&Date.now()-updated<25000?"LIVE REST":"STALE";
  if(authLoading||loading&&candles.length===0)return <div className={styles.loading}><span className={styles.loader}/>Mengambil market data publik Binance…</div>;
  return <section className={styles.workspace+" gb-quantum-dom-workspace"}>
@@ -133,7 +133,7 @@ export default function QuantumDOMWorkspace(){
     <div className={styles.chartFoot}><span>Source: {source==="futures"?"fapi.binance.com":"api.binance.com"}</span><span>Refresh period 10s · REST</span></div>
    </section>
    <section className={styles.panel+" "+styles.bookPanel}>
-    <div className={styles.panelHead}><div><h2>Order book depth</h2><p>Top bid/ask levels by price and quantity.</p></div><label className={styles.depthSelect}>LEVELS<select value={bookDepth} onChange={e=>setBookDepth(num(e.target.value)}><option value={8}>8</option><option value={12}>12</option><option value={20}>20</option></select></label></div>
+    <div className={styles.panelHead}><div><h2>Order book depth</h2><p>Top bid/ask levels by price and quantity.</p></div><label className={styles.depthSelect}>LEVELS<select value={bookDepth} onChange={e=>setBookDepth(num(e.target.value))}><option value={8}>8</option><option value={12}>12</option><option value={20}>20</option></select></label></div>
     {bids.length&&asks.length?<div className={styles.bookColumns}>
      <div className={styles.bookSide}><div className={styles.bookLabel+" "+styles.askText}>ASK · SELL</div><div className={styles.bookHeader}><span>PRICE</span><span>QTY</span><span>NOTIONAL</span></div>{asks.slice(0,bookDepth).reverse().map((item,index)=><div className={styles.bookRow} key={"a"+index}><i style={{width:Math.max(2,item.notional/Math.max(1,...asks.slice(0,bookDepth).map(x=>x.notional))*100)+"%"}}/><b className={styles.askText}>{fmt(item.price,5)}</b><span>{fmt(item.qty,3)}</span><small>{item.notional.toLocaleString("en-US",{notation:"compact",maximumFractionDigits:2})}</small></div>)}</div>
      <div className={styles.bookSide}><div className={styles.bookLabel+" "+styles.bidText}>BID · BUY</div><div className={styles.bookHeader}><span>PRICE</span><span>QTY</span><span>NOTIONAL</span></div>{bids.slice(0,bookDepth).map((item,index)=><div className={styles.bookRow} key={"b"+index}><i style={{width:Math.max(2,item.notional/Math.max(1,...bids.slice(0,bookDepth).map(x=>x.notional))*100)+"%"}}/><b className={styles.bidText}>{fmt(item.price,5)}</b><span>{fmt(item.qty,3)}</span><small>{item.notional.toLocaleString("en-US",{notation:"compact",maximumFractionDigits:2})}</small></div>)}</div>
