@@ -467,7 +467,7 @@ export default function PerformanceWorkspace() {
           </div>
           <div className={styles.filters}>
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari simbol, ticket, atau comment…" aria-label="Cari transaksi" />
-            <select value={resultFilter} onChange={(event) => setResultFilter(event.target.value as "all" | "win" | "loss)} aria-label="Filter hasil">
+            <select value={resultFilter} onChange={(event) => setResultFilter(event.target.value as "all" | "win" | "loss")} aria-label="Filter hasil">
               <option value="all">Semua hasil</option><option value="win">Profit</option><option value="loss">Loss</option>
             </select>
           </div>
