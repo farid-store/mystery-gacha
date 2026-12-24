@@ -81,13 +81,10 @@ export const MODULES: TerminalModule[] = [
     key: "account-manager",
     title: "Account Manager",
     iconName: "users",
-    desc: "Informasi akun MT5 yang terhubung dan status akun yang dipilih sistem.",
+    desc: "Inventaris akun MT5 sumber admin, status koneksi, dan detail snapshot akun.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["accounts"],
-  },
-  {
+  },  {
     key: "command-intelligence",
     title: "Command Intelligence",
     iconName: "atom",

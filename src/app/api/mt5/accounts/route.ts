@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   // Login + module access are checked here. MT5 data always comes from the
   // shared admin-owned source, never from a member-to-account relationship.
   const requested = new URL(request.url).searchParams.get("tool");
-  const requestedTool = requested === "trading-journal" || requested === "signal-center" || requested === "news" || requested === "performance" || requested === "risk-compliance" || requested === "trade-management"
+  const requestedTool = requested === "trading-journal" || requested === "signal-center" || requested === "news" || requested === "performance" || requested === "risk-compliance" || requested === "trade-management" || requested === "account-manager"
     ? requested
     : "account-dashboard";
   const access = await verifyMt5ApiAccess(requestedTool);
