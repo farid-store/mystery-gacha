@@ -5,6 +5,7 @@ import MarketAnalysisWorkspace from "@/components/MarketAnalysisWorkspace";
 import BacktestLabWorkspace from "@/components/BacktestLabWorkspace";
 import TradingJournalWorkspace from "@/components/TradingJournalWorkspace";
 import SignalCenterWorkspace from "@/components/SignalCenterWorkspace";
+import NewsWorkspace from "@/components/NewsWorkspace";
 import { requireTradingToolAccess } from "@/lib/server/trading-tool-access";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,11 @@ export default async function TradingToolPage({ params }: { params: Promise<{ na
   if (name === "signal-center") {
     await requireTradingToolAccess(name);
     return <SignalCenterWorkspace />;
+  }
+
+  if (name === "news") {
+    await requireTradingToolAccess(name);
+    return <NewsWorkspace />;
   }
 
   if (name === "account-dashboard") {

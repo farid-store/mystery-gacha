@@ -118,11 +118,9 @@ export const MODULES: TerminalModule[] = [
     key: "news",
     title: "News",
     iconName: "bell",
-    desc: "Kalender ekonomi, event, dan market context.",
+    desc: "Kalender ekonomi dan market events dari akun sumber MT5 admin.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["news"],
   },
   {
     key: "terminal-chart",

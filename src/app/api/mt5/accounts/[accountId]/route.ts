@@ -30,7 +30,7 @@ export async function GET(
   const requestUrl = new URL(request.url);
   const part = requestUrl.searchParams.get("part");
   const access = await verifyMt5ApiAccess(
-    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : "account-dashboard"
+    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : "account-dashboard"
   );
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
@@ -71,6 +71,19 @@ export async function GET(
         {
           account: account.exists ? { id: account.id, ...account.data() } : null,
           signals: signalSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "news") {
+      const [account, eventSnapshot] = await Promise.all([
+        accountRef.get(),
+        accountRef.collection("newsEvents").orderBy("time", "desc").limit(100).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          events: eventSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
         },
         { headers: { "Cache-Control": "private, no-store" } }
       );
