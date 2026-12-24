@@ -13,6 +13,7 @@ import AccountManagerWorkspace from "@/components/AccountManagerWorkspace";
 import CommandIntelligenceWorkspace from "@/components/CommandIntelligenceWorkspace";
 import ShareCenterWorkspace from "@/components/ShareCenterWorkspace";
 import PayoutWalletWorkspace from "@/components/PayoutWalletWorkspace";
+import QuantumDOMWorkspace from "@/components/QuantumDOMWorkspace";
 import { requireTradingToolAccess } from "@/lib/server/trading-tool-access";
 
 export const dynamic = "force-dynamic";
@@ -84,6 +85,11 @@ export default async function TradingToolPage({ params }: { params: Promise<{ na
   if (name === "payout-wallet") {
     await requireTradingToolAccess(name);
     return <PayoutWalletWorkspace />;
+  }
+
+  if (name === "quantum-dom") {
+    await requireTradingToolAccess(name);
+    return <QuantumDOMWorkspace />;
   }
 
   if (name === "account-dashboard") {

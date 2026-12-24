@@ -125,13 +125,11 @@ export const MODULES: TerminalModule[] = [
   {
     key: "quantum-dom",
     title: "Quantum DOM",
-    iconName: "atom",
-    desc: "Order-flow, liquidity depth, market replay, dan analisis DOM.",
+    iconName: "layers",
+    desc: "Order book depth, candle structure, liquidity imbalance, dan aggressor flow dari Binance.",
     minLevel: "vip",
     ready: true,
-    pageKey: "qdom",
-  },
-  {
+  },  {
     key: "payout-wallet",
     title: "Payout Wallet",
     iconName: "wallet",
