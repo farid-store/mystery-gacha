@@ -52,11 +52,9 @@ export const MODULES: TerminalModule[] = [
     key: "performance",
     title: "Performance",
     iconName: "bar-chart",
-    desc: "Analytics, performance calendar, portfolio snapshot, dan Edge Lab.",
+    desc: "Analytics, kalender P/L, portfolio equity, dan segmentasi hasil closed trade MT5.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["analytics", "calendar", "portfolio", "edge"],
   },
   {
     key: "risk-compliance",

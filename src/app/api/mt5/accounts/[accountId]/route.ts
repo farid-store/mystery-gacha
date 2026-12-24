@@ -30,7 +30,7 @@ export async function GET(
   const requestUrl = new URL(request.url);
   const part = requestUrl.searchParams.get("part");
   const access = await verifyMt5ApiAccess(
-    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : "account-dashboard"
+    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : "account-dashboard"
   );
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
@@ -100,7 +100,7 @@ export async function GET(
 
     // Routine refreshes fetch recent snapshots and daily aggregates. The client
     // merges daily aggregates into its cached lifetime series.
-    if (part === "incremental") {
+    if (part === "incremental" || part === "performance-incremental") {
       const recentCurve = await equityRef.orderBy("ts", "asc").limitToLast(1000).get();
       return NextResponse.json(
         {
