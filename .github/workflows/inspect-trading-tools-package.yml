@@ -127,7 +127,19 @@ jobs:
       - name: TypeScript validation
         run: npx tsc --noEmit
       - name: Production build
-        run: npm run build
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Production build attempt ${attempt}/3"
+            if npm run build; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              echo "Build failed; retrying once more in case an external font fetch was transient."
+              sleep 5
+            fi
+          done
+          exit 1
         env:
           # Build-only placeholders: the static compilation step initializes the
           # client Firebase SDK, but the CI runner must not need production secrets.
