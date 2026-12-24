@@ -4,10 +4,13 @@ import { verifyMt5ApiAccess } from "@/lib/server/mt5-source-access";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  // Login + member level are checked here. MT5 data always comes from the
+export async function GET(request: Request) {
+  // Login + module access are checked here. MT5 data always comes from the
   // shared admin-owned source, never from a member-to-account relationship.
-  const access = await verifyMt5ApiAccess();
+  const requestedTool = new URL(request.url).searchParams.get("tool") === "trading-journal"
+    ? "trading-journal"
+    : "account-dashboard";
+  const access = await verifyMt5ApiAccess(requestedTool);
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }

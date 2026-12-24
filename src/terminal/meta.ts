@@ -82,11 +82,9 @@ export const MODULES: TerminalModule[] = [
     key: "trading-journal",
     title: "Trading Journal",
     iconName: "book",
-    desc: "Catatan trading dan evaluasi transaksi dengan penyimpanan akun.",
+    desc: "Catatan trading, tag setup, rating eksekusi, dan evaluasi transaksi MT5.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["journal"],
   },
   {
     key: "account-manager",

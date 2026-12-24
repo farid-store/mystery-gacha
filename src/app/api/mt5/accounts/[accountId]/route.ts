@@ -27,7 +27,9 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ accountId: string }> }
 ) {
-  const access = await verifyMt5ApiAccess();
+  const requestUrl = new URL(request.url);
+  const part = requestUrl.searchParams.get("part");
+  const access = await verifyMt5ApiAccess(part === "journal" ? "trading-journal" : "account-dashboard");
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
@@ -42,9 +44,6 @@ export async function GET(
     // Every member who passes verifyMt5ApiAccess reads this same shared
     // admin-owned MT5 source. Do not scope account IDs to a member UID.
     const accountRef = db.collection("accounts").doc(accountId);
-    const requestUrl = new URL(request.url);
-    const part = requestUrl.searchParams.get("part");
-
     if (part === "snapshot") {
       const account = await accountRef.get();
       return NextResponse.json(
@@ -54,6 +53,13 @@ export async function GET(
     }
 
     const historyRef = accountRef.collection("history");
+    if (part === "journal") {
+      const recentHistory = await historyRef.orderBy("closeTime", "desc").limit(80).get();
+      return NextResponse.json(
+        { history: recentHistory.docs.map((item) => ({ id: item.id, ...item.data() })) },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
     const equityRef = accountRef.collection("equityCurve");
     const dailyPnlRef = accountRef.collection("dailyPnl");
     const [recentHistory, commands, dailyPnlSnapshot] = await Promise.all([

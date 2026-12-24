@@ -3,6 +3,7 @@ import TerminalChartWorkspace from "@/components/TerminalChartWorkspace";
 import AccountDashboard from "@/components/AccountDashboard";
 import MarketAnalysisWorkspace from "@/components/MarketAnalysisWorkspace";
 import BacktestLabWorkspace from "@/components/BacktestLabWorkspace";
+import TradingJournalWorkspace from "@/components/TradingJournalWorkspace";
 import { requireTradingToolAccess } from "@/lib/server/trading-tool-access";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,11 @@ export default async function TradingToolPage({ params }: { params: Promise<{ na
   if (name === "backtest-lab") {
     await requireTradingToolAccess(name);
     return <BacktestLabWorkspace />;
+  }
+
+  if (name === "trading-journal") {
+    await requireTradingToolAccess(name);
+    return <TradingJournalWorkspace />;
   }
 
   if (name === "account-dashboard") {
