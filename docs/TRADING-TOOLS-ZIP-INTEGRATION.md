@@ -54,6 +54,11 @@ These are registry defaults only. The existing administrator override in `siteSe
 - Existing Backtest Lab cloud session API and Market Analysis data routes remain the data sources for their current React workspaces.
 - The ZIP's unsupported/missing asset tree is not copied into production.
 
-## Validation still required
+## Validation record
 
-A successful TypeScript check, production build, authenticated browser test, and desktop/mobile regression pass are still required before merging this branch. In particular, verify each of the 15 module routes, the admin/view-as restriction on Trading Control, Payout Wallet read/write permissions, and the existing MT5 data paths. Source commits alone are not proof of deployment or runtime success.
+- ZIP safety inspection and extraction passed in GitHub Actions.
+- `npx tsc --noEmit` passed after correcting the pre-existing Backtest Lab text annotation callback to use the existing `drawLabel` state. Drawing behavior and data model were otherwise left unchanged.
+- `npm run build` reached Next.js compilation but failed inside `next/font/google` while loading `JetBrains_Mono` from `src/app/layout.tsx` (`TypeError: Cannot read properties of null (reading '1')`). This layout file is unchanged from `main`; the log does not establish whether the Google Fonts response or the runner environment caused the failure. Production build is therefore not marked as passed.
+- `npm install` reported 14 dependency audit findings (9 moderate, 5 high). No automatic dependency upgrades or audit fixes were applied.
+
+An authenticated browser test and desktop/mobile regression pass are still required before merging. In particular, verify each of the 15 module routes, the admin/view-as restriction on Trading Control, Payout Wallet read/write permissions, and the existing MT5 data paths. Source commits alone are not proof of deployment or runtime success.
