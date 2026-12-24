@@ -80,6 +80,21 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   const canUseOwnerControls = isSuperAdmin(decoded) && !["member", "verified", "vip"].includes(viewAsLevel ?? "");
   const views = mod.views?.filter((view) => view !== "control" || canUseOwnerControls);
   let output = withApiBase(html);
+
+  // The legacy akun runtime already contains the payout-wallet data engine.
+  // Keep wallet markup inert on unrelated aliases so they do not trigger
+  // blockchain requests or expose wallet administration controls.
+  const walletViewTemplate = /<template id="gb-wallet-view-template">([\s\S]*?)<\/template>/;
+  const walletModalTemplate = /<template id="gb-wallet-modal-template">([\s\S]*?)<\/template>/;
+  if (mod.key === "payout-wallet") {
+    output = output
+      .replace(walletViewTemplate, "$1")
+      .replace(walletModalTemplate, "$1");
+  } else {
+    output = output
+      .replace(walletViewTemplate, "")
+      .replace(walletModalTemplate, "");
+  }
   if (mod.key === "backtest") {
     const backtestPolish = `<style id="gb-backtest-editorial">
       #view-backtest { width:100%; min-width:0; }
