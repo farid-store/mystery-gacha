@@ -88,13 +88,10 @@ export const MODULES: TerminalModule[] = [
     key: "command-intelligence",
     title: "Command Intelligence",
     iconName: "atom",
-    desc: "Data integrity, survival metrics, konfluensi, dan command intelligence.",
+    desc: "Integritas data, survival metrics, konfluensi MTF, dan status command MT5.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["intel"],
-  },
-  {
+  },  {
     key: "share-center",
     title: "Share Center",
     iconName: "share",

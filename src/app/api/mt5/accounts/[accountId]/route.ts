@@ -30,7 +30,7 @@ export async function GET(
   const requestUrl = new URL(request.url);
   const part = requestUrl.searchParams.get("part");
   const access = await verifyMt5ApiAccess(
-    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : part === "risk" ? "risk-compliance" : part === "trade-management" ? "trade-management" : "account-dashboard"
+    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : part === "risk" ? "risk-compliance" : part === "trade-management" ? "trade-management" : part === "command-intelligence" ? "command-intelligence" : "account-dashboard"
   );
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
@@ -84,6 +84,26 @@ export async function GET(
         {
           account: account.exists ? { id: account.id, ...account.data() } : null,
           events: eventSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "command-intelligence") {
+      const [account, historySnapshot, commandSnapshot, signalSnapshot, dailySnapshot] = await Promise.all([
+        accountRef.get(),
+        historyRef.orderBy("closeTime", "desc").limit(2000).get(),
+        accountRef.collection("commands").orderBy("createdAt", "desc").limit(100).get(),
+        accountRef.collection("signals").orderBy("ts", "desc").limit(300).get(),
+        accountRef.collection("dailyPnl").orderBy("date", "desc").limit(120).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          history: historySnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          commands: commandSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          signals: signalSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          dailyPnl: dailySnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          meta: { historyScanned: historySnapshot.size, historyLimit: 2000 },
         },
         { headers: { "Cache-Control": "private, no-store" } }
       );
