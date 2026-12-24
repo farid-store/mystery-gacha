@@ -7,6 +7,16 @@ on:
     paths:
       - trading-tools.zip
       - .github/workflows/inspect-trading-tools-package.yml
+      - src/terminal/**
+      - src/app/terminal/**
+      - src/app/t/**
+      - src/app/api/terminal-page/**
+      - src/app/api/market-analysis/**
+      - src/lib/server/trading-tool-access.ts
+      - src/components/BacktestLabWorkspace.tsx
+      - src/components/MarketAnalysisWorkspace.tsx
+      - src/components/TerminalChartWorkspace.tsx
+      - package.json
 
 permissions:
   contents: read
