@@ -476,7 +476,7 @@ export default function PerformanceWorkspace() {
               <tbody>{filteredHistory.map((row) => {
                 const pnl = n(row.netProfit), side = direction(row);
                 return <tr key={row.id}><td className={styles.dateCell}>{formatDate(row.closeTime)}</td><td><b>{String(row.symbol || "—")}</b></td><td><span className={styles.direction + " " + (side === "BUY" ? styles.buy : side === "SELL" ? styles.sell : "")}>{side}</span></td><td className={styles.number}>{n(row.volume).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</td><td className={styles.number}>{numeric(row.openPrice) === null ? "—" : n(row.openPrice).toLocaleString("en-US", { maximumFractionDigits: 5 })}</td><td className={styles.number}>{numeric(row.closePrice) === null ? "—" : n(row.closePrice).toLocaleString("en-US", { maximumFractionDigits: 5 })}</td><td className={styles.number + " " + (pnl >= 0 ? styles.positive : styles.negative)}>{formatMoney(pnl, currency)}</td><td className={styles.number}>{String(row.ticket ?? row.id)}</td></tr>;
-              })}{!filteredHistory.length ? <tr><td colSpan={8} className={styles.emptyCell}>{dataLoading ? "Memuat histori transaksi…" : data.history.length ? "Tidak ada transaksi yang cocok." : "Belum ada histori closed trade."}</td></tr>}</tbody>
+              })}{!filteredHistory.length ? <tr><td colSpan={8} className={styles.emptyCell}>{dataLoading ? "Memuat histori transaksi…" : data.history.length ? "Tidak ada transaksi yang cocok." : "Belum ada histori closed trade."}</td></tr> : null}</tbody>
             </table>
           </div>
         </>
