@@ -56,7 +56,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ name: string }>
   }
 
   const accessSnap = await adminDb().collection("siteSettings").doc("tradingTools").get();
-  const configured = (accessSnap.data()?.minLevels ?? {}) as Record<string, LevelKey>;
+  const settingsData = accessSnap.data() ?? {};
+  const enabled = (settingsData.enabled ?? {}) as Record<string, unknown>;
+  if (enabled[mod.key] === false) return go("/terminal");
+
+  const configured = (settingsData.minLevels ?? {}) as Record<string, LevelKey>;
   const configuredLevel = configured[mod.key];
   const minLevel: LevelKey = configuredLevel && configuredLevel in LEVEL_RANK ? configuredLevel : mod.minLevel;
 
