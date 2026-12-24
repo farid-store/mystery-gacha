@@ -95,13 +95,10 @@ export const MODULES: TerminalModule[] = [
     key: "share-center",
     title: "Share Center",
     iconName: "share",
-    desc: "Trade recap, kalender hasil, share card, dan sertifikat.",
+    desc: "Ringkasan member, market intelligence, dan PNG rekap P/L dari data aktual MT5.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["share"],
-  },
-  {
+  },  {
     key: "news",
     title: "News",
     iconName: "bell",

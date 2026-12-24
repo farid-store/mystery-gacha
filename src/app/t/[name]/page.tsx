@@ -11,6 +11,7 @@ import RiskComplianceWorkspace from "@/components/RiskComplianceWorkspace";
 import TradeManagementWorkspace from "@/components/TradeManagementWorkspace";
 import AccountManagerWorkspace from "@/components/AccountManagerWorkspace";
 import CommandIntelligenceWorkspace from "@/components/CommandIntelligenceWorkspace";
+import ShareCenterWorkspace from "@/components/ShareCenterWorkspace";
 import { requireTradingToolAccess } from "@/lib/server/trading-tool-access";
 
 export const dynamic = "force-dynamic";
@@ -72,6 +73,11 @@ export default async function TradingToolPage({ params }: { params: Promise<{ na
   if (name === "command-intelligence") {
     await requireTradingToolAccess(name);
     return <CommandIntelligenceWorkspace />;
+  }
+
+  if (name === "share-center") {
+    await requireTradingToolAccess(name);
+    return <ShareCenterWorkspace />;
   }
 
   if (name === "account-dashboard") {

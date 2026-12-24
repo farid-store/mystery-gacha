@@ -30,7 +30,7 @@ export async function GET(
   const requestUrl = new URL(request.url);
   const part = requestUrl.searchParams.get("part");
   const access = await verifyMt5ApiAccess(
-    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : part === "risk" ? "risk-compliance" : part === "trade-management" ? "trade-management" : part === "command-intelligence" ? "command-intelligence" : "account-dashboard"
+    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : part === "risk" ? "risk-compliance" : part === "trade-management" ? "trade-management" : part === "command-intelligence" ? "command-intelligence" : part === "share-center" ? "share-center" : "account-dashboard"
   );
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
@@ -104,6 +104,22 @@ export async function GET(
           signals: signalSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
           dailyPnl: dailySnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
           meta: { historyScanned: historySnapshot.size, historyLimit: 2000 },
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "share-center") {
+      const [account, history, dailyPnl] = await Promise.all([
+        accountRef.get(),
+        historyRef.orderBy("closeTime", "desc").limit(5000).get(),
+        accountRef.collection("dailyPnl").orderBy("date", "desc").limit(500).get(),
+      ]);
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          history: history.docs.map((item) => ({ id: item.id, ...item.data() })),
+          dailyPnl: dailyPnl.docs.map((item) => ({ id: item.id, ...item.data() })),
+          meta: { historyScanned: history.size, historyLimit: 5000 },
         },
         { headers: { "Cache-Control": "private, no-store" } }
       );
