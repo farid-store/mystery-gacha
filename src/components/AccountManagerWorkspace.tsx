@@ -135,14 +135,23 @@ export default function AccountManagerWorkspace() {
   }), [accounts, now]);
 
   const active = ordered.find((item) => item.id === selectedId) || ordered[0] || null;
-  const totals = useMemo(() => ({
-    balance: accounts.reduce((sum, item) => sum + numeric(item.balance), 0),
-    equity: accounts.reduce((sum, item) => sum + numeric(item.equity), 0),
-    floating: accounts.reduce((sum, item) => sum + numeric(item.floatingProfit), 0),
-    positions: accounts.reduce((sum, item) => sum + (Array.isArray(item.positions) ? item.positions.length : 0), 0),
-    live: accounts.filter((item) => freshness(item, now) === "live").length,
-    stale: accounts.filter((item) => freshness(item, now) === "stale").length,
-  }), [accounts, now]);
+  const totals = useMemo(() => {
+    const byCurrency = new Map<string, { balance: number; equity: number; floating: number }>();
+    accounts.forEach((item) => {
+      const currency = String(item.currency || "USD").toUpperCase();
+      const current = byCurrency.get(currency) || { balance: 0, equity: 0, floating: 0 };
+      current.balance += numeric(item.balance);
+      current.equity += numeric(item.equity);
+      current.floating += numeric(item.floatingProfit);
+      byCurrency.set(currency, current);
+    });
+    return {
+      currencies: [...byCurrency.entries()].sort((a, b) => a[0].localeCompare(b[0])),
+      positions: accounts.reduce((sum, item) => sum + (Array.isArray(item.positions) ? item.positions.length : 0), 0),
+      live: accounts.filter((item) => freshness(item, now) === "live").length,
+      stale: accounts.filter((item) => freshness(item, now) === "stale").length,
+    };
+  }, [accounts, now]);
 
   const detailRows: [string, string][] = active ? [
     ["Login / account number", String(active.login ?? active.accountNumber ?? active.id)],
@@ -182,8 +191,8 @@ export default function AccountManagerWorkspace() {
       <div className={styles.metrics}>
         <article><small>MT5 ACCOUNTS</small><strong>{accounts.length}</strong><span>Seluruh akun pada sumber admin</span></article>
         <article><small>LIVE FEEDS</small><strong>{totals.live}</strong><span>{totals.stale} stale · {accounts.length - totals.live - totals.stale} offline</span></article>
-        <article><small>COMBINED EQUITY</small><strong>{formatMoney(totals.equity, accounts[0]?.currency)}</strong><span>Agregasi snapshot yang tersedia</span></article>
-        <article><small>OPEN POSITIONS</small><strong>{totals.positions}</strong><span>Floating {formatMoney(totals.floating, accounts[0]?.currency)}</span></article>
+        <article><small>EQUITY BY CURRENCY</small><strong className={styles.currencyTotals}>{totals.currencies.length ? totals.currencies.map(([currency, value]) => currency + " " + formatMoney(value.equity, currency)).join(" · ") : "—"}</strong><span>Setiap currency dijumlahkan terpisah</span></article>
+        <article><small>OPEN POSITIONS</small><strong>{totals.positions}</strong><span>{totals.currencies.map(([currency, value]) => currency + " " + formatMoney(value.floating, currency)).join(" · ") || "Tidak ada akun"}</span></article>
       </div>
 
       <div className={styles.sectionHead}>
