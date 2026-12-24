@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import styles from "./NewsWorkspace.module.css";
 
@@ -61,12 +61,6 @@ function formatDate(value: unknown): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(time) + " WIB";
-}
-
-function localInputValue(time: number): string {
-  const date = new Date(time);
-  const offset = date.getTimezoneOffset() * 60000;
-  return new Date(time - offset).toISOString().slice(0, 16);
 }
 
 function impactOf(value: unknown): Impact {
@@ -201,7 +195,7 @@ export default function NewsWorkspace() {
     };
   }, [events, now, currencies]);
 
-  const addEvent = async (event: React.FormEvent<HTMLFormElement>) => {
+  const addEvent = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!accountId || saving) return;
     const eventTime = new Date(timeValue).getTime();
