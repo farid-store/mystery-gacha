@@ -30,7 +30,7 @@ export async function GET(
   const requestUrl = new URL(request.url);
   const part = requestUrl.searchParams.get("part");
   const access = await verifyMt5ApiAccess(
-    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : "account-dashboard"
+    part === "journal" ? "trading-journal" : part === "signals" ? "signal-center" : part === "news" ? "news" : part === "performance" || part === "performance-incremental" ? "performance" : part === "risk" ? "risk-compliance" : "account-dashboard"
   );
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
@@ -84,6 +84,25 @@ export async function GET(
         {
           account: account.exists ? { id: account.id, ...account.data() } : null,
           events: eventSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+        },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    if (part === "risk") {
+      const [account, historyCount, newsSnapshot] = await Promise.all([
+        accountRef.get(),
+        historyRef.count().get(),
+        accountRef.collection("newsEvents").orderBy("time", "desc").limit(500).get(),
+      ]);
+      const totalHistory = Number(historyCount.data().count || 0);
+      const scanned = Math.min(totalHistory, HISTORY_SCAN_LIMIT);
+      const historySnapshot = scanned ? await historyRef.orderBy("closeTime", "desc").limit(scanned).get() : null;
+      return NextResponse.json(
+        {
+          account: account.exists ? { id: account.id, ...account.data() } : null,
+          history: historySnapshot?.docs.map((item) => ({ id: item.id, ...item.data() })) ?? [],
+          newsEvents: newsSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+          meta: { historyComplete: totalHistory <= HISTORY_SCAN_LIMIT, scanned, totalHistory },
         },
         { headers: { "Cache-Control": "private, no-store" } }
       );

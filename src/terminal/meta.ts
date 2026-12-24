@@ -60,11 +60,9 @@ export const MODULES: TerminalModule[] = [
     key: "risk-compliance",
     title: "Risk & Compliance",
     iconName: "shield-check",
-    desc: "Risk monitor, margin guard, compliance auditor, dan challenge tracker.",
+    desc: "Risk monitor, margin rule guard, compliance auditor, dan challenge tracker dari data MT5 aktual.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["risk", "compliance", "challenge"],
   },
   {
     key: "signal-center",
