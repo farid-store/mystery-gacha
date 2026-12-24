@@ -135,13 +135,10 @@ export const MODULES: TerminalModule[] = [
     key: "payout-wallet",
     title: "Payout Wallet",
     iconName: "wallet",
-    desc: "Live tracking saldo dan transaksi masuk wallet payout dari blockchain publik.",
+    desc: "Live tracking saldo, transaksi masuk, dan admin configuration dari wallet payout publik.",
     minLevel: "verified",
     ready: true,
-    pageKey: "akun",
-    views: ["wallet"],
-  },
-];
+  },];
 
 export function getModuleHref(mod: Pick<TerminalModule, "key" | "href">): string {
   return mod.href ?? `/t/${mod.key}`;

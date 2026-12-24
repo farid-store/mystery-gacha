@@ -12,6 +12,7 @@ import TradeManagementWorkspace from "@/components/TradeManagementWorkspace";
 import AccountManagerWorkspace from "@/components/AccountManagerWorkspace";
 import CommandIntelligenceWorkspace from "@/components/CommandIntelligenceWorkspace";
 import ShareCenterWorkspace from "@/components/ShareCenterWorkspace";
+import PayoutWalletWorkspace from "@/components/PayoutWalletWorkspace";
 import { requireTradingToolAccess } from "@/lib/server/trading-tool-access";
 
 export const dynamic = "force-dynamic";
@@ -78,6 +79,11 @@ export default async function TradingToolPage({ params }: { params: Promise<{ na
   if (name === "share-center") {
     await requireTradingToolAccess(name);
     return <ShareCenterWorkspace />;
+  }
+
+  if (name === "payout-wallet") {
+    await requireTradingToolAccess(name);
+    return <PayoutWalletWorkspace />;
   }
 
   if (name === "account-dashboard") {
