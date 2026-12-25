@@ -5,6 +5,7 @@ import "./brand.css";
 import "@/styles/app-shell.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { ToastProvider } from "@/components/Toast";
+import { DialogsProvider } from "@/components/Dialogs";
 import { SessionSync } from "@/components/SessionSync";
 import { PushMessageHandler } from "@/components/PushMessageHandler";
 import { PushOptInReminder } from "@/components/PushOptInReminder";
@@ -19,4 +20,4 @@ const dmSans=DM_Sans({subsets:["latin"],weight:["400","500","600","700"],variabl
 const jetbrainsMono=JetBrains_Mono({subsets:["latin"],weight:["400","500","600","700"],variable:"--font-mono",display:"swap"});
 export const metadata:Metadata={title:`${BRAND.name} - ${BRAND.suffix}`,description:BRAND.tagline,manifest:"/manifest.json",icons:{icon:[{url:"/icons/icon-192.png",sizes:"192x192",type:"image/png"},{url:"/icons/icon-512.png",sizes:"512x512",type:"image/png"}],apple:[{url:"/icons/apple-touch-icon.png",sizes:"180x180",type:"image/png"}]},appleWebApp:{capable:true,statusBarStyle:"black-translucent",title:BRAND.name}};
 export const viewport:Viewport={themeColor:"#070a10",width:"device-width",initialScale:1,viewportFit:"cover"};
-export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="id" className={`${playfair.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}><body className={dmSans.className} style={{backgroundColor:"#070a10",color:"#e9edf5"}}><AuthProvider><ToastProvider><SessionSync/><PushMessageHandler/><PushOptInReminder/><GlobalNavigationLoading/><div className="gb-shell"><Nav/><MobilePageHeader/><main className="container gb-main">{children}</main><Footer/><LiveChatWidget/></div></ToastProvider></AuthProvider></body></html>;}
+export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="id" className={`${playfair.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}><body className={dmSans.className} style={{backgroundColor:"#070a10",color:"#e9edf5"}}><ToastProvider><DialogsProvider><AuthProvider><SessionSync/><PushMessageHandler/><PushOptInReminder/><GlobalNavigationLoading/><div className="gb-shell"><Nav/><MobilePageHeader/><main className="container gb-main">{children}</main><Footer/><LiveChatWidget/></div></AuthProvider></DialogsProvider></ToastProvider></body></html>;}
