@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
-import { requestVipFcmToken } from "@/lib/firebase/client";
+import { registerAppServiceWorker, requestVipFcmToken } from "@/lib/firebase/client";
 
 const INSTALL_SNOOZE = "gb-pwa-install-snooze-until";
 const PUSH_SNOOZE = "gb-push-reminder-snooze-until";
@@ -21,14 +21,38 @@ export function PushOptInReminder() {
 
   useEffect(() => {
     const onInstallPrompt = (event: Event) => { event.preventDefault(); setInstallEvent(event); };
-    const onInstalled = () => { setVisible(false); setPushPending(true); };
+    const onInstalled = () => { setVisible(false); setInstallEvent(null); setPushPending(true); };
     window.addEventListener("beforeinstallprompt", onInstallPrompt);
     window.addEventListener("appinstalled", onInstalled);
+
+    const registerWorker = () => {
+      void registerAppServiceWorker().catch((error) => {
+        console.warn("[PWA] Service Worker belum dapat didaftarkan:", error);
+      });
+    };
+    if ("serviceWorker" in navigator) {
+      registerWorker();
+      window.addEventListener("online", registerWorker);
+    }
+
     return () => {
       window.removeEventListener("beforeinstallprompt", onInstallPrompt);
       window.removeEventListener("appinstalled", onInstalled);
+      window.removeEventListener("online", registerWorker);
     };
   }, []);
+
+  useEffect(() => {
+    const onInstallRequest = () => {
+      setKind("install");
+      setMessage("");
+      setIosHelp(false);
+      setVisible(true);
+      void install();
+    };
+    window.addEventListener("gb:install-pwa", onInstallRequest);
+    return () => window.removeEventListener("gb:install-pwa", onInstallRequest);
+  }, [installEvent]);
 
   useEffect(() => {
     if (!user || typeof window === "undefined") return;
@@ -69,11 +93,21 @@ export function PushOptInReminder() {
 
   async function install() {
     if (!installEvent) {
+      const standalone = window.matchMedia("(display-mode: standalone)").matches ||
+        (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
       setIosHelp(/iPad|iPhone|iPod/.test(navigator.userAgent));
-      setMessage("Jika memakai iPhone, buka melalui Safari lalu pilih Share → Add to Home Screen. Di browser lain, gunakan menu Install jika tersedia.");
+      setMessage(
+        standalone
+          ? "Golden Break sudah terpasang di perangkat ini."
+          : "Di iPhone/iPad, buka melalui Safari lalu pilih Share → Add to Home Screen. Di browser lain, gunakan menu browser → Install aplikasi bila tersedia."
+      );
       return;
     }
-    const promptEvent = installEvent as Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+
+    const promptEvent = installEvent as Event & {
+      prompt: () => Promise<void>;
+      userChoice: Promise<{ outcome: string }>;
+    };
     setBusy(true);
     try {
       await promptEvent.prompt();
@@ -82,9 +116,16 @@ export function PushOptInReminder() {
       if (choice.outcome === "accepted") {
         setVisible(false);
         setPushPending(true);
-      } else later();
-    } catch { setMessage("Prompt instalasi belum tersedia. Coba melalui menu browser."); }
-    finally { setBusy(false); }
+      } else {
+        localStorage.setItem(INSTALL_SNOOZE, String(Date.now() + WEEK));
+        setVisible(false);
+        setPushPending(true);
+      }
+    } catch {
+      setMessage("Prompt instalasi belum tersedia. Coba melalui menu browser.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function enable() {
