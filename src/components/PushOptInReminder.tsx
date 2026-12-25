@@ -103,7 +103,7 @@ export function PushOptInReminder() {
   if (!visible) return null;
   return <aside className="gb-push-reminder" role="region" aria-label={kind === "install" ? "Install aplikasi" : "Aktifkan notifikasi"}>
     <button type="button" className="gb-push-reminder-close" onClick={later} aria-label="Tutup pengingat">×</button>
-    <b>{kind === "install" ? "Pasang Mystery Gacha" : "Jangan lewatkan aktivitas komunitas"}</b>
+    <b>{kind === "install" ? "Pasang Golden Break" : "Jangan lewatkan aktivitas komunitas"}</b>
     <p>{kind === "install" ? "Tambahkan ke layar utama agar akses lebih cepat dan pengalaman lebih nyaman." : "Aktifkan notifikasi untuk mengetahui komentar, balasan, follower, dan update penting."}</p>
     {message && <p className="gb-push-reminder-error">{message}</p>}
     {iosHelp && <p>Safari: Share → Add to Home Screen → Add.</p>}

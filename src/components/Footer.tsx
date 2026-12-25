@@ -1,29 +1,3 @@
-import Link from "next/link";
-import { BRAND } from "@/lib/brand";
-
-export function Footer() {
-  return (
-    <footer className="gb-footer">
-      <div className="gb-footer-inner">
-        <div className="gb-footer-brand">
-          <div className="gb-logo-static">
-            
-            <b>{BRAND.name}</b>
-          </div>
-          <p>{BRAND.tagline}</p>
-        </div>
-        <div className="gb-footer-links">
-          <b>Navigasi</b>
-          <Link href="/terminal">Alat Trading</Link>
-          <Link href="/partner">Partner</Link>
-          <Link href="/member">Akun Member</Link>
-          <Link href="/hiburan">Rewards</Link>
-        </div>
-        <div className="gb-footer-note">
-          <b>Peringatan risiko</b>
-          <p>{BRAND.disclaimer}</p>
-        </div>
-      </div>
-    </footer>
-  );
-}
+"use client";
+import {useEffect} from "react";import Link from "next/link";import {BRAND} from "@/lib/brand";
+export function Footer(){useEffect(()=>{const standalone=window.matchMedia("(display-mode: standalone)").matches||(window.navigator as Navigator & {standalone?:boolean}).standalone===true;document.documentElement.classList.toggle("gb-standalone",standalone);},[]);return <footer className="gb-footer"><div className="gb-footer-inner"><div className="gb-footer-brand"><div className="gb-logo-static"><b>{BRAND.name}</b></div><p>{BRAND.tagline}</p></div><div className="gb-footer-links"><b>Navigasi</b><Link href="/terminal">Alat Trading</Link><Link href="/partner">Partner</Link><Link href="/member">Akun</Link><Link href="/hiburan">Rewards</Link><Link href="/pdf-module">E-Learning</Link></div><div className="gb-footer-note"><b>Peringatan risiko</b><p>{BRAND.disclaimer}</p></div></div></footer>;}

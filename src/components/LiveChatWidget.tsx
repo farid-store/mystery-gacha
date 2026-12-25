@@ -29,6 +29,12 @@ export function LiveChatWidget() {
     try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) setChat(JSON.parse(raw) as StoredChat); } catch {}
   }, []);
 
+  useEffect(() => {
+    const openFromShell = () => setOpen(true);
+    window.addEventListener("gb:open-live-chat", openFromShell);
+    return () => window.removeEventListener("gb:open-live-chat", openFromShell);
+  }, []);
+
   const headers = useCallback(async (json = false) => {
     const h: Record<string,string> = {};
     if (json) h["Content-Type"] = "application/json";

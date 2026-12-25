@@ -4,8 +4,8 @@
   "description": "Trading command deck, realtime signal, dan edukasi harga aksi Fibonacci untuk member Golden Break Capital.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#101214",
-  "theme_color": "#101214",
+  "background_color": "#070a10",
+  "theme_color": "#070a10",
   "orientation": "portrait-primary",
   "icons": [
     {
@@ -19,6 +19,31 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "lang": "id",
+  "id": "/",
+  "scope": "/",
+  "shortcuts": [
+    {
+      "name": "Alat Trading",
+      "short_name": "Alat",
+      "url": "/terminal"
+    },
+    {
+      "name": "Rewards",
+      "short_name": "Rewards",
+      "url": "/hiburan"
+    },
+    {
+      "name": "Community",
+      "short_name": "Community",
+      "url": "/community"
+    },
+    {
+      "name": "Notifikasi",
+      "short_name": "Notifikasi",
+      "url": "/notifications"
     }
   ]
 }
