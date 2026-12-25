@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { apiFetch, formatDate } from "@/lib/api";
@@ -18,6 +19,7 @@ type Ev = {
 const STATUSES = ["draft", "scheduled", "active", "ended", "archived"];
 
 export default function AdminEventsPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const [items, setItems] = useState<Ev[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -88,7 +90,7 @@ export default function AdminEventsPage() {
   }
 
   async function remove(id: string) {
-    if (!user || !window.confirm("Hapus event ini secara permanen?")) return;
+    if (!user || !(await dialogs.confirm("Hapus event ini secara permanen?", {title:"Hapus event", confirmLabel:"Hapus permanen"}))) return;
     try {
       await apiFetch(user, `/api/admin/events?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       load();

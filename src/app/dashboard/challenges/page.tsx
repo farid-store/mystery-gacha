@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { useToast } from "@/components/Toast";
@@ -55,6 +56,7 @@ const TEMPLATES: { icon: string; label: string; make: () => TaskForm }[] = [
 ];
 
 export default function AdminChallengesPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const toast = useToast();
   const [items, setItems] = useState<Row[]>([]);
@@ -150,7 +152,7 @@ export default function AdminChallengesPage() {
   }
 
   async function remove(id: string) {
-    if (!user || !window.confirm("Hapus misi ini?")) return;
+    if (!user || !(await dialogs.confirm("Hapus misi ini?", {title:"Hapus misi", confirmLabel:"Hapus"}))) return;
     try {
       await apiFetch(user, `/api/admin/challenges?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       toast("Misi dihapus.", "ok");
