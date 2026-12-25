@@ -76,7 +76,7 @@ export function MobilePageHeader() {
   return (
     <div className="gb-mobile-pagehead">
       <button type="button" onClick={() => router.push(backTarget)} aria-label="Kembali ke halaman sebelumnya">
-        <Icon name="arrow-left" size={18} />
+        <Icon name="arrow-right" size={18} className="gb-back-icon" />
       </button>
       <span>{titleFor(path)}</span>
     </div>

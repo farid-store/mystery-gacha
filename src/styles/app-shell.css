@@ -19,3 +19,5 @@ body{font-family:var(--font-sans,"DM Sans",system-ui,sans-serif);background:radi
 @media(min-width:901px){.gb-tabbar{display:none}.gb-main{padding-bottom:0}.gb-mobile-pagehead{display:none}}
 @media(display-mode:standalone){.gb-footer{display:none}body{overscroll-behavior-y:none}}html.gb-standalone .gb-footer{display:none}html.gb-standalone body{overscroll-behavior-y:none}
 @media(prefers-reduced-motion:reduce){.gb-menu,.gb-livechat-launcher{animation:none;transition:none}}
+
+.gb-back-icon { transform: rotate(180deg); }
