@@ -24,10 +24,12 @@ const TOP_LINKS: { href: string; label: string; match: (p: string) => boolean }[
 ];
 
 const TABS: { href:string; label:string; icon:IconName; match:(p:string)=>boolean }[] = [
- {href:"/",label:"Home",icon:"home",match:p=>p==="/"},
- {href:"/terminal",label:"Alat",icon:"candles",match:p=>p.startsWith("/terminal")||p.startsWith("/t/")||p.startsWith("/account-dashboard")},
  {href:"/community",label:"Community",icon:"users",match:p=>p.startsWith("/community")},
  {href:"/hiburan",label:"Rewards",icon:"gift",match:p=>REWARD_PATHS.some(x=>p.startsWith(x))},
+ {href:"/partner",label:"Partner",icon:"link",match:p=>p.startsWith("/partner")},
+ {href:"/",label:"Home",icon:"home",match:p=>p==="/"},
+ {href:"/terminal",label:"Alat",icon:"candles",match:p=>p.startsWith("/terminal")||p.startsWith("/t/")||p.startsWith("/account-dashboard")},
+ {href:"/pdf-module",label:"E-Learning",icon:"book",match:p=>p.startsWith("/pdf-module")},
  {href:"/member",label:"Akun",icon:"user",match:p=>ACCOUNT_PATHS.some(x=>p.startsWith(x))},
 ];
 
@@ -279,7 +281,18 @@ export function Nav() {
       </header>
 
       {!path.startsWith("/community/messages/") && <nav className="gb-tabbar" aria-label="Navigasi bawah">
-        {TABS.map(t => <Link key={t.href} href={t.href} className={`gb-tab ${t.match(path) ? "on" : ""}`}><Icon name={t.icon} size={22}/><span>{t.label}</span></Link>)}
+        {TABS.map(t => (
+          <Link
+            key={t.href}
+            href={t.href}
+            aria-label={t.label}
+            title={t.label}
+            className={`gb-tab ${t.match(path) ? "on" : ""} ${t.href === "/" ? "gb-tab-home" : ""}`}
+          >
+            <span className="gb-tab-icon"><Icon name={t.icon} size={22}/></span>
+            <span className="gb-tab-label">{t.label}</span>
+          </Link>
+        ))}
       </nav>}
     </>
   );
