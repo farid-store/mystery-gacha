@@ -148,7 +148,7 @@ export default function MemberPage() {
       </div>
 
       <section className="gb-panel stack gb-account-quicklinks" aria-label="Pintasan dan informasi akun">
-        <div><span className="gb-eyebrow">PINTASAN</span><h2 style={{margin:"4px 0 6px"}}>Akses cepat</h2><p className="gb-muted">Partner, materi belajar, dan halaman utama tetap dapat dibuka tanpa harus masuk lebih dahulu.</p></div>
+        <div><span className="gb-eyebrow">PINTASAN</span><h2 style={{margin:"4px 0 6px"}}>Akses cepat</h2><p className="gb-muted">Pintasan tetap tersedia untuk pengunjung; aksi tertentu akan meminta login atau izin yang sesuai.</p></div>
         <div className="row">
           <Link href="/partner" className="btn btn-outline btn-sm">Partner</Link><Link href="/pdf-module" className="btn btn-outline btn-sm">E-Learning</Link>
           <Link href="/terminal" className="btn btn-outline btn-sm">Alat Trading</Link><Link href="/hiburan" className="btn btn-outline btn-sm">Rewards</Link>

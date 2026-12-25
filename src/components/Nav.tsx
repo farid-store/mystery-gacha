@@ -187,6 +187,9 @@ export function Nav() {
                       <Link href="/partner" className="gb-menu-item" role="menuitem"><Icon name="link" size={17}/> Partner</Link>
                       <Link href="/pdf-module" className="gb-menu-item" role="menuitem"><Icon name="book" size={17}/> E-Learning</Link>
                       <button type="button" className="gb-menu-item" role="menuitem" onClick={openLiveChat}><Icon name="message-circle" size={17}/> Live Chat</button>
+                      <button type="button" className="gb-menu-item" role="menuitem" onClick={openLiveChat}>
+                        <Icon name="message-circle" size={17} /> Live Chat
+                      </button>
                       <Link href="/rewards" className="gb-menu-item" role="menuitem">
                         <Icon name="gift" size={17} /> Bonus dan check-in
                       </Link>
