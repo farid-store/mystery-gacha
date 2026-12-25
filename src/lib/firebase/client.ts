@@ -30,6 +30,31 @@ function waitForServiceWorkerActive(reg: ServiceWorkerRegistration): Promise<voi
   });
 }
 
+function getServiceWorkerUrl(): string {
+  const swParams = new URLSearchParams({
+    apiKey: config.apiKey || "",
+    authDomain: config.authDomain || "",
+    projectId: config.projectId || "",
+    storageBucket: config.storageBucket || "",
+    messagingSenderId: config.messagingSenderId || "",
+    appId: config.appId || "",
+  });
+  return `/firebase-messaging-sw.js?${swParams.toString()}`;
+}
+
+export async function registerAppServiceWorker(): Promise<ServiceWorkerRegistration> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    throw new Error("Service Worker tidak didukung browser ini.");
+  }
+
+  const registration = await navigator.serviceWorker.register(getServiceWorkerUrl(), {
+    scope: "/",
+  });
+  await waitForServiceWorkerActive(registration);
+  await navigator.serviceWorker.ready;
+  return registration;
+}
+
 export async function requestVipFcmToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
 
@@ -52,21 +77,7 @@ export async function requestVipFcmToken(): Promise<string | null> {
   const perm = await Notification.requestPermission();
   if (perm !== "granted") return null;
 
-  const swParams = new URLSearchParams({
-    apiKey: config.apiKey || "",
-    authDomain: config.authDomain || "",
-    projectId: config.projectId || "",
-    storageBucket: config.storageBucket || "",
-    messagingSenderId: config.messagingSenderId || "",
-    appId: config.appId || "",
-  });
-
-  const registration = await navigator.serviceWorker.register(
-    `/firebase-messaging-sw.js?${swParams.toString()}`,
-    { scope: "/" }
-  );
-  await waitForServiceWorkerActive(registration);
-  await navigator.serviceWorker.ready;
+  const registration = await registerAppServiceWorker();
 
   const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
   if (!vapidKey) {
