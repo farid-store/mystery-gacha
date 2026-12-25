@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { useToast } from "@/components/Toast";
@@ -28,6 +29,7 @@ const TYPES = [
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 export default function AdminRewardsPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const toast = useToast();
   const [items, setItems] = useState<R[]>([]);
@@ -97,7 +99,7 @@ export default function AdminRewardsPage() {
 
   async function addStock(id: string) {
     if (!user) return;
-    const n = window.prompt("Tambah stok berapa?", "10");
+    const n = await dialogs.prompt("Tambah stok berapa?", {title:"Tambah stok hadiah", defaultValue:"10", inputType:"number", required:true});
     if (!n) return;
     try {
       await apiFetch(user, "/api/admin/rewards", { method: "PATCH", body: JSON.stringify({ id, addStock: n }) });
@@ -123,7 +125,7 @@ export default function AdminRewardsPage() {
   }
 
   async function remove(id: string) {
-    if (!user || !window.confirm("Hapus hadiah ini?")) return;
+    if (!user || !(await dialogs.confirm("Hapus hadiah ini?", {title:"Hapus hadiah", confirmLabel:"Hapus"}))) return;
     try {
       await apiFetch(user, `/api/admin/rewards?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       toast("Hadiah dihapus.", "ok");

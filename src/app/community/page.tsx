@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
 import Link from "next/link";
@@ -9,11 +10,12 @@ import CommunityNavigation from "@/components/CommunityNavigation";
 
 type Post = { id: string; body: string; type: string; createdAt: string; likeCount: number; commentCount: number; liked: boolean; authorUid: string; imageKeys:string[]; sharedPost?: {id:string;body:string;type:string;imageKeys:string[];author:{nickname:string;username:string}}; author: { nickname: string; username: string }; comments: { id: string; body: string; nickname: string; replies: { id:string; body:string; nickname:string }[] }[] };
 export default function CommunityPage() {
+  const dialogs = useDialogs();
   const { user, login } = useAuth();
   const [items, setItems] = useState<Post[]>([]), [body, setBody] = useState(""), [type, setType] = useState("post"), [busy, setBusy] = useState(false), [comment, setComment] = useState<Record<string,string>>({}), [reply, setReply] = useState<Record<string,string>>({}), [files,setFiles]=useState<File[]>([]), [editingId,setEditingId]=useState<string|null>(null), [editBody,setEditBody]=useState(""), [editType,setEditType]=useState("post");
   const load = useCallback(async () => { if (!user) return; const d = await apiFetch<{items:Post[]}>(user,"/api/community/posts"); setItems(d.items); }, [user]);
   useEffect(()=>{ void load().catch(()=>{}); },[load]);
-  function chooseFiles(list:FileList|null){const chosen=Array.from(list??[]);if(chosen.length>3){alert("Maksimal 3 gambar per postingan.");return;}if(chosen.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>2*1024*1024)){alert("Gunakan WebP, JPEG, atau PNG. Maksimal 2 MB per gambar.");return;}setFiles(chosen);}
+  function chooseFiles(list:FileList|null){const chosen=Array.from(list??[]);if(chosen.length>3){void dialogs.alert("Maksimal 3 gambar per postingan.", {title:"Batas lampiran"});return;}if(chosen.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>2*1024*1024)){void dialogs.alert("Gunakan WebP, JPEG, atau PNG. Maksimal 2 MB per gambar.", {title:"Format lampiran tidak valid"});return;}setFiles(chosen);}
   async function publish(){ if(!user || (!body.trim()&&!files.length) || busy) return; setBusy(true); try { let imageKeys:string[]=[]; if(files.length){const token=await user.getIdToken();const form=new FormData();files.forEach(f=>form.append("files",f));const res=await fetch("/api/community/media/upload",{method:"POST",headers:{Authorization:`Bearer ${token}`},body:form});if(!res.ok)throw new Error(await res.text());imageKeys=(await res.json()).images;} await apiFetch(user,"/api/community/posts",{method:"POST",body:JSON.stringify({body,type,imageKeys})}); setBody("");setFiles([]); await load(); } finally { setBusy(false); } }
   function beginEdit(p:Post){setEditingId(p.id);setEditBody(p.body);setEditType(p.type);}
   async function saveEdit(p:Post){if(!user||!editBody.trim()||busy)return;setBusy(true);try{await apiFetch(user,"/api/community/posts/"+p.id,{method:"PUT",body:JSON.stringify({body:editBody,type:editType})});setEditingId(null);await load();}finally{setBusy(false);}}
@@ -21,7 +23,7 @@ export default function CommunityPage() {
   async function like(p:Post){ if(!user) return; if(p.liked) await apiFetch(user,"/api/community/posts/"+p.id,{method:"DELETE",body:JSON.stringify({})}); else await apiFetch(user,"/api/community/posts/"+p.id,{method:"POST",body:JSON.stringify({action:"like"})}); await load(); }
   async function commentPost(p:Post){ if(!user || !comment[p.id]?.trim()) return; await apiFetch(user,"/api/community/posts/"+p.id,{method:"POST",body:JSON.stringify({action:"comment",body:comment[p.id]})}); setComment({...comment,[p.id]:""}); await load(); }
   async function replyComment(p:Post,c:{id:string}){const key=p.id+":"+c.id;if(!user||!reply[key]?.trim())return;await apiFetch(user,"/api/community/posts/"+p.id,{method:"POST",body:JSON.stringify({action:"reply",commentId:c.id,body:reply[key]})});setReply({...reply,[key]:""});await load();}
-  async function reportContent(targetType:"post"|"comment",postId:string,commentId?:string){if(!user)return;const detail=window.prompt("Jelaskan alasan laporan (maksimal 500 karakter):");if(detail===null||!detail.trim())return;const ok=window.confirm("Kirim laporan ini ke tim moderasi?");if(!ok)return;await apiFetch(user,"/api/community/reports",{method:"POST",body:JSON.stringify({targetType,postId,commentId,reason:"other",detail})});window.alert("Laporan terkirim. Terima kasih sudah membantu menjaga komunitas.");}
+  async function reportContent(targetType:"post"|"comment",postId:string,commentId?:string){if(!user)return;const detail=await dialogs.prompt("Jelaskan alasan laporan (maksimal 500 karakter):",{title:"Laporkan konten",placeholder:"Alasan laporan",required:true,maxLength:500});if(detail===null||!detail.trim())return;const ok=await dialogs.confirm("Kirim laporan ini ke tim moderasi?",{title:"Konfirmasi laporan",confirmLabel:"Kirim laporan"});if(!ok)return;await apiFetch(user,"/api/community/reports",{method:"POST",body:JSON.stringify({targetType,postId,commentId,reason:"other",detail})});await dialogs.alert("Laporan terkirim. Terima kasih sudah membantu menjaga komunitas.",{title:"Laporan terkirim"});}
   return <div className="community-shell">
     <div className="community-topline"><div className="community-brand"><span className="community-brand-mark">GB</span><div><b>Community</b><small>Golden Break Capital</small></div></div></div>
     <CommunityNavigation active="feed" />

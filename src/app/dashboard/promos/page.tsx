@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { useToast } from "@/components/Toast";
@@ -20,6 +21,7 @@ const randomCode = () =>
   Array.from({ length: 8 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join("");
 
 export default function AdminPromosPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const toast = useToast();
   const [items, setItems] = useState<P[]>([]);
@@ -78,7 +80,7 @@ export default function AdminPromosPage() {
   }
 
   async function remove(p: P) {
-    if (!user || !window.confirm(`Hapus kode ${p.id}?`)) return;
+    if (!user || !(await dialogs.confirm(`Hapus kode ${p.id}?`, {title:"Hapus kode promo", confirmLabel:"Hapus"}))) return;
     try {
       await apiFetch(user, `/api/admin/promos?code=${encodeURIComponent(p.id)}`, { method: "DELETE" });
       load();

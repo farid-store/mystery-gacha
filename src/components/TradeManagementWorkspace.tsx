@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import styles from "./TradeManagementWorkspace.module.css";
 
@@ -52,6 +53,7 @@ function CommandStatus({ value }: { value: string }) {
 }
 
 export default function TradeManagementWorkspace() {
+  const dialogs = useDialogs();
   const { user, loading: authLoading } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
@@ -165,7 +167,7 @@ export default function TradeManagementWorkspace() {
   const callCommand = async (action: string, params: unknown[] = []) => {
     if (!accountId || sending) return;
     let pin = window.sessionStorage.getItem("faridfx_pin") || "";
-    if (!pin) pin = window.prompt("Masukkan PIN kontrol dashboard:") || "";
+    if (!pin) pin = (await dialogs.prompt("Masukkan PIN kontrol dashboard:", {title:"Verifikasi kontrol dashboard", inputType:"password", placeholder:"PIN dashboard", required:true})) || "";
     if (!pin.trim()) return;
     window.sessionStorage.setItem("faridfx_pin", pin.trim());
     setSending(true); setNotice("");

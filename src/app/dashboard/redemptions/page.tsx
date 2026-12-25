@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { useToast } from "@/components/Toast";
@@ -25,6 +26,7 @@ type Red = {
 const STATUS_LABEL: Record<string, string> = { draft: "Draft", active: "Aktif", archived: "Arsip" };
 
 export default function AdminRedemptionsPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const toast = useToast();
   const [pkgs, setPkgs] = useState<Pkg[]>([]);
@@ -101,7 +103,7 @@ export default function AdminRedemptionsPage() {
   }
 
   async function remove(id: string) {
-    if (!user || !window.confirm("Hapus penukaran ini?")) return;
+    if (!user || !(await dialogs.confirm("Hapus penukaran ini?", {title:"Hapus penukaran", confirmLabel:"Hapus"}))) return;
     try {
       await apiFetch(user, `/api/admin/redemptions?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       load();

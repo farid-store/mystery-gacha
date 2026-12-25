@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { apiFetch, formatDate } from "@/lib/api";
@@ -10,6 +11,7 @@ type Settings = { advancePrice: number; qrisTemplate: string; qrisConfigured: bo
 const DEFAULT_QRIS_TEMPLATE = "00020101021126610014COM.GO-JEK.WWW01189360091436193861990210G6193861990303UMI51440014ID.CO.QRIS.WWW0215ID10253695792100303UMI5204573253033605802ID5919Farid Store, TAMPAN6009PEKANBARU61052829362070703A0163046C26";
 
 export default function AdminPdfPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const user = a.status === "admin" ? a.user : null;
   const [items, setItems] = useState<Doc[]>([]);
@@ -77,7 +79,7 @@ export default function AdminPdfPage() {
   }
 
   async function remove(id: string) {
-    if (!user || !window.confirm("Hapus dokumen PDF ini?")) return;
+    if (!user || !(await dialogs.confirm("Hapus dokumen PDF ini?", {title:"Hapus dokumen", confirmLabel:"Hapus"}))) return;
     try { await apiFetch(user, "/api/admin/pdf/documents", { method: "DELETE", body: JSON.stringify({ id }) }); await load(); }
     catch (e) { setMessage((e as Error).message); }
   }

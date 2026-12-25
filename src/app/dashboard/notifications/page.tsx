@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { apiFetch, formatDate } from "@/lib/api";
@@ -32,6 +33,7 @@ const CATS = [
 ];
 
 export default function AdminNotificationsPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const [items, setItems] = useState<N[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export default function AdminNotificationsPage() {
   async function send(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
-    if (!window.confirm("Kirim notifikasi ini ke inbox SEMUA pengguna?")) return;
+    if (!(await dialogs.confirm("Kirim notifikasi ini ke inbox SEMUA pengguna?", {title:"Kirim pengumuman massal", confirmLabel:"Kirim ke semua"}))) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -85,7 +87,7 @@ export default function AdminNotificationsPage() {
 
   async function testPush(cat: string, label: string) {
     const targetLabel = testTargetLevel === "all" ? "semua level" : `level ${testTargetLevel}`;
-    if (!user || !window.confirm(`Kirim push TEST kategori "${label}" ke ${targetLabel} yang memiliki token FCM aktif?`)) return;
+    if (!user || !(await dialogs.confirm(`Kirim push TEST kategori "${label}" ke ${targetLabel} yang memiliki token FCM aktif?`, {title:"Kirim push test", confirmLabel:"Kirim test"}))) return;
     setTestBusy(cat);
     setTestResults((current) => ({ ...current, [cat]: "" }));
     try {
@@ -114,7 +116,7 @@ export default function AdminNotificationsPage() {
   }
 
   async function remove(id: string) {
-    if (!user || !window.confirm("Hapus notifikasi ini dari semua inbox?")) return;
+    if (!user || !(await dialogs.confirm("Hapus notifikasi ini dari semua inbox?", {title:"Hapus notifikasi", confirmLabel:"Hapus dari semua inbox"}))) return;
     try {
       await apiFetch(user, `/api/admin/notifications?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       load();

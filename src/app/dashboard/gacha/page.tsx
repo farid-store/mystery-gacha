@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { useToast } from "@/components/Toast";
@@ -90,6 +91,7 @@ function MiniPack({ foil }: { foil: string }) {
 }
 
 export default function AdminGachaPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const toast = useToast();
   const [items, setItems] = useState<Pkg[]>([]);
@@ -169,7 +171,7 @@ export default function AdminGachaPage() {
 
   async function restock(id: string, entryId: string) {
     if (!user) return;
-    const n = window.prompt("Tambah stok berapa?", "10");
+    const n = await dialogs.prompt("Tambah stok berapa?", {title:"Tambah stok paket", defaultValue:"10", inputType:"number", required:true});
     if (!n) return;
     try {
       await apiFetch(user, "/api/admin/gacha", {
@@ -184,7 +186,7 @@ export default function AdminGachaPage() {
   }
 
   async function remove(id: string) {
-    if (!user || !window.confirm("Hapus paket ini? Riwayat pengguna tetap tersimpan.")) return;
+    if (!user || !(await dialogs.confirm("Hapus paket ini? Riwayat pengguna tetap tersimpan.", {title:"Hapus paket", confirmLabel:"Hapus paket"}))) return;
     try {
       await apiFetch(user, `/api/admin/gacha?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       toast("Paket dihapus.", "ok");

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch, formatDate } from "@/lib/api";
@@ -24,6 +25,7 @@ const CATS: Record<string, string> = {
 };
 
 export default function NotificationsPage() {
+  const dialogs = useDialogs();
   const { user, loading, login } = useAuth();
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export default function NotificationsPage() {
 
   async function deleteNotifications(ids: string[]) {
     if (!user || ids.length === 0) return;
-    if (!window.confirm(ids.length === 1 ? "Hapus notifikasi ini dari inbox Anda?" : `Hapus ${ids.length} notifikasi dari inbox Anda?`)) return;
+    if (!(await dialogs.confirm(ids.length === 1 ? "Hapus notifikasi ini dari inbox Anda?" : `Hapus ${ids.length} notifikasi dari inbox Anda?`, {title:"Hapus notifikasi", confirmLabel:"Hapus"}))) return;
     const previous = items;
     setItems((prev) => prev?.filter((i) => !ids.includes(i.id)) ?? prev);
     try {

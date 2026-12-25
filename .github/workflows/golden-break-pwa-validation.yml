@@ -14,7 +14,7 @@ on:
       - ".github/workflows/golden-break-pwa-validation.yml"
   push:
     branches:
-      - pwa/phase-1-foundation
+      - 'pwa/**'
     paths:
       - "src/app/**"
       - "src/components/**"

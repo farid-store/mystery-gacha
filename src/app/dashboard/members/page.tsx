@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { useToast } from "@/components/Toast";
@@ -22,6 +23,7 @@ type M = {
 type Edit = { level: LevelKey; days: string; note: string };
 
 export default function AdminMembersPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const toast = useToast();
   const [items, setItems] = useState<M[]>([]);
@@ -56,7 +58,7 @@ export default function AdminMembersPage() {
   async function toggleModerator(m: M) {
     if (!user) return;
     const enabled = !m.isModerator;
-    if (!window.confirm(enabled ? "Jadikan member ini moderator Support?" : "Cabut akses moderator member ini?")) return;
+    if (!(await dialogs.confirm(enabled ? "Jadikan member ini moderator Support?" : "Cabut akses moderator member ini?", {title:"Ubah akses moderator", confirmLabel:enabled?"Jadikan moderator":"Cabut akses"}))) return;
     setBusy(m.uid);
     try {
       await apiFetch(user, "/api/admin/moderators", { method: "POST", body: JSON.stringify({ uid: m.uid, enabled }) });

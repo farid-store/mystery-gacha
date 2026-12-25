@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { useToast } from "@/components/Toast";
@@ -38,6 +39,7 @@ type Partner = {
 };
 
 export default function AdminIbPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const toast = useToast();
   const [tab, setTab] = useState<"queue" | "partners">("queue");
@@ -150,7 +152,7 @@ export default function AdminIbPage() {
   }
 
   async function remove(p: Partner) {
-    if (!user || !window.confirm(`Hapus partner ${p.name}?`)) return;
+    if (!user || !(await dialogs.confirm(`Hapus partner ${p.name}?`, {title:"Hapus partner", confirmLabel:"Hapus"}))) return;
     try {
       await apiFetch(user, `/api/admin/partners?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
       load();

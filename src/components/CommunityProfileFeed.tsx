@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { apiFetch } from "@/lib/api";
 import CommunityImage from "@/components/CommunityImage";
@@ -7,6 +8,7 @@ import CommunityImage from "@/components/CommunityImage";
 type CommentItem={id:string;body:string;nickname:string};
 type ProfilePost={id:string;body:string;type:string;createdAt:string;likeCount:number;commentCount:number;liked:boolean;imageKeys:string[];comments:CommentItem[]};
 export default function CommunityProfileFeed({initialPosts}:{initialPosts:ProfilePost[]}) {
+  const dialogs = useDialogs();
  const {user}=useAuth(); const [posts,setPosts]=useState(initialPosts); const [drafts,setDrafts]=useState<Record<string,string>>({});
  async function like(p:ProfilePost){
   if(!user)return;
@@ -24,7 +26,7 @@ export default function CommunityProfileFeed({initialPosts}:{initialPosts:Profil
  async function share(p:ProfilePost){
   if(!user)return;
   await apiFetch(user,"/api/community/posts",{method:"POST",body:JSON.stringify({sharePostId:p.id})});
-  alert("Postingan berhasil dibagikan ke beranda Anda.");
+  await dialogs.alert("Postingan berhasil dibagikan ke beranda Anda.",{title:"Postingan dibagikan"});
  }
  return <section className="community-profile-feed">{posts.map(p=><article className="community-profile-post" key={p.id}>
   <div className="community-profile-post-head"><span className="community-profile-post-mark">{(p.type==="setup"?"S":p.type==="discussion"?"D":p.type==="article"?"A":"P")}</span><div><b>{p.type==="setup"?"Trading Setup":p.type==="discussion"?"Diskusi":p.type==="article"?"Artikel":"Postingan"}</b><small>{p.createdAt?new Date(p.createdAt).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"}):""}</small></div></div>

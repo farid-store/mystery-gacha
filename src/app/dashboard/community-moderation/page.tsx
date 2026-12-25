@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 import { apiFetch } from "@/lib/api";
@@ -12,11 +13,12 @@ type Report = {
   resolution?: string;
 };
 export default function CommunityModerationPage(){
+  const dialogs = useDialogs();
   const a=useAdmin(), user=a.status==="admin"?a.user:null;
   const [items,setItems]=useState<Report[]>([]),[filter,setFilter]=useState("open"),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const load=useCallback(async()=>{if(!user)return;setBusy(true);setError("");try{const d=await apiFetch<{reports:Report[]}>(user,"/api/admin/community-moderation?status="+filter);setItems(d.reports);}catch(e){setError(e instanceof Error?e.message:"Gagal memuat laporan.");}finally{setBusy(false);}},[user,filter]);
   useEffect(()=>{void load();},[load]);
-  async function act(reportId:string,action:"hide"|"restore"|"resolve"|"reopen"){if(!user)return;const confirmText=action==="hide"?"Konten akan disembunyikan dari komunitas. Lanjutkan?":action==="restore"?"Pulihkan konten ini?":action==="resolve"?"Tandai laporan selesai?":"Buka kembali laporan?";if(!window.confirm(confirmText))return;setBusy(true);try{await apiFetch(user,"/api/admin/community-moderation",{method:"POST",body:JSON.stringify({reportId,action})});await load();}catch(e){setError(e instanceof Error?e.message:"Tindakan gagal.");setBusy(false);}}
+  async function act(reportId:string,action:"hide"|"restore"|"resolve"|"reopen"){if(!user)return;const confirmText=action==="hide"?"Konten akan disembunyikan dari komunitas. Lanjutkan?":action==="restore"?"Pulihkan konten ini?":action==="resolve"?"Tandai laporan selesai?":"Buka kembali laporan?";if(!(await dialogs.confirm(confirmText,{title:"Konfirmasi moderasi",confirmLabel:"Lanjutkan"})))return;setBusy(true);try{await apiFetch(user,"/api/admin/community-moderation",{method:"POST",body:JSON.stringify({reportId,action})});await load();}catch(e){setError(e instanceof Error?e.message:"Tindakan gagal.");setBusy(false);}}
   if(a.status==="loading")return <div className="skeleton" style={{height:220}}/>;
   if(a.status!=="admin")return <p className="muted">Akses admin diperlukan. Moderator Support tidak otomatis memiliki izin moderasi komunitas.</p>;
   return <div className="stack">

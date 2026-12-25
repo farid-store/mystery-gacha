@@ -9,6 +9,7 @@ import {
   type User,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
+import { useToast } from "@/components/Toast";
 
 type AuthCtx = {
   user: User | null;
@@ -20,6 +21,7 @@ type AuthCtx = {
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const toast = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -39,10 +41,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const code = error?.code ?? "auth/unknown";
       const detail = error?.message ?? "Tidak ada detail error dari Firebase.";
       if (code === "auth/popup-closed-by-user") {
-        alert("Popup login ditutup sebelum proses selesai. Silakan coba masuk lagi.");
+        toast("Popup login ditutup sebelum proses selesai. Silakan coba masuk lagi.", "info");
         return;
       }
-      alert(`Login gagal (${code}).\n${detail}`);
+      toast(`Login gagal (${code}).\n${detail}`, "err");
     }
   };
 
