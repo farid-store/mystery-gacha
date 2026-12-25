@@ -170,8 +170,8 @@ export function Nav() {
                   >
                     {initial}
                   </button>
-                  <AccountMenuSheet open={open} onClose={() => setOpen(false)}>
-                    
+                  {open && (
+                    <div className="gb-menu" role="menu">
                       <div className="gb-menu-head">
                         <b>{user.displayName ?? "Member"}</b>
                         <span>{user.email}</span>
@@ -214,58 +214,63 @@ export function Nav() {
                             ))}
                           </div>
                         </>
-    
-                  </AccountMenuSheet>
-                  {open && <div className="gb-menu" role="menu">
-                      <div className="gb-menu-head">
-                        <b>{user.displayName ?? "Member"}</b>
-                        <span>{user.email}</span>
-                        {level && <LevelBadge level={level} size={15} />}
-                      </div>
-                      <Link href="/member" className="gb-menu-item" role="menuitem">
-                        <Icon name="user" size={17} /> Akun Member
-                      </Link>
-                      <Link href="/community" className="gb-menu-item" role="menuitem"><Icon name="users" size={17} /> Community Hub</Link>
-                      <Link href="/community/settings" className="gb-menu-item" role="menuitem"><Icon name="sliders" size={17} /> Pengaturan Sosial</Link>
-                      <Link href="/support" className="gb-menu-item" role="menuitem"><Icon name="info" size={17} /> Ticket Support</Link>
-                      <Link href="/notifications" className="gb-menu-item" role="menuitem">
-                        <Icon name="bell" size={17} /> Notifikasi
-                      </Link>
-                      <Link href="/partner" className="gb-menu-item" role="menuitem"><Icon name="link" size={17}/> Partner</Link>
-                      <Link href="/pdf-module" className="gb-menu-item" role="menuitem"><Icon name="book" size={17}/> E-Learning</Link>
-                      <button type="button" className="gb-menu-item" role="menuitem" onClick={openLiveChat}>
-                        <Icon name="message-circle" size={17} /> Live Chat
-                      </button>
-                      <Link href="/rewards" className="gb-menu-item" role="menuitem">
-                        <Icon name="gift" size={17} /> Bonus dan check-in
-                      </Link>
-                      {isModerator && !isAdmin && <Link href="/moderator" className="gb-menu-item" role="menuitem"><Icon name="users" size={17} /> Panel Moderator</Link>}
-                      {isAdmin && (
-                        <>
-                          <Link href="/dashboard" className="gb-menu-item" role="menuitem">
-                            <Icon name="sliders" size={17} /> Dashboard Admin
-                          </Link>
-                          <div className="gb-menu-sep" />
-                          <div className="gb-menu-label">Lihat sebagai (uji penguncian)</div>
-                          <div className="gb-seg" role="group" aria-label="Lihat sebagai">
-                            {VIEW_OPTIONS.map((o) => (
-                              <button
-                                key={o.label}
-                                className={viewAs === o.v ? "on" : ""}
-                                onClick={() => changeView(o.v)}
-                              >
-                                {o.label}
-                              </button>
-                            ))}
-                          </div>
-                        </>
-    </div>}
+                      )}
                       <div className="gb-menu-sep" />
                       <button className="gb-menu-item" onClick={logout} role="menuitem">
                         <Icon name="logout" size={17} /> Keluar
                       </button>
                     </div>
                   )}
+                  <AccountMenuSheet open={open} onClose={() => setOpen(false)}>
+
+                      <div className="gb-menu-head">
+                        <b>{user.displayName ?? "Member"}</b>
+                        <span>{user.email}</span>
+                        {level && <LevelBadge level={level} size={15} />}
+                      </div>
+                      <Link href="/member" className="gb-menu-item" role="menuitem">
+                        <Icon name="user" size={17} /> Akun Member
+                      </Link>
+                      <Link href="/community" className="gb-menu-item" role="menuitem"><Icon name="users" size={17} /> Community Hub</Link>
+                      <Link href="/community/settings" className="gb-menu-item" role="menuitem"><Icon name="sliders" size={17} /> Pengaturan Sosial</Link>
+                      <Link href="/support" className="gb-menu-item" role="menuitem"><Icon name="info" size={17} /> Ticket Support</Link>
+                      <Link href="/notifications" className="gb-menu-item" role="menuitem">
+                        <Icon name="bell" size={17} /> Notifikasi
+                      </Link>
+                      <Link href="/partner" className="gb-menu-item" role="menuitem"><Icon name="link" size={17}/> Partner</Link>
+                      <Link href="/pdf-module" className="gb-menu-item" role="menuitem"><Icon name="book" size={17}/> E-Learning</Link>
+                      <button type="button" className="gb-menu-item" role="menuitem" onClick={openLiveChat}>
+                        <Icon name="message-circle" size={17} /> Live Chat
+                      </button>
+                      <Link href="/rewards" className="gb-menu-item" role="menuitem">
+                        <Icon name="gift" size={17} /> Bonus dan check-in
+                      </Link>
+                      {isModerator && !isAdmin && <Link href="/moderator" className="gb-menu-item" role="menuitem"><Icon name="users" size={17} /> Panel Moderator</Link>}
+                      {isAdmin && (
+                        <>
+                          <Link href="/dashboard" className="gb-menu-item" role="menuitem">
+                            <Icon name="sliders" size={17} /> Dashboard Admin
+                          </Link>
+                          <div className="gb-menu-sep" />
+                          <div className="gb-menu-label">Lihat sebagai (uji penguncian)</div>
+                          <div className="gb-seg" role="group" aria-label="Lihat sebagai">
+                            {VIEW_OPTIONS.map((o) => (
+                              <button
+                                key={o.label}
+                                className={viewAs === o.v ? "on" : ""}
+                                onClick={() => changeView(o.v)}
+                              >
+                                {o.label}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                      <div className="gb-menu-sep" />
+                      <button className="gb-menu-item" onClick={logout} role="menuitem">
+                        <Icon name="logout" size={17} /> Keluar
+                      </button>
+                  </AccountMenuSheet>
                 </div>
               </>
             )}
