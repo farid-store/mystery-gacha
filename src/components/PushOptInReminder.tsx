@@ -95,11 +95,14 @@ export function PushOptInReminder() {
     if (!installEvent) {
       const standalone = window.matchMedia("(display-mode: standalone)").matches ||
         (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-      setIosHelp(/iPad|iPhone|iPod/.test(navigator.userAgent));
+      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      setIosHelp(!standalone && isIos);
       setMessage(
         standalone
           ? "Golden Break sudah terpasang di perangkat ini."
-          : "Di iPhone/iPad, buka melalui Safari lalu pilih Share → Add to Home Screen. Di browser lain, gunakan menu browser → Install aplikasi bila tersedia."
+          : isIos
+            ? "Untuk memasang di iPhone/iPad, buka situs ini menggunakan Safari."
+            : "Gunakan menu browser dan pilih Install aplikasi atau Add to Home Screen bila tersedia."
       );
       return;
     }
