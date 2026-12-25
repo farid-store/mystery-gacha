@@ -1,9 +1,84 @@
 "use client";
-import {useEffect,useState} from "react";
-import {usePathname,useRouter} from "next/navigation";
-import {Icon} from "@/components/Icon";
-const TITLES:Record<string,string>={"/terminal":"Alat Trading","/account-dashboard":"Account Dashboard","/partner":"Partner","/pdf-module":"E-Learning","/hiburan":"Rewards","/gacha":"Gacha","/collection":"Koleksi","/challenges":"Challenges","/rewards":"Rewards","/events":"Events","/community":"Community","/community/messages":"Pesan","/community/discover":"Temukan trader","/community/requests":"Koneksi","/community/profile":"Profil Community","/community/settings":"Pengaturan Community","/member":"Akun","/notifications":"Notifikasi","/support":"Support","/vip-indicator":"VIP Indicator","/moderator":"Moderator","/dashboard":"Dashboard Admin"};
-function titleFor(p:string){if(TITLES[p])return TITLES[p];if(p.startsWith("/t/"))return p.slice(3).split("/")[0].split("-").map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join(" ");if(p.startsWith("/dashboard/"))return "Dashboard Admin";if(p.startsWith("/challenges/"))return "Detail Challenge";if(p.startsWith("/community/messages/"))return "Percakapan";return p.split("/").filter(Boolean).pop()?.split("-").map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join(" ")||"Golden Break";}
-function parentFor(p:string){if(p.startsWith("/t/")||p==="/account-dashboard")return "/terminal";if(p.startsWith("/community/messages/"))return "/community/messages";if(p.startsWith("/community/"))return "/community";if(p.startsWith("/dashboard/"))return "/dashboard";if(p.startsWith("/challenges/"))return "/challenges";if(["/notifications","/support","/partner","/pdf-module","/vip-indicator","/moderator"].some(x=>p.startsWith(x)))return "/member";return "/";}
-const KEY="gb-mobile-navigation-current";
-export function MobilePageHeader(){const path=usePathname(),router=useRouter();const [target,setTarget]=useState("/");useEffect(()=>{try{const prev=sessionStorage.getItem(KEY);setTarget(prev&&prev!==path?prev:parentFor(path));sessionStorage.setItem(KEY,path);}catch{setTarget(parentFor(path));}},[path]);if(!path||path==="/")return null;return <div className="gb-mobile-pagehead"><button type="button" onClick={()=>router.push(target)} aria-label="Kembali"><Icon name="arrow-left" size={18}/></button><span>{titleFor(path)}</span></div>;}
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Icon } from "@/components/Icon";
+
+const TITLES: Record<string, string> = {
+  "/terminal": "Alat Trading",
+  "/account-dashboard": "Account Dashboard",
+  "/partner": "Partner",
+  "/pdf-module": "E-Learning",
+  "/hiburan": "Rewards",
+  "/gacha": "Gacha",
+  "/collection": "Koleksi",
+  "/challenges": "Challenges",
+  "/rewards": "Rewards",
+  "/events": "Events",
+  "/community": "Community",
+  "/community/messages": "Pesan",
+  "/community/discover": "Temukan trader",
+  "/community/requests": "Koneksi",
+  "/community/profile": "Profil Community",
+  "/community/settings": "Pengaturan Community",
+  "/member": "Akun",
+  "/notifications": "Notifikasi",
+  "/support": "Support",
+  "/vip-indicator": "VIP Indicator",
+  "/moderator": "Moderator",
+  "/dashboard": "Dashboard Admin",
+};
+
+function titleFor(path: string): string {
+  if (TITLES[path]) return TITLES[path];
+  if (path.startsWith("/t/")) {
+    const name = path.slice(3).split("/")[0] || "tool";
+    return name.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+  }
+  if (path.startsWith("/dashboard/")) return "Dashboard Admin";
+  if (path.startsWith("/challenges/")) return "Detail Challenge";
+  if (path.startsWith("/community/messages/")) return "Percakapan";
+  return path.split("/").filter(Boolean).pop()?.split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ") || "Golden Break";
+}
+
+function parentFor(path: string): string {
+  if (path.startsWith("/t/") || path === "/account-dashboard") return "/terminal";
+  if (path.startsWith("/community/messages/")) return "/community/messages";
+  if (path.startsWith("/community/")) return "/community";
+  if (path.startsWith("/dashboard/")) return "/dashboard";
+  if (path.startsWith("/challenges/")) return "/challenges";
+  if (["/notifications", "/support", "/partner", "/pdf-module", "/vip-indicator", "/moderator"]
+    .some((route) => path.startsWith(route))) return "/member";
+  return "/";
+}
+
+const HISTORY_KEY = "gb-mobile-navigation-current";
+
+export function MobilePageHeader() {
+  const pathname = usePathname();
+  const path = pathname || "/";
+  const router = useRouter();
+  const [backTarget, setBackTarget] = useState("/");
+
+  useEffect(() => {
+    try {
+      const previous = sessionStorage.getItem(HISTORY_KEY);
+      setBackTarget(previous && previous !== path ? previous : parentFor(path));
+      sessionStorage.setItem(HISTORY_KEY, path);
+    } catch {
+      setBackTarget(parentFor(path));
+    }
+  }, [path]);
+
+  if (path === "/") return null;
+
+  return (
+    <div className="gb-mobile-pagehead">
+      <button type="button" onClick={() => router.push(backTarget)} aria-label="Kembali ke halaman sebelumnya">
+        <Icon name="arrow-left" size={18} />
+      </button>
+      <span>{titleFor(path)}</span>
+    </div>
+  );
+}
