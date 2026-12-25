@@ -10,7 +10,7 @@ import { Icon, LevelBadge, type IconName } from "@/components/Icon";
 import { getViewAs, setViewAs, type ViewAs } from "@/lib/viewas";
 
 const REWARD_PATHS = ["/hiburan", "/gacha", "/challenges", "/collection", "/rewards", "/events"];
-const ACCOUNT_PATHS = ["/member", "/notifications", "/support", "/dashboard"];
+const ACCOUNT_PATHS = ["/member", "/notifications", "/support", "/dashboard", "/moderator", "/partner", "/pdf-module", "/vip-indicator"];
 
 const TOP_LINKS: { href: string; label: string; match: (p: string) => boolean }[] = [
   { href: "/", label: "Beranda", match: (p) => p === "/" },
@@ -22,14 +22,12 @@ const TOP_LINKS: { href: string; label: string; match: (p: string) => boolean }[
   { href: "/support", label: "Support", match: (p) => p.startsWith("/support") },
 ];
 
-const TABS: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
-  { href: "/community", label: "Community", icon: "users", match: (p) => p.startsWith("/community") },
-  { href: "/hiburan", label: "Rewards", icon: "gift", match: (p) => REWARD_PATHS.some((x) => p.startsWith(x)) },
-  { href: "/partner", label: "Partner", icon: "link", match: (p) => p.startsWith("/partner") },
-  { href: "/", label: "Home", icon: "home", match: (p) => p === "/" },
-  { href: "/terminal", label: "Alat", icon: "candles", match: (p) => p.startsWith("/terminal") || p.startsWith("/t/") || p.startsWith("/account-dashboard") },
-  { href: "/pdf-module", label: "E-Learning", icon: "book", match: (p) => p.startsWith("/pdf-module") },
-  { href: "/member", label: "Akun", icon: "user", match: (p) => ACCOUNT_PATHS.some((x) => p.startsWith(x)) },
+const TABS: { href:string; label:string; icon:IconName; match:(p:string)=>boolean }[] = [
+ {href:"/",label:"Home",icon:"home",match:p=>p==="/"},
+ {href:"/terminal",label:"Alat",icon:"candles",match:p=>p.startsWith("/terminal")||p.startsWith("/t/")||p.startsWith("/account-dashboard")},
+ {href:"/community",label:"Community",icon:"users",match:p=>p.startsWith("/community")},
+ {href:"/hiburan",label:"Rewards",icon:"gift",match:p=>REWARD_PATHS.some(x=>p.startsWith(x))},
+ {href:"/member",label:"Akun",icon:"user",match:p=>ACCOUNT_PATHS.some(x=>p.startsWith(x))},
 ];
 
 const VIEW_OPTIONS: { v: ViewAs; label: string }[] = [
@@ -115,6 +113,11 @@ export function Nav() {
     window.location.reload();
   }
 
+  function openLiveChat() {
+    setOpen(false);
+    window.dispatchEvent(new Event("gb:open-live-chat"));
+  }
+
   const initial = (user?.displayName ?? user?.email ?? "?").trim().charAt(0).toUpperCase();
 
   return (
@@ -138,6 +141,7 @@ export function Nav() {
           </nav>
 
           <div className="gb-actions">
+            <button type="button" className="gb-iconbtn gb-mobile-chat-trigger" onClick={openLiveChat} aria-label="Buka Live Chat"><Icon name="message-circle" size={19}/></button>
             {loading ? null : !user ? (
               <>
                 <button className="btn btn-ghost btn-sm gb-hide-sm" onClick={login}>Masuk</button>
@@ -180,9 +184,9 @@ export function Nav() {
                       <Link href="/notifications" className="gb-menu-item" role="menuitem">
                         <Icon name="bell" size={17} /> Notifikasi
                       </Link>
-                      <Link href="/pdf-module" className="gb-menu-item" role="menuitem">
-                        <Icon name="book" size={17} /> PDF Module
-                      </Link>
+                      <Link href="/partner" className="gb-menu-item" role="menuitem"><Icon name="link" size={17}/> Partner</Link>
+                      <Link href="/pdf-module" className="gb-menu-item" role="menuitem"><Icon name="book" size={17}/> E-Learning</Link>
+                      <button type="button" className="gb-menu-item" role="menuitem" onClick={openLiveChat}><Icon name="message-circle" size={17}/> Live Chat</button>
                       <Link href="/rewards" className="gb-menu-item" role="menuitem">
                         <Icon name="gift" size={17} /> Bonus dan check-in
                       </Link>
@@ -220,14 +224,9 @@ export function Nav() {
         </div>
       </header>
 
-      <nav className="gb-tabbar" aria-label="Navigasi bawah">
-        {TABS.map((t) => (
-          <Link key={t.href} href={t.href} className={`gb-tab${t.href === "/" ? " gb-tab-home" : ""} ${t.match(path) ? "on" : ""}`}>
-            <Icon name={t.icon} size={22} />
-            <span>{t.label}</span>
-          </Link>
-        ))}
-      </nav>
+      {!path.startsWith("/community/messages/") && <nav className="gb-tabbar" aria-label="Navigasi bawah">
+        {TABS.map(t => <Link key={t.href} href={t.href} className={`gb-tab ${t.match(path) ? "on" : ""}`}><Icon name={t.icon} size={22}/><span>{t.label}</span></Link>)}
+      </nav>}
     </>
   );
 }
