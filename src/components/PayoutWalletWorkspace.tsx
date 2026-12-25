@@ -1,5 +1,6 @@
 "use client";
-import {FormEvent,useEffect,useMemo,useState} from "react";
+
+import { useDialogs } from "@/components/Dialogs";import {FormEvent,useEffect,useMemo,useState} from "react";
 import {useAuth} from "@/lib/auth/AuthProvider";
 import {app} from "@/lib/firebase/client";
 import {doc,getFirestore,onSnapshot} from "firebase/firestore";
@@ -76,6 +77,7 @@ async function fetchWallet(wallet:Wallet):Promise<Omit<Result,"wallet">>{
 }
 
 export default function PayoutWalletWorkspace(){
+  const dialogs = useDialogs();
  const {user,loading:authLoading}=useAuth();
  const [wallets,setWallets]=useState<Wallet[]>([]),[results,setResults]=useState<Result[]>([]),[configLoading,setConfigLoading]=useState(true),[loading,setLoading]=useState(false);
  const [configError,setConfigError]=useState(""),[refreshError,setRefreshError]=useState(""),[notice,setNotice]=useState("");
@@ -121,7 +123,7 @@ export default function PayoutWalletWorkspace(){
  const chartPoints=useMemo(()=>{if(cumulative.length<2)return "";const min=Math.min(...cumulative),max=Math.max(...cumulative),span=max-min||1;return cumulative.map((value,index)=>{const x=20+index/(cumulative.length-1)*560,y=170-(value-min)/span*130;return x.toFixed(1)+","+y.toFixed(1);}).join(" ");},[cumulative]);
  const apiBase=()=>((new URLSearchParams(window.location.search).get("api")||"https://funded-journey-nu.vercel.app").replace(/\/+$/,""));
  const saveWallets=async(next:Wallet[])=>{
-  if(saving)return;let enteredPin=pin.trim()||window.prompt("Masukkan PIN kontrol dashboard:")||"";if(!enteredPin.trim())return;
+  if(saving)return;let enteredPin=pin.trim()||(await dialogs.prompt("Masukkan PIN kontrol dashboard:",{title:"Verifikasi kontrol dashboard",inputType:"password",placeholder:"PIN dashboard",required:true}))||"";if(!enteredPin.trim())return;
   setPin(enteredPin.trim());window.sessionStorage.setItem("faridfx_pin",enteredPin.trim());setSaving(true);setNotice("");
   try{
    const response=await fetch(apiBase()+"/api/commands",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"save_wallets",wallets:next,pin:enteredPin.trim()})});
@@ -143,7 +145,7 @@ export default function PayoutWalletWorkspace(){
   const next=[...wallets,{id:"w_"+Date.now(),label:cleanLabel,network,address:cleanAddress,apiKey:apiKey.trim()||null}];
   setPendingSave(next);setShowPin(true);
  };
- const deleteWallet=(id:string)=>{if(!window.confirm("Hapus wallet ini dari pemantauan konfigurasi?"))return;setPendingSave(wallets.filter(item=>item.id!==id));setShowPin(true);};
+ const deleteWallet=async(id:string)=>{if(!(await dialogs.confirm("Hapus wallet ini dari pemantauan konfigurasi?",{title:"Hapus wallet",confirmLabel:"Lanjutkan"})))return;setPendingSave(wallets.filter(item=>item.id!==id));setShowPin(true);};
  const copyAddress=async(value:string)=>{try{await navigator.clipboard.writeText(value);setNotice("Address disalin.");}catch{setNotice("Clipboard tidak tersedia.");}};
  const networkLabel=(value:string)=>value==="btc"?"Bitcoin":value==="usdt-trc20"?"USDT · TRON TRC20":value==="usdt-erc20"?"USDT · Ethereum ERC20":"USDT · BNB Chain BEP20";
  if(authLoading||configLoading)return <div className={styles.loading}><span className={styles.loader}/>Menghubungkan Payout Wallet ke Firestore…</div>;

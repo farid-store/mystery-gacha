@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import styles from "./NewsWorkspace.module.css";
 
@@ -68,6 +69,7 @@ function impactOf(value: unknown): Impact {
 }
 
 export default function NewsWorkspace() {
+  const dialogs = useDialogs();
   const { user, loading: authLoading } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
@@ -229,7 +231,7 @@ export default function NewsWorkspace() {
 
   const deleteEvent = async (id: string) => {
     if (!accountId || deletingId) return;
-    if (!window.confirm("Hapus event ini dari kalender akun MT5?")) return;
+    if (!(await dialogs.confirm("Hapus event ini dari kalender akun MT5?", {title:"Hapus event kalender", confirmLabel:"Hapus"}))) return;
     setDeletingId(id);
     setError("");
     try {
