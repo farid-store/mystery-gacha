@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useDialogs } from "@/components/Dialogs";import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAdmin } from "@/lib/auth/useAdmin";
 
@@ -18,6 +19,7 @@ function sizeLabel(bytes: number) {
 }
 
 export default function StorageAdminPage() {
+  const dialogs = useDialogs();
   const a = useAdmin();
   const user = a.status === "admin" ? a.user : null;
   const [data, setData] = useState<Inventory | null>(null);
@@ -62,7 +64,7 @@ export default function StorageAdminPage() {
 
   async function remove(item: StorageItem) {
     if (!user || !item.deletable) return;
-    if (!window.confirm("Hapus file orphan ini secara permanen dari Cloudflare R2? Tindakan tidak dapat dibatalkan.")) return;
+    if (!(await dialogs.confirm("Hapus file orphan ini secara permanen dari Cloudflare R2? Tindakan tidak dapat dibatalkan.", {title:"Hapus file storage", confirmLabel:"Hapus permanen"}))) return;
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/admin/storage/object?key=" + encodeURIComponent(item.key), { method: "DELETE", headers: { Authorization: "Bearer " + token } });
