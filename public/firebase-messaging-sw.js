@@ -7,6 +7,8 @@ const GBC_PRECACHE_URLS = [
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/maskable-192.svg",
+  "/icons/maskable-512.svg",
   "/icons/apple-touch-icon.png",
 ];
 
@@ -87,7 +89,7 @@ self.addEventListener("fetch", (event) => {
         if (
           response.ok &&
           response.type === "basic" &&
-          !/\\b(private|no-store)\\b/i.test(cacheControl)
+          !/\b(private|no-store)\b/i.test(cacheControl)
         ) {
           await cache.put(request, response.clone());
         }
